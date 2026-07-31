@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDataset, todayKey } from "./demo";
-import type { AttendanceStatus } from "./types";
+import { getOverrides, overlay, saveProject, saveSite } from "./store";
+import type { AttendanceStatus, Project, Site } from "./types";
 
 /**
  * Chaque hook simule un appel réseau (latence + états de chargement).
@@ -35,11 +36,52 @@ export function useAttendance() {
 }
 
 export function useSites() {
-  return useQuery({ queryKey: ["sites"], queryFn: delayed(() => getDataset().sites) });
+  return useQuery({
+    queryKey: ["sites"],
+    queryFn: delayed(() => overlay(getDataset().sites, getOverrides().sites)),
+  });
 }
 
 export function useProjects() {
-  return useQuery({ queryKey: ["projects"], queryFn: delayed(() => getDataset().projects) });
+  return useQuery({
+    queryKey: ["projects"],
+    queryFn: delayed(() => overlay(getDataset().projects, getOverrides().projects)),
+  });
+}
+
+/** Enregistre (création ou modification) un projet dans la couche locale. */
+export function useSaveProject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (project: Project) =>
+      new Promise<Project>((resolve) => {
+        setTimeout(() => {
+          saveProject(project);
+          resolve(project);
+        }, 350);
+      }),
+    onSuccess: (project) => {
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["project", project.id] });
+    },
+  });
+}
+
+/** Enregistre (création ou modification) un chantier dans la couche locale. */
+export function useSaveSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (site: Site) =>
+      new Promise<Site>((resolve) => {
+        setTimeout(() => {
+          saveSite(site);
+          resolve(site);
+        }, 350);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["sites"] });
+    },
+  });
 }
 
 export function useTasks() {
