@@ -144,12 +144,16 @@ function buildAttendance(employees: Employee[]): AttendanceRecord[] {
       else if (roll > 0.82) status = "justified";
       const lateMin = status === "late" ? 12 + Math.round(r() * 45) : 0;
       const hours = status === "absent" ? 0 : Number((7.2 + r() * 1.6 - lateMin / 60).toFixed(2));
+      // 08:30 est l'heure de référence : les présents arrivent avant, les retards après.
+      const inMinutes = 8 * 60 + 30 + (lateMin > 0 ? lateMin : -(4 + Math.round(r() * 16)));
+      const clock = (total: number) =>
+        `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
       records.push({
         id: `att-${emp.id}-${day}`,
         employeeId: emp.id,
         date: dateKey(day),
-        checkIn: status === "absent" ? null : `0${8 + (lateMin > 0 ? 1 : 0)}:${String(lateMin || 45).padStart(2, "0")}`,
-        checkOut: status === "absent" ? null : `1${7 + Math.round(r())}:${String(10 + Math.round(r() * 45)).padStart(2, "0")}`,
+        checkIn: status === "absent" ? null : clock(inMinutes),
+        checkOut: status === "absent" ? null : clock(17 * 60 + Math.round(r() * 50)),
         hours: Math.max(0, hours),
         status,
         site: emp.site,
