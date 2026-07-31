@@ -16,6 +16,7 @@ import { Route as ChantiersRouteImport } from './routes/chantiers'
 import { Route as ImportsRouteImport } from './routes/imports'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as PointeuseRouteImport } from './routes/pointeuse'
 import { Route as PresencesRouteImport } from './routes/presences'
 import { Route as ProjetsRouteImport } from './routes/projets'
@@ -57,6 +58,11 @@ const LoginRoute = LoginRouteImport.update({
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParametresRoute = ParametresRouteImport.update({
+  id: '/parametres',
+  path: '/parametres',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PointeuseRoute = PointeuseRouteImport.update({
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
+  '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
   '/projets': typeof ProjetsRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByTo {
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
+  '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
   '/projets': typeof ProjetsRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
   '/notifications': typeof NotificationsRoute
+  '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
   '/projets': typeof ProjetsRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/imports'
     | '/login'
     | '/notifications'
+    | '/parametres'
     | '/pointeuse'
     | '/presences'
     | '/projets'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/imports'
     | '/login'
     | '/notifications'
+    | '/parametres'
     | '/pointeuse'
     | '/presences'
     | '/projets'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/imports'
     | '/login'
     | '/notifications'
+    | '/parametres'
     | '/pointeuse'
     | '/presences'
     | '/projets'
@@ -203,6 +215,7 @@ export interface RootRouteChildren {
   ImportsRoute: typeof ImportsRoute
   LoginRoute: typeof LoginRoute
   NotificationsRoute: typeof NotificationsRoute
+  ParametresRoute: typeof ParametresRoute
   PointeuseRoute: typeof PointeuseRoute
   PresencesRoute: typeof PresencesRoute
   ProjetsRoute: typeof ProjetsRoute
@@ -261,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parametres': {
+      id: '/parametres'
+      path: '/parametres'
+      fullPath: '/parametres'
+      preLoaderRoute: typeof ParametresRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pointeuse': {
@@ -323,6 +343,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImportsRoute: ImportsRoute,
   LoginRoute: LoginRoute,
   NotificationsRoute: NotificationsRoute,
+  ParametresRoute: ParametresRoute,
   PointeuseRoute: PointeuseRoute,
   PresencesRoute: PresencesRoute,
   ProjetsRoute: ProjetsRoute,

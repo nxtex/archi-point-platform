@@ -32,7 +32,7 @@ export const Route = createFileRoute("/parametres")({
 
 function Page() {
   const { user, setRole, signOut, can } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { theme, toggle } = useTheme();
   const { data: sites } = useSites();
   const [startAt, setStartAt] = useState("08:30");
   const [endAt, setEndAt] = useState("17:00");
@@ -70,7 +70,7 @@ function Page() {
             <Separator />
             <div className="space-y-2">
               <Label htmlFor="role">Rôle actif</Label>
-              <Select value={user?.role} onValueChange={(v) => setRole(v as (typeof ROLES)[number])}>
+              <Select value={user?.role ?? "Employé"} onValueChange={(v) => setRole(v as (typeof ROLES)[number])}>
                 <SelectTrigger id="role">
                   <SelectValue />
                 </SelectTrigger>
@@ -98,14 +98,14 @@ function Page() {
             <div className="grid grid-cols-2 gap-3">
               <Button
                 variant={theme === "light" ? "default" : "outline"}
-                onClick={() => setTheme("light")}
+                onClick={() => theme !== "light" && toggle()}
                 className="justify-start"
               >
                 <Sun className="size-4" /> Clair
               </Button>
               <Button
                 variant={theme === "dark" ? "default" : "outline"}
-                onClick={() => setTheme("dark")}
+                onClick={() => theme !== "dark" && toggle()}
                 className="justify-start"
               >
                 <Moon className="size-4" /> Sombre
