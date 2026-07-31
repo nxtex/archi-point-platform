@@ -453,6 +453,7 @@ function Page() {
         rows: take(changelog ?? []).map((c) => [
           new Date(c.at).toLocaleDateString("fr-FR"),
           SCOPE_LABELS[c.scope] ?? c.scope,
+          c.entityLabel,
           ACTION_LABELS[c.action] ?? c.action,
           c.user,
           c.fields.map((f) => `${f.field}: ${f.before || "—"} → ${f.after || "—"}`).join(" · ") || "—",
