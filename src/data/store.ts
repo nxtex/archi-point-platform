@@ -1,4 +1,4 @@
-import type { CalendarEvent, Employee, Project, Site, Task } from "./types";
+import type { AttendanceRecord, CalendarEvent, DocumentEntry, Employee, Project, Site, Task } from "./types";
 
 /**
  * Couche d'édition locale : les créations et modifications sont conservées
@@ -9,7 +9,15 @@ const KEY = "archipoint.overrides.v2";
 const LOG_KEY = "archipoint.changelog.v1";
 
 /** Modules suivis par le journal des modifications. */
-export type ChangeScope = "projet" | "chantier" | "tache" | "employe" | "rh" | "evenement";
+export type ChangeScope =
+  | "projet"
+  | "chantier"
+  | "tache"
+  | "employe"
+  | "rh"
+  | "evenement"
+  | "document"
+  | "parametre";
 
 export interface ChangeEntry {
   id: string;
@@ -28,8 +36,11 @@ export interface Overrides {
   tasks: Task[];
   employees: Employee[];
   events: CalendarEvent[];
+  attendance: AttendanceRecord[];
+  documents: DocumentEntry[];
   removedTasks: string[];
   removedEvents: string[];
+  removedDocuments: string[];
 }
 
 const EMPTY: Overrides = {
@@ -38,8 +49,11 @@ const EMPTY: Overrides = {
   tasks: [],
   employees: [],
   events: [],
+  attendance: [],
+  documents: [],
   removedTasks: [],
   removedEvents: [],
+  removedDocuments: [],
 };
 
 export function getOverrides(): Overrides {
@@ -54,8 +68,11 @@ export function getOverrides(): Overrides {
       tasks: parsed.tasks ?? [],
       employees: parsed.employees ?? [],
       events: parsed.events ?? [],
+      attendance: parsed.attendance ?? [],
+      documents: parsed.documents ?? [],
       removedTasks: parsed.removedTasks ?? [],
       removedEvents: parsed.removedEvents ?? [],
+      removedDocuments: parsed.removedDocuments ?? [],
     };
   } catch {
     return EMPTY;
@@ -134,6 +151,37 @@ export function removeEvent(id: string) {
   });
 }
 
+export function saveAttendance(record: AttendanceRecord) {
+  const current = getOverrides();
+  write({ ...current, attendance: upsert(current.attendance, record) });
+}
+
+/** Intègre un lot de pointages importés (remplace les doublons id). */
+export function saveAttendanceBatch(records: AttendanceRecord[]) {
+  const current = getOverrides();
+  let list = current.attendance;
+  for (const record of records) list = upsert(list, record);
+  write({ ...current, attendance: list });
+}
+
+export function saveDocument(document: DocumentEntry) {
+  const current = getOverrides();
+  write({
+    ...current,
+    documents: upsert(current.documents, document),
+    removedDocuments: current.removedDocuments.filter((id) => id !== document.id),
+  });
+}
+
+export function removeDocument(id: string) {
+  const current = getOverrides();
+  write({
+    ...current,
+    documents: current.documents.filter((d) => d.id !== id),
+    removedDocuments: [...new Set([...current.removedDocuments, id])],
+  });
+}
+
 /* ------------------------------- Journal ------------------------------- */
 
 export function getChangelog(): ChangeEntry[] {
@@ -191,6 +239,21 @@ const FIELD_LABELS: Record<string, string> = {
   date: "Date",
   kind: "Catégorie",
   detail: "Détail",
+  checkIn: "Entrée",
+  checkOut: "Sortie",
+  hours: "Heures",
+  comment: "Commentaire",
+  category: "Catégorie",
+  linkedTo: "Rattachement",
+  note: "Note",
+  startAt: "Heure d'arrivée",
+  endAt: "Heure de départ",
+  toleranceMinutes: "Tolérance retard",
+  pauseMinutes: "Pause déduite",
+  geofenceRequired: "Contrôle GPS",
+  defaultRadius: "Rayon par défaut",
+  hourlyRate: "Taux horaire",
+  overtimeMultiplier: "Majoration heures sup.",
 };
 
 const IGNORED_FIELDS = new Set(["id", "image", "photo", "assigneePhoto", "taskIds"]);

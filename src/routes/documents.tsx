@@ -1,0 +1,338 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Download, FileArchive, FilePlus2, FolderOpen, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { EmptyState, KpiCard, PageHeader, Panel, TableSkeleton } from "@/components/kit";
+import { ChangeTimeline } from "@/components/kit/history";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useDeleteDocument, useDocuments, useEmployees, useProjects, useSaveDocument } from "@/data/hooks";
+import { newId } from "@/data/store";
+import type { DocumentEntry } from "@/data/types";
+import { useAuth } from "@/lib/auth";
+import { matches } from "@/lib/search";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/documents")({
+  head: () => ({
+    meta: [
+      { title: "Documents — ArchiPoint." },
+      {
+        name: "description",
+        content: "Bibliothèque documentaire : contrats, justificatifs d'absence, plans et rapports rattachés aux dossiers.",
+      },
+      { property: "og:title", content: "Documents — ArchiPoint." },
+      { property: "og:description", content: "Contrats, justificatifs et plans rattachés aux collaborateurs et projets." },
+      { property: "og:url", content: "/documents" },
+    ],
+    links: [{ rel: "canonical", href: "/documents" }],
+  }),
+  component: Page,
+});
+
+const CATEGORIES: DocumentEntry["category"][] = [
+  "Contrat",
+  "Justificatif",
+  "Plan",
+  "Rapport",
+  "Administratif",
+];
+
+function humanSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
+function Page() {
+  const { data: documents } = useDocuments();
+  const { data: employees } = useEmployees();
+  const { data: projects } = useProjects();
+  const { user, can } = useAuth();
+  const save = useSaveDocument();
+  const remove = useDeleteDocument();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [draft, setDraft] = useState<DocumentEntry | null>(null);
+
+  const links = useMemo(
+    () => [
+      ...(employees ?? []).map((e) => `Employé · ${e.firstName} ${e.lastName}`),
+      ...(projects ?? []).map((p) => `Projet · ${p.name}`),
+    ],
+    [employees, projects],
+  );
+
+  const rows = useMemo(
+    () =>
+      (documents ?? [])
+        .filter((d) => category === "all" || d.category === category)
+        .filter((d) => matches(query, d.name, d.category, d.linkedTo, d.addedBy)),
+    [documents, category, query],
+  );
+
+  function startFrom(file: File) {
+    setDraft({
+      id: newId("doc"),
+      name: file.name,
+      category: /contrat/i.test(file.name) ? "Contrat" : "Justificatif",
+      linkedTo: links[0] ?? "Général",
+      size: file.size,
+      mime: file.type || "application/octet-stream",
+      addedBy: user?.name ?? "Utilisateur",
+      addedAt: new Date().toISOString(),
+      note: "",
+    });
+    setOpen(true);
+  }
+
+  function submit() {
+    if (!draft) return;
+    save.mutate(
+      { next: draft, previous: (documents ?? []).find((d) => d.id === draft.id) ?? null, user: user?.name },
+      {
+        onSuccess: () => {
+          toast.success("Document enregistré", { description: draft.name });
+          setOpen(false);
+          setDraft(null);
+        },
+      },
+    );
+  }
+
+  const totalSize = rows.reduce((sum, d) => sum + d.size, 0);
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Gestion documentaire"
+        title="Documents"
+        description="Centralisez contrats, justificatifs d'absence, plans et rapports, rattachés à un collaborateur ou à un projet."
+        actions={
+          can("write") ? (
+            <Button onClick={() => inputRef.current?.click()}>
+              <FilePlus2 className="size-4" /> Ajouter un document
+            </Button>
+          ) : null
+        }
+      />
+
+      <input
+        ref={inputRef}
+        type="file"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) startFrom(file);
+          e.target.value = "";
+        }}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <KpiCard label="Documents" value={rows.length} icon={FolderOpen} accent loading={!documents} />
+        <KpiCard label="Volume total" value={humanSize(totalSize)} icon={FileArchive} loading={!documents} />
+        <KpiCard
+          label="Justificatifs"
+          value={rows.filter((d) => d.category === "Justificatif").length}
+          loading={!documents}
+        />
+      </div>
+
+      <Panel
+        title="Bibliothèque"
+        description={`${rows.length} fichiers`}
+        bodyClassName="p-0"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Rechercher…"
+              className="h-9 w-40"
+            />
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="h-9 w-40">
+                <SelectValue placeholder="Catégorie" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Toutes catégories</SelectItem>
+                {CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+      >
+        {!documents ? (
+          <div className="p-5">
+            <TableSkeleton rows={5} cols={4} />
+          </div>
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={FolderOpen}
+            title="Bibliothèque vide"
+            description="Ajoutez un contrat, un justificatif d'absence ou un plan : le fichier sera rattaché au dossier choisi."
+            action={
+              can("write") ? (
+                <Button onClick={() => inputRef.current?.click()}>
+                  <FilePlus2 className="size-4" /> Ajouter un document
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface",
+                  )}
+                >
+                  <FileArchive className="size-4 text-primary" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{d.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {d.linkedTo} · {humanSize(d.size)} · ajouté par {d.addedBy} le{" "}
+                    {new Date(d.addedAt).toLocaleDateString("fr-FR")}
+                  </span>
+                </span>
+                <Badge variant="secondary" className="shrink-0">
+                  {d.category}
+                </Badge>
+                <span className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Détails"
+                    onClick={() => {
+                      setDraft(d);
+                      setOpen(true);
+                    }}
+                  >
+                    <Download className="size-4" />
+                  </Button>
+                  {can("write") && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Supprimer"
+                      onClick={() =>
+                        remove.mutate(
+                          { document: d, user: user?.name },
+                          { onSuccess: () => toast.success("Document supprimé") },
+                        )
+                      }
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Historique documentaire">
+        <ChangeTimeline scope="document" limit={8} emptyHint="Les ajouts et suppressions de documents apparaîtront ici." />
+      </Panel>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{draft?.name ?? "Document"}</DialogTitle>
+            <DialogDescription>
+              Rattachez le fichier à un collaborateur ou à un projet et précisez sa catégorie.
+            </DialogDescription>
+          </DialogHeader>
+          {draft && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="doc-name">Intitulé</Label>
+                <Input
+                  id="doc-name"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Catégorie</Label>
+                  <Select
+                    value={draft.category}
+                    onValueChange={(v) => setDraft({ ...draft, category: v as DocumentEntry["category"] })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Rattachement</Label>
+                  <Select value={draft.linkedTo} onValueChange={(v) => setDraft({ ...draft, linkedTo: v })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      <SelectItem value="Général">Général</SelectItem>
+                      {links.map((l) => (
+                        <SelectItem key={l} value={l}>
+                          {l}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="doc-note">Note</Label>
+                <Textarea
+                  id="doc-note"
+                  value={draft.note ?? ""}
+                  onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+                  placeholder="Période couverte, référence, validation RH…"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
+            <Button onClick={submit} disabled={!can("write") || save.isPending}>
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

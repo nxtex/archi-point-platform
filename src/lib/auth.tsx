@@ -1,16 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type Role = "Direction" | "RH" | "Chef de projet" | "Conducteur de travaux" | "Employé";
+export type Role =
+  | "Direction"
+  | "RH"
+  | "Chef de projet"
+  | "Conducteur de travaux"
+  | "Employé"
+  | "Consultation";
 
-export const ROLES: Role[] = ["Direction", "RH", "Chef de projet", "Conducteur de travaux", "Employé"];
+export const ROLES: Role[] = [
+  "Direction",
+  "RH",
+  "Chef de projet",
+  "Conducteur de travaux",
+  "Employé",
+  "Consultation",
+];
 
 /** Permissions par rôle (démonstration front — à mapper sur le backend le jour du branchement). */
 const PERMISSIONS: Record<Role, string[]> = {
   Direction: ["read", "write", "validate", "export", "admin"],
-  RH: ["read", "write", "validate", "export"],
+  RH: ["read", "write", "validate", "export", "payroll"],
   "Chef de projet": ["read", "write", "export"],
   "Conducteur de travaux": ["read", "write"],
   "Employé": ["read"],
+  Consultation: ["read"],
 };
 
 export interface SessionUser {
@@ -27,6 +41,8 @@ interface AuthState {
   signOut: () => void;
   setRole: (role: Role) => void;
   can: (permission: string) => boolean;
+  requestReset: (email: string) => Promise<void>;
+  resetPassword: (input: { password: string; confirm: string }) => Promise<void>;
 }
 
 const STORAGE_KEY = "archipoint.session";
@@ -91,6 +107,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: () => persist(null),
       setRole: (role) => persist(user ? { ...user, role } : null),
       can: (permission) => (user ? (PERMISSIONS[user.role] ?? []).includes(permission) : false),
+      requestReset: (email) =>
+        new Promise<void>((resolve, reject) => {
+          setTimeout(() => {
+            if (!/.+@.+\..+/.test(email)) {
+              reject(new Error("Adresse e-mail invalide."));
+              return;
+            }
+            resolve();
+          }, 600);
+        }),
+      resetPassword: ({ password, confirm }) =>
+        new Promise<void>((resolve, reject) => {
+          setTimeout(() => {
+            if (password.length < 8) {
+              reject(new Error("Le mot de passe doit contenir au moins 8 caractères."));
+              return;
+            }
+            if (password !== confirm) {
+              reject(new Error("Les deux mots de passe ne correspondent pas."));
+              return;
+            }
+            resolve();
+          }, 600);
+        }),
     }),
     [user, ready, signIn, persist],
   );

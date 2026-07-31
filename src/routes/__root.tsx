@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/lib/theme";
+import { SettingsProvider } from "@/lib/settings";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
@@ -92,6 +93,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:site_name", content: "ArchiPoint. by Archimed" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#6B1E2D" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "ArchiPoint." },
     ],
     links: [
       {
@@ -99,6 +104,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/favicon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -132,11 +139,13 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <AuthGate />
-          <Toaster position="top-right" />
-        </AuthProvider>
+        <SettingsProvider>
+          <AuthProvider>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <AuthGate />
+            <Toaster position="top-right" />
+          </AuthProvider>
+        </SettingsProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
@@ -146,13 +155,14 @@ function AuthGate() {
   const { user, ready } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isPublic = pathname === "/login" || pathname === "/mot-de-passe";
   const isLogin = pathname === "/login";
 
   useEffect(() => {
     if (!ready) return;
-    if (!user && !isLogin) navigate({ to: "/login", replace: true });
+    if (!user && !isPublic) navigate({ to: "/login", replace: true });
     if (user && isLogin) navigate({ to: "/", replace: true });
-  }, [ready, user, isLogin, navigate]);
+  }, [ready, user, isLogin, isPublic, navigate]);
 
   if (!ready) {
     return (
@@ -162,7 +172,7 @@ function AuthGate() {
     );
   }
 
-  if (isLogin) return <Outlet />;
+  if (isPublic) return <Outlet />;
   if (!user) return <div className="min-h-screen bg-background" />;
 
   return (

@@ -1,13 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDataset, todayKey } from "./demo";
+import { buildPayroll, computeDay, recomputeRecord } from "./rules";
+import { readSettings } from "@/lib/settings";
 import {
   diffFields,
   getChangelog,
   getOverrides,
   logChange,
   overlay,
+  removeDocument,
   removeEvent,
   removeTask,
+  saveAttendance,
+  saveAttendanceBatch,
+  saveDocument,
   saveEmployee,
   saveEvent,
   saveProject,
@@ -16,7 +22,17 @@ import {
   type ChangeEntry,
   type ChangeScope,
 } from "./store";
-import type { AttendanceStatus, CalendarEvent, Employee, Project, Site, Task } from "./types";
+import type {
+  AttendanceRecord,
+  AttendanceStatus,
+  CalendarEvent,
+  DocumentEntry,
+  Employee,
+  PayrollLine,
+  Project,
+  Site,
+  Task,
+} from "./types";
 
 /**
  * Chaque hook simule un appel réseau (latence + états de chargement).
@@ -49,7 +65,195 @@ export function useEmployee(id: string) {
 export function useAttendance() {
   return useQuery({
     queryKey: ["attendance"],
-    queryFn: delayed(() => getDataset().attendance, 520),
+    queryFn: delayed(() => {
+      const settings = readSettings();
+      return overlay(getDataset().attendance, getOverrides().attendance)
+        .map((r) => recomputeRecord(r, settings))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    }, 520),
+  });
+}
+
+/** Anomalies détectées sur les pointages (règles horaires + géorepérage). */
+export function useAnomalies() {
+  return useQuery({
+    queryKey: ["anomalies"],
+    queryFn: delayed(() => {
+      const settings = readSettings();
+      return overlay(getDataset().attendance, getOverrides().attendance)
+        .map((row) => ({ row, computed: computeDay(row, settings) }))
+        .filter(({ computed }) => computed.anomaly !== null)
+        .slice(0, 60);
+    }, 400),
+  });
+}
+
+/** Enregistre la correction d'une ligne de pointage (traçée côté RH). */
+export function useSaveAttendance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      next,
+      previous,
+      user,
+      label,
+    }: SavePayload<AttendanceRecord> & { label?: string | undefined }) =>
+      new Promise<AttendanceRecord>((resolve) => {
+        setTimeout(() => {
+          const computed = recomputeRecord(next, readSettings());
+          saveAttendance(computed);
+          const fields = diffFields(previous ?? null, computed);
+          logChange({
+            scope: "rh",
+            entityId: computed.id,
+            entityLabel: `${label ?? computed.employeeId} · ${computed.date}`,
+            action: previous ? "modification" : "création",
+            user: user ?? "Utilisateur",
+            fields,
+          });
+          resolve(computed);
+        }, 280);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Intègre un lot de pointages importés dans le registre. */
+export function useImportAttendance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      records,
+      user,
+      fileName,
+    }: {
+      records: AttendanceRecord[];
+      user?: string | undefined;
+      fileName: string;
+    }) =>
+      new Promise<number>((resolve) => {
+        setTimeout(() => {
+          const settings = readSettings();
+          saveAttendanceBatch(records.map((r) => recomputeRecord(r, settings)));
+          logChange({
+            scope: "rh",
+            entityId: `import-${Date.now()}`,
+            entityLabel: `Import ${fileName}`,
+            action: "création",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }],
+          });
+          resolve(records.length);
+        }, 420);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Paie simplifiée du mois demandé (format AAAA-MM). */
+export function usePayroll(month: string) {
+  return useQuery({
+    queryKey: ["payroll", month],
+    queryFn: delayed<PayrollLine[]>(() => {
+      const settings = readSettings();
+      const employees = overlay(getDataset().employees, getOverrides().employees);
+      const attendance = overlay(getDataset().attendance, getOverrides().attendance);
+      return buildPayroll(employees, attendance, settings, month);
+    }, 460),
+  });
+}
+
+export function useDocuments() {
+  return useQuery({
+    queryKey: ["documents"],
+    queryFn: delayed(() => {
+      const o = getOverrides();
+      return o.documents
+        .filter((d) => !o.removedDocuments.includes(d.id))
+        .sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    }, 300),
+  });
+}
+
+export function useSaveDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: commit<DocumentEntry>(saveDocument, "document", (d) => d.name),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["documents"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ document, user }: { document: DocumentEntry; user?: string | undefined }) =>
+      new Promise<DocumentEntry>((resolve) => {
+        setTimeout(() => {
+          removeDocument(document.id);
+          logChange({
+            scope: "document",
+            entityId: document.id,
+            entityLabel: document.name,
+            action: "suppression",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "Catégorie", before: document.category, after: "supprimé" }],
+          });
+          resolve(document);
+        }, 240);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["documents"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Trace une modification des paramètres globaux. */
+export function useLogSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      label,
+      fields,
+      user,
+    }: {
+      label: string;
+      fields: Array<{ field: string; before: string; after: string }>;
+      user?: string | undefined;
+    }) =>
+      new Promise<void>((resolve) => {
+        setTimeout(() => {
+          logChange({
+            scope: "parametre",
+            entityId: "parametres",
+            entityLabel: label,
+            action: "modification",
+            user: user ?? "Utilisateur",
+            fields,
+          });
+          resolve();
+        }, 200);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll"] });
+    },
   });
 }
 
