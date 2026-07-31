@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ARCHI_IMAGES } from "@/data/demo";
+import { ROLES, useAuth, type Role } from "@/lib/auth";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -35,25 +36,34 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { signIn } = useAuth();
   const [mode, setMode] = useState<"login" | "reset">("login");
   const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState("camille.sarrazin@archimed.studio");
+  const [email, setEmail] = useState("nadia.rekai@archimed.dz");
   const [password, setPassword] = useState("archipoint");
-  const [role, setRole] = useState("Direction");
+  const [role, setRole] = useState<Role>("Direction");
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      if (mode === "reset") {
+    if (mode === "reset") {
+      setLoading(true);
+      setTimeout(() => {
+        setLoading(false);
         toast.success("Lien de réinitialisation envoyé", { description: email });
         setMode("login");
-        return;
-      }
+      }, 700);
+      return;
+    }
+    setLoading(true);
+    try {
+      await signIn({ email, password, role });
       toast.success(`Bienvenue — session ${role}`);
-      navigate({ to: "/" });
-    }, 900);
+      navigate({ to: "/", replace: true });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Connexion impossible");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -80,8 +90,8 @@ function LoginPage() {
             </p>
             <dl className="mt-10 grid grid-cols-3 gap-6 border-t border-[oklch(1_0_0)]/20 pt-6">
               {[
-                ["18", "collaborateurs suivis"],
-                ["6", "chantiers actifs"],
+              ["22", "collaborateurs suivis"],
+              ["12", "projets suivis"],
                 ["97,4 %", "taux de présence"],
               ].map(([v, l]) => (
                 <div key={l}>
@@ -142,12 +152,12 @@ function LoginPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="role">Rôle</Label>
-                  <Select value={role} onValueChange={setRole}>
+                  <Select value={role} onValueChange={(v) => setRole(v as Role)}>
                     <SelectTrigger id="role">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {["Direction", "RH", "Chef de projet", "Conducteur de travaux", "Employé"].map((r) => (
+                      {ROLES.map((r) => (
                         <SelectItem key={r} value={r}>
                           {r}
                         </SelectItem>

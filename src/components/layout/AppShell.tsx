@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/lib/theme";
+import { ROLES, useAuth, type Role } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 type NavItem = { to: string; label: string; icon: typeof Gauge };
@@ -135,8 +136,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [role, setRole] = useState("Direction");
   const { theme, toggle } = useTheme();
+  const { user, setRole, signOut } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -242,18 +243,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <DropdownMenuTrigger asChild>
                   <button className="ml-1 flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 transition-colors hover:border-primary/30">
                     <Avatar className="size-7">
-                      <AvatarImage src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" />
-                      <AvatarFallback>AR</AvatarFallback>
+                      <AvatarImage src={user?.photo} alt="" />
+                      <AvatarFallback>{(user?.name ?? "AR").slice(0, 2).toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <span className="hidden text-xs sm:block">{role}</span>
+                    <span className="hidden text-xs sm:block">{user?.role ?? "Invité"}</span>
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel className="pb-0 text-sm font-medium">{user?.name}</DropdownMenuLabel>
+                  <DropdownMenuLabel className="pt-0 text-xs font-normal text-muted-foreground">
+                    {user?.email}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                     Rôle utilisateur
                   </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={role} onValueChange={setRole}>
-                    {["Direction", "RH", "Chef de projet", "Conducteur de travaux", "Employé"].map((r) => (
+                  <DropdownMenuRadioGroup value={user?.role ?? "Direction"} onValueChange={(v) => setRole(v as Role)}>
+                    {ROLES.map((r) => (
                       <DropdownMenuRadioItem key={r} value={r}>
                         {r}
                       </DropdownMenuRadioItem>
@@ -263,7 +269,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <DropdownMenuItem onClick={() => navigate({ to: "/parametres" })}>
                     <Settings className="size-4" /> Paramètres
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate({ to: "/login" })}>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      signOut();
+                      navigate({ to: "/login", replace: true });
+                    }}
+                  >
                     <LogOut className="size-4" /> Se déconnecter
                   </DropdownMenuItem>
                 </DropdownMenuContent>
