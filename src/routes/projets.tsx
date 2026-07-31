@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FolderKanban, LayoutGrid, Rows3, Search } from "lucide-react";
+import { FolderKanban, LayoutGrid, Pencil, Plus, Rows3, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { ProjectDialog } from "@/components/forms/ProjectDialog";
 import {
   CardsSkeleton,
   EmptyState,
@@ -16,6 +17,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -48,6 +50,19 @@ function Page() {
   const [mission, setMission] = useState("all");
   const [view, setView] = useState<"table" | "cards">("table");
   const [selected, setSelected] = useState<Project | null>(null);
+  const [editing, setEditing] = useState<Project | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+
+  function openCreate() {
+    setEditing(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(project: Project) {
+    setSelected(null);
+    setEditing(project);
+    setFormOpen(true);
+  }
 
   const rows = useMemo(
     () =>
@@ -67,14 +82,19 @@ function Page() {
         title="Projets"
         description="Tableau de suivi des missions : code, lot, maître d'ouvrage, chef de projet, mission en cours, taux d'avancement et montants."
         actions={
-          <div className="flex items-center gap-1 rounded-lg border border-border p-1">
-            <Button variant={view === "table" ? "secondary" : "ghost"} size="sm" onClick={() => setView("table")}>
-              <Rows3 className="size-4" /> Tableau
+          <>
+            <div className="flex items-center gap-1 rounded-lg border border-border p-1">
+              <Button variant={view === "table" ? "secondary" : "ghost"} size="sm" onClick={() => setView("table")}>
+                <Rows3 className="size-4" /> Tableau
+              </Button>
+              <Button variant={view === "cards" ? "secondary" : "ghost"} size="sm" onClick={() => setView("cards")}>
+                <LayoutGrid className="size-4" /> Cartes
+              </Button>
+            </div>
+            <Button onClick={openCreate}>
+              <Plus className="size-4" /> Nouveau projet
             </Button>
-            <Button variant={view === "cards" ? "secondary" : "ghost"} size="sm" onClick={() => setView("cards")}>
-              <LayoutGrid className="size-4" /> Cartes
-            </Button>
-          </div>
+          </>
         }
       />
 
@@ -122,6 +142,11 @@ function Page() {
             icon={FolderKanban}
             title="Aucune mission"
             description="Aucun projet ne correspond à ces filtres. Modifiez la recherche ou la phase sélectionnée."
+            action={
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> Créer un projet
+              </Button>
+            }
           />
         ) : view === "table" ? (
           <div className="overflow-x-auto">
@@ -139,6 +164,7 @@ function Page() {
                   <th className="px-5 py-3 font-normal">Taux mission</th>
                   <th className="px-5 py-3 font-normal">Taux global</th>
                   <th className="px-5 py-3 font-normal">Prochain dépôt</th>
+                  <th className="px-5 py-3 font-normal text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -168,6 +194,18 @@ function Page() {
                       </div>
                     </td>
                     <td className="px-5 py-3 tabular-nums text-muted-foreground">{p.nextDeposit}</td>
+                    <td className="px-5 py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEdit(p);
+                        }}
+                      >
+                        <Pencil className="size-3.5" /> Modifier
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -176,12 +214,9 @@ function Page() {
         ) : (
           <div className="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setSelected(p)}
-                className="surface-panel group overflow-hidden text-left transition-shadow hover:shadow-[var(--shadow-lift)]"
-              >
-                <div className="relative h-36 overflow-hidden">
+              <article key={p.id} className="surface-panel group overflow-hidden transition-shadow hover:shadow-[var(--shadow-lift)]">
+                <button onClick={() => setSelected(p)} className="block w-full text-left">
+                  <div className="relative h-36 overflow-hidden">
                   <img
                     src={p.image}
                     alt={p.name}
@@ -191,8 +226,8 @@ function Page() {
                   <span className="absolute left-3 top-3 rounded-md bg-background/90 px-2 py-0.5 text-xs tabular-nums backdrop-blur">
                     {p.code} · Mission {p.mission}
                   </span>
-                </div>
-                <div className="space-y-3 p-5">
+                  </div>
+                  <div className="space-y-3 p-5">
                   <h3 className="text-display text-base leading-snug">{p.name}</h3>
                   <p className="text-xs text-muted-foreground">
                     {p.owner} · {p.location}
@@ -206,8 +241,14 @@ function Page() {
                     <span className="text-muted-foreground">Taux global</span>
                     <span className="tabular-nums">{pct(p.globalRate)}</span>
                   </div>
+                  </div>
+                </button>
+                <div className="border-t border-border px-5 py-3 text-right">
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(p)}>
+                    <Pencil className="size-3.5" /> Modifier
+                  </Button>
                 </div>
-              </button>
+              </article>
             ))}
           </div>
         )}
@@ -249,10 +290,17 @@ function Page() {
               <div>
                 <Progress value={selected.globalRate * 100} />
               </div>
+              <DialogFooter>
+                <Button onClick={() => openEdit(selected)}>
+                  <Pencil className="size-4" /> Modifier ce projet
+                </Button>
+              </DialogFooter>
             </>
           )}
         </DialogContent>
       </Dialog>
+
+      <ProjectDialog project={editing} open={formOpen} onOpenChange={setFormOpen} />
     </div>
   );
 }
