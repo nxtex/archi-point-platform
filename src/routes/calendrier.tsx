@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { EventDialog } from "@/components/forms/EventDialog";
 import { PageHeader, Panel, TableSkeleton } from "@/components/kit";
+import { ChangeTimeline } from "@/components/kit/history";
 import { Button } from "@/components/ui/button";
 import { useEvents } from "@/data/hooks";
+import type { CalendarEvent } from "@/data/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/calendrier")({
@@ -30,10 +33,25 @@ const KIND_STYLES: Record<string, string> = {
 
 function Page() {
   const { data: events } = useEvents();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<CalendarEvent | null>(null);
+  const [defaultDate, setDefaultDate] = useState<string | undefined>(undefined);
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
+
+  function openNew(date?: string) {
+    setEditing(null);
+    setDefaultDate(date);
+    setDialogOpen(true);
+  }
+
+  function openEdit(event: CalendarEvent) {
+    setEditing(event);
+    setDefaultDate(undefined);
+    setDialogOpen(true);
+  }
 
   const grid = useMemo(() => {
     const year = cursor.getFullYear();
@@ -59,6 +77,11 @@ function Page() {
         eyebrow="Pilotage"
         title="Calendrier"
         description="Vue mensuelle des pointages, congés, échéances de projets et réunions d'équipe."
+        actions={
+          <Button onClick={() => openNew()}>
+            <Plus className="size-4" /> Nouvel évènement
+          </Button>
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -83,6 +106,9 @@ function Page() {
               >
                 <ChevronRight className="size-4" />
               </Button>
+              <Button variant="outline" size="sm" onClick={() => openNew()}>
+                <Plus className="size-4" /> Ajouter
+              </Button>
             </div>
           }
         >
@@ -101,9 +127,24 @@ function Page() {
                   return (
                     <div
                       key={cell.key}
+                      {...(cell.day
+                        ? {
+                            role: "button" as const,
+                            tabIndex: 0,
+                            title: "Ajouter un évènement",
+                            onClick: () => openNew(cell.key),
+                            onKeyDown: (e: React.KeyboardEvent) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openNew(cell.key);
+                              }
+                            },
+                          }
+                        : {})}
                       className={cn(
                         "min-h-[86px] rounded-lg border border-border p-1.5",
                         !cell.day && "border-transparent",
+                        cell.day && "cursor-pointer transition-colors hover:border-primary/40 hover:bg-muted/40",
                         cell.key === todayKey && "border-primary/50 bg-primary-soft",
                       )}
                     >
@@ -112,16 +153,21 @@ function Page() {
                           <span className="text-xs tabular-nums text-muted-foreground">{cell.day}</span>
                           <div className="mt-1 space-y-1">
                             {dayEvents.map((e) => (
-                              <p
+                              <button
                                 key={e.id}
+                                type="button"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  openEdit(e);
+                                }}
                                 title={`${e.title} — ${e.detail}`}
                                 className={cn(
-                                  "truncate rounded border px-1 py-0.5 text-[0.62rem]",
+                                  "block w-full truncate rounded border px-1 py-0.5 text-left text-[0.62rem] hover:opacity-80",
                                   KIND_STYLES[e.kind] ?? "border-border",
                                 )}
                               >
                                 {e.title}
-                              </p>
+                              </button>
                             ))}
                           </div>
                         </>
@@ -140,7 +186,12 @@ function Page() {
               .slice()
               .sort((a, b) => a.date.localeCompare(b.date))
               .map((e) => (
-                <li key={e.id} className="flex gap-3">
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(e)}
+                    className="flex w-full gap-3 rounded-lg p-1 text-left transition-colors hover:bg-muted/50"
+                  >
                   <span
                     className={cn(
                       "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border",
@@ -155,11 +206,23 @@ function Page() {
                       {new Date(e.date).toLocaleDateString("fr-FR")} · {e.detail}
                     </span>
                   </span>
+                  </button>
                 </li>
               ))}
           </ul>
         </Panel>
       </div>
+
+      <Panel title="Historique du calendrier" description="Créations, modifications et suppressions d'évènements">
+        <ChangeTimeline scope="evenement" emptyHint="Aucun évènement modifié pour le moment." />
+      </Panel>
+
+      <EventDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        event={editing}
+        defaultDate={defaultDate}
+      />
     </div>
   );
 }

@@ -33,6 +33,7 @@ const SCOPES = [
   { value: "tache", label: "Tâches" },
   { value: "employe", label: "Employés" },
   { value: "rh", label: "RH" },
+  { value: "evenement", label: "Calendrier" },
 ] as const;
 
 function Page() {

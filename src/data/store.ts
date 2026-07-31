@@ -1,4 +1,4 @@
-import type { Employee, Project, Site, Task } from "./types";
+import type { CalendarEvent, Employee, Project, Site, Task } from "./types";
 
 /**
  * Couche d'édition locale : les créations et modifications sont conservées
@@ -9,7 +9,7 @@ const KEY = "archipoint.overrides.v2";
 const LOG_KEY = "archipoint.changelog.v1";
 
 /** Modules suivis par le journal des modifications. */
-export type ChangeScope = "projet" | "chantier" | "tache" | "employe" | "rh";
+export type ChangeScope = "projet" | "chantier" | "tache" | "employe" | "rh" | "evenement";
 
 export interface ChangeEntry {
   id: string;
@@ -27,10 +27,20 @@ export interface Overrides {
   sites: Site[];
   tasks: Task[];
   employees: Employee[];
+  events: CalendarEvent[];
   removedTasks: string[];
+  removedEvents: string[];
 }
 
-const EMPTY: Overrides = { projects: [], sites: [], tasks: [], employees: [], removedTasks: [] };
+const EMPTY: Overrides = {
+  projects: [],
+  sites: [],
+  tasks: [],
+  employees: [],
+  events: [],
+  removedTasks: [],
+  removedEvents: [],
+};
 
 export function getOverrides(): Overrides {
   if (typeof window === "undefined") return EMPTY;
@@ -43,7 +53,9 @@ export function getOverrides(): Overrides {
       sites: parsed.sites ?? [],
       tasks: parsed.tasks ?? [],
       employees: parsed.employees ?? [],
+      events: parsed.events ?? [],
       removedTasks: parsed.removedTasks ?? [],
+      removedEvents: parsed.removedEvents ?? [],
     };
   } catch {
     return EMPTY;
@@ -104,6 +116,24 @@ export function saveEmployee(employee: Employee) {
   write({ ...current, employees: upsert(current.employees, employee) });
 }
 
+export function saveEvent(event: CalendarEvent) {
+  const current = getOverrides();
+  write({
+    ...current,
+    events: upsert(current.events, event),
+    removedEvents: current.removedEvents.filter((id) => id !== event.id),
+  });
+}
+
+export function removeEvent(id: string) {
+  const current = getOverrides();
+  write({
+    ...current,
+    events: current.events.filter((e) => e.id !== id),
+    removedEvents: [...new Set([...current.removedEvents, id])],
+  });
+}
+
 /* ------------------------------- Journal ------------------------------- */
 
 export function getChangelog(): ChangeEntry[] {
@@ -158,6 +188,9 @@ const FIELD_LABELS: Record<string, string> = {
   phone: "Téléphone",
   firstName: "Prénom",
   lastName: "Nom",
+  date: "Date",
+  kind: "Catégorie",
+  detail: "Détail",
 };
 
 const IGNORED_FIELDS = new Set(["id", "image", "photo", "assigneePhoto", "taskIds"]);
