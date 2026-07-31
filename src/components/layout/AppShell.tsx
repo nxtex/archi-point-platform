@@ -17,6 +17,7 @@ import {
   MapPin,
   Menu,
   Moon,
+  FileDown,
   Search,
   Settings,
   Sun,
@@ -59,6 +60,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: "/", label: "Dashboard", icon: Gauge },
       { to: "/rapports", label: "Rapports", icon: FileBarChart2 },
+      { to: "/exports", label: "Exports PDF", icon: FileDown },
       { to: "/calendrier", label: "Calendrier", icon: CalendarDays },
     ],
   },

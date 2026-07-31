@@ -154,7 +154,7 @@ const STATUS_STYLES: Record<string, string> = {
   "livré": "bg-success/12 text-success border-success/25",
 };
 
-const STATUS_LABELS: Record<string, string> = {
+export const STATUS_LABELS: Record<string, string> = {
   present: "Présent",
   absent: "Absent",
   late: "Retard",
