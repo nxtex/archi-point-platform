@@ -14,6 +14,7 @@ import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
 import { Route as DocumentsRouteImport } from './routes/documents'
+import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as ImportsRouteImport } from './routes/imports'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MotDePasseRouteImport } from './routes/mot-de-passe'
@@ -51,6 +52,11 @@ const ChantiersRoute = ChantiersRouteImport.update({
 const DocumentsRoute = DocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExportsRoute = ExportsRouteImport.update({
+  id: '/exports',
+  path: '/exports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImportsRoute = ImportsRouteImport.update({
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
   '/documents': typeof DocumentsRoute
+  '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
   '/mot-de-passe': typeof MotDePasseRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
   '/documents': typeof DocumentsRoute
+  '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
   '/mot-de-passe': typeof MotDePasseRoute
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
   '/documents': typeof DocumentsRoute
+  '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
   '/mot-de-passe': typeof MotDePasseRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/calendrier'
     | '/chantiers'
     | '/documents'
+    | '/exports'
     | '/imports'
     | '/login'
     | '/mot-de-passe'
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/calendrier'
     | '/chantiers'
     | '/documents'
+    | '/exports'
     | '/imports'
     | '/login'
     | '/mot-de-passe'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/calendrier'
     | '/chantiers'
     | '/documents'
+    | '/exports'
     | '/imports'
     | '/login'
     | '/mot-de-passe'
@@ -249,6 +261,7 @@ export interface RootRouteChildren {
   CalendrierRoute: typeof CalendrierRoute
   ChantiersRoute: typeof ChantiersRoute
   DocumentsRoute: typeof DocumentsRoute
+  ExportsRoute: typeof ExportsRoute
   ImportsRoute: typeof ImportsRoute
   LoginRoute: typeof LoginRoute
   MotDePasseRoute: typeof MotDePasseRoute
@@ -299,6 +312,13 @@ declare module '@tanstack/react-router' {
       path: '/documents'
       fullPath: '/documents'
       preLoaderRoute: typeof DocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exports': {
+      id: '/exports'
+      path: '/exports'
+      fullPath: '/exports'
+      preLoaderRoute: typeof ExportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/imports': {
@@ -401,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendrierRoute: CalendrierRoute,
   ChantiersRoute: ChantiersRoute,
   DocumentsRoute: DocumentsRoute,
+  ExportsRoute: ExportsRoute,
   ImportsRoute: ImportsRoute,
   LoginRoute: LoginRoute,
   MotDePasseRoute: MotDePasseRoute,
