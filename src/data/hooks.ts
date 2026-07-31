@@ -62,6 +62,17 @@ export function usePunches() {
   return useQuery({ queryKey: ["punches"], queryFn: delayed(() => getDataset().punches, 300) });
 }
 
+export function useMonthlySheet() {
+  return useQuery({ queryKey: ["monthly-sheet"], queryFn: delayed(() => getDataset().monthlySheet, 460) });
+}
+
+export function useProject(id: string) {
+  return useQuery({
+    queryKey: ["project", id],
+    queryFn: delayed(() => getDataset().projects.find((p) => p.id === id) ?? null, 300),
+  });
+}
+
 export interface DashboardMetrics {
   present: number;
   absent: number;
