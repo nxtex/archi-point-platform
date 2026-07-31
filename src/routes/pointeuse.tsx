@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePunches, useSites } from "@/data/hooks";
 import type { PunchEntry } from "@/data/types";
+import { useSettings } from "@/lib/settings";
 
 const SiteMap = lazy(() => import("@/components/map/SiteMap"));
 
@@ -40,6 +41,7 @@ function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: 
 function Page() {
   const { data: sites } = useSites();
   const { data: history } = usePunches();
+  const { settings } = useSettings();
   const [mounted, setMounted] = useState(false);
   const [siteId, setSiteId] = useState<string>("");
   const [position, setPosition] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
@@ -91,6 +93,12 @@ function Page() {
   function punch(kind: PunchEntry["kind"]) {
     if (!active || !position) {
       toast.error("Détectez d'abord votre position");
+      return;
+    }
+    if (!inside && settings.geofenceRequired) {
+      toast.error("Pointage refusé — hors zone autorisée", {
+        description: `${distance} m du centre · rayon autorisé ${active.radius} m. Le contrôle GPS obligatoire est activé.`,
+      });
       return;
     }
     const entry: PunchEntry = {

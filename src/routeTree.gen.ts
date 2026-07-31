@@ -13,9 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
+import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ImportsRouteImport } from './routes/imports'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MotDePasseRouteImport } from './routes/mot-de-passe'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PaieRouteImport } from './routes/paie'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as PointeuseRouteImport } from './routes/pointeuse'
 import { Route as PresencesRouteImport } from './routes/presences'
@@ -45,6 +48,11 @@ const ChantiersRoute = ChantiersRouteImport.update({
   path: '/chantiers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocumentsRoute = DocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImportsRoute = ImportsRouteImport.update({
   id: '/imports',
   path: '/imports',
@@ -55,9 +63,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MotDePasseRoute = MotDePasseRouteImport.update({
+  id: '/mot-de-passe',
+  path: '/mot-de-passe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaieRoute = PaieRouteImport.update({
+  id: '/paie',
+  path: '/paie',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ParametresRoute = ParametresRouteImport.update({
@@ -106,9 +124,12 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/documents': typeof DocumentsRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
+  '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
+  '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
@@ -123,9 +144,12 @@ export interface FileRoutesByTo {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/documents': typeof DocumentsRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
+  '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
+  '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
@@ -141,9 +165,12 @@ export interface FileRoutesById {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/documents': typeof DocumentsRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
+  '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
+  '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
@@ -160,9 +187,12 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/documents'
     | '/imports'
     | '/login'
+    | '/mot-de-passe'
     | '/notifications'
+    | '/paie'
     | '/parametres'
     | '/pointeuse'
     | '/presences'
@@ -177,9 +207,12 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/documents'
     | '/imports'
     | '/login'
+    | '/mot-de-passe'
     | '/notifications'
+    | '/paie'
     | '/parametres'
     | '/pointeuse'
     | '/presences'
@@ -194,9 +227,12 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/documents'
     | '/imports'
     | '/login'
+    | '/mot-de-passe'
     | '/notifications'
+    | '/paie'
     | '/parametres'
     | '/pointeuse'
     | '/presences'
@@ -212,9 +248,12 @@ export interface RootRouteChildren {
   AuditRoute: typeof AuditRoute
   CalendrierRoute: typeof CalendrierRoute
   ChantiersRoute: typeof ChantiersRoute
+  DocumentsRoute: typeof DocumentsRoute
   ImportsRoute: typeof ImportsRoute
   LoginRoute: typeof LoginRoute
+  MotDePasseRoute: typeof MotDePasseRoute
   NotificationsRoute: typeof NotificationsRoute
+  PaieRoute: typeof PaieRoute
   ParametresRoute: typeof ParametresRoute
   PointeuseRoute: typeof PointeuseRoute
   PresencesRoute: typeof PresencesRoute
@@ -255,6 +294,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChantiersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/documents': {
+      id: '/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof DocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/imports': {
       id: '/imports'
       path: '/imports'
@@ -269,11 +315,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mot-de-passe': {
+      id: '/mot-de-passe'
+      path: '/mot-de-passe'
+      fullPath: '/mot-de-passe'
+      preLoaderRoute: typeof MotDePasseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notifications': {
       id: '/notifications'
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/paie': {
+      id: '/paie'
+      path: '/paie'
+      fullPath: '/paie'
+      preLoaderRoute: typeof PaieRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/parametres': {
@@ -340,9 +400,12 @@ const rootRouteChildren: RootRouteChildren = {
   AuditRoute: AuditRoute,
   CalendrierRoute: CalendrierRoute,
   ChantiersRoute: ChantiersRoute,
+  DocumentsRoute: DocumentsRoute,
   ImportsRoute: ImportsRoute,
   LoginRoute: LoginRoute,
+  MotDePasseRoute: MotDePasseRoute,
   NotificationsRoute: NotificationsRoute,
+  PaieRoute: PaieRoute,
   ParametresRoute: ParametresRoute,
   PointeuseRoute: PointeuseRoute,
   PresencesRoute: PresencesRoute,
@@ -355,13 +418,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -3,8 +3,16 @@ import { CheckCircle2, CloudUpload, Copy, FileSpreadsheet, XCircle } from "lucid
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyState, KpiCard, PageHeader, Panel } from "@/components/kit";
+import { KpiCard, PageHeader, Panel } from "@/components/kit";
+import { ChangeTimeline } from "@/components/kit/history";
 import { Button } from "@/components/ui/button";
+import { useEmployees, useImportAttendance, useSaveEmployee } from "@/data/hooks";
+import { newId } from "@/data/store";
+import { computeDay } from "@/data/rules";
+import type { AttendanceRecord, Employee } from "@/data/types";
+import { useAuth } from "@/lib/auth";
+import { normalize } from "@/lib/search";
+import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/imports")({
@@ -26,6 +34,7 @@ interface Parsed {
   columns: string[];
   mapped: Record<string, string>;
   rows: string[][];
+  allRows: string[][];
   duplicates: number;
   errors: number;
 }
@@ -47,49 +56,177 @@ function detect(columns: string[]) {
   return mapped;
 }
 
+/** Normalise une date issue d'un export (JJ/MM/AAAA ou AAAA-MM-JJ). */
+function toIsoDate(value: string): string | null {
+  const raw = value.trim();
+  const fr = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
+  if (fr) {
+    const [, d, m, y] = fr;
+    const year = y!.length === 2 ? `20${y}` : y!;
+    return `${year}-${m!.padStart(2, "0")}-${d!.padStart(2, "0")}`;
+  }
+  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return `${iso[1]}-${iso[2]!.padStart(2, "0")}-${iso[3]!.padStart(2, "0")}`;
+  return null;
+}
+
+function toTime(value: string): string | null {
+  const m = value.trim().match(/^(\d{1,2})[:h.]?(\d{2})?/);
+  if (!m) return null;
+  return `${m[1]!.padStart(2, "0")}:${(m[2] ?? "00").padStart(2, "0")}`;
+}
+
 function ImportsPage() {
   const [dragging, setDragging] = useState(false);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [busy, setBusy] = useState(false);
-  const [imported, setImported] = useState(false);
+  const [imported, setImported] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { data: employees } = useEmployees();
+  const { settings } = useSettings();
+  const { user, can } = useAuth();
+  const importAttendance = useImportAttendance();
+  const saveEmployee = useSaveEmployee();
 
   async function handleFile(file: File) {
     setBusy(true);
-    setImported(false);
+    setImported(null);
     try {
       let columns: string[] = [];
       let rows: string[][] = [];
+      let allRows: string[][] = [];
       if (/\.(xlsx|xls)$/i.test(file.name)) {
         const XLSX = await import("xlsx");
         const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
         const sheet = wb.Sheets[wb.SheetNames[0]!]!;
         const json = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false });
         columns = (json[0] ?? []).map(String);
-        rows = json.slice(1, 9).map((r) => (r ?? []).map((c) => String(c ?? "")));
+        allRows = json.slice(1).map((r) => (r ?? []).map((c) => String(c ?? "")));
+        rows = allRows.slice(0, 8);
       } else {
         const Papa = (await import("papaparse")).default;
         const text = await file.text();
         const res = Papa.parse<string[]>(text.trim(), { skipEmptyLines: true });
         columns = (res.data[0] ?? []).map(String);
-        rows = res.data.slice(1, 9).map((r) => r.map((c) => String(c ?? "")));
+        allRows = res.data.slice(1).map((r) => r.map((c) => String(c ?? "")));
+        rows = allRows.slice(0, 8);
       }
-      const keys = rows.map((r) => r.join("|"));
+      const keys = allRows.map((r) => r.join("|"));
       const duplicates = keys.length - new Set(keys).size;
       setParsed({
         name: file.name,
         columns,
         mapped: detect(columns),
         rows,
+        allRows,
         duplicates,
         errors: rows.filter((r) => r.length !== columns.length).length,
       });
-      toast.success("Fichier analysé", { description: `${columns.length} colonnes détectées` });
+      toast.success("Fichier analysé", {
+        description: `${columns.length} colonnes · ${allRows.length} lignes détectées`,
+      });
     } catch {
       toast.error("Fichier illisible", { description: "Formats acceptés : CSV, XLS, XLSX." });
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Convertit les lignes du fichier en pointages, en créant les employés manquants. */
+  async function confirmImport() {
+    if (!parsed) return;
+    const index = (name: string) => parsed.columns.findIndex((c) => c === name);
+    const cols = {
+      who: index(parsed.mapped["Collaborateur"] ?? ""),
+      date: index(parsed.mapped["Date"] ?? ""),
+      in: index(parsed.mapped["Entrée"] ?? ""),
+      out: index(parsed.mapped["Sortie"] ?? ""),
+      site: index(parsed.mapped["Chantier"] ?? ""),
+    };
+    if (cols.who < 0 || cols.date < 0) {
+      toast.error("Colonnes insuffisantes", {
+        description: "Un collaborateur et une date sont nécessaires pour intégrer les pointages.",
+      });
+      return;
+    }
+
+    const roster = [...(employees ?? [])];
+    const created: Employee[] = [];
+    const records: AttendanceRecord[] = [];
+
+    for (const row of parsed.allRows) {
+      const who = (row[cols.who] ?? "").trim();
+      const date = toIsoDate(row[cols.date] ?? "");
+      if (!who || !date) continue;
+
+      let employee = roster.find(
+        (e) =>
+          normalize(`${e.firstName} ${e.lastName}`) === normalize(who) ||
+          normalize(e.employeeNumber) === normalize(who),
+      );
+
+      if (!employee) {
+        const [firstName, ...rest] = who.split(/\s+/);
+        employee = {
+          id: newId("emp"),
+          employeeNumber: `IMP-${roster.length + created.length + 1}`,
+          firstName: firstName ?? who,
+          lastName: rest.join(" ") || "—",
+          role: "Collaborateur",
+          department: "Technique",
+          email: "",
+          phone: "",
+          photo: "",
+          hiredAt: date,
+          status: "active",
+          site: (cols.site >= 0 ? row[cols.site] : "") || "Non affecté",
+          monthHours: 0,
+          yearHours: 0,
+          attendanceRate: 100,
+          lateCount: 0,
+          absenceCount: 0,
+          justifiedCount: 0,
+          contract: "CDI",
+        };
+        roster.push(employee);
+        created.push(employee);
+      }
+
+      const checkIn = cols.in >= 0 ? toTime(row[cols.in] ?? "") : null;
+      const checkOut = cols.out >= 0 ? toTime(row[cols.out] ?? "") : null;
+      const base = {
+        id: `att-import-${employee.id}-${date}`,
+        employeeId: employee.id,
+        date,
+        checkIn,
+        checkOut,
+        hours: 0,
+        status: "present" as const,
+        site: (cols.site >= 0 ? row[cols.site] : "") || employee.site,
+        comment: `Importé depuis ${parsed.name}`,
+      };
+      const computed = computeDay(base, settings);
+      records.push({ ...base, hours: computed.hours, status: computed.status });
+    }
+
+    if (!records.length) {
+      toast.error("Aucune ligne exploitable", { description: "Vérifiez les colonnes collaborateur et date." });
+      return;
+    }
+
+    for (const employee of created) {
+      await saveEmployee.mutateAsync({ next: employee, previous: null, user: user?.name });
+    }
+
+    const count = await importAttendance.mutateAsync({
+      records,
+      user: user?.name,
+      fileName: parsed.name,
+    });
+    setImported(count);
+    toast.success("Import terminé", {
+      description: `${count} pointages intégrés · ${created.length} collaborateur(s) créé(s) · ${parsed.duplicates} doublon(s) ignoré(s).`,
+    });
   }
 
   return (
@@ -168,14 +305,10 @@ function ImportsPage() {
             bodyClassName="p-0"
             actions={
               <Button
-                onClick={() => {
-                  setImported(true);
-                  toast.success("Import terminé", {
-                    description: `${parsed.rows.length} lignes intégrées, ${parsed.duplicates} doublon(s) ignoré(s).`,
-                  });
-                }}
+                onClick={() => void confirmImport()}
+                disabled={!can("write") || importAttendance.isPending}
               >
-                Confirmer l'import
+                {importAttendance.isPending ? "Intégration…" : "Confirmer l'import"}
               </Button>
             }
           >
@@ -199,19 +332,23 @@ function ImportsPage() {
                 </tbody>
               </table>
             </div>
-            {imported && (
+            {imported !== null && (
               <p className="flex items-center gap-2 border-t border-border px-5 py-4 text-sm text-success">
-                <CheckCircle2 className="size-4" /> Import intégré au registre des présences.
+                <CheckCircle2 className="size-4" /> {imported} pointages intégrés au registre des présences.
               </p>
             )}
+          </Panel>
+
+          <Panel title="Historique des imports">
+            <ChangeTimeline scope="rh" limit={6} emptyHint="Les imports confirmés seront tracés ici." />
           </Panel>
         </>
       ) : (
         <Panel title="Historique des imports">
-          <EmptyState
-            icon={FileSpreadsheet}
-            title="Aucun fichier en cours d'analyse"
-            description="Les imports confirmés apparaîtront ici avec leur rapport détaillé : lignes intégrées, doublons et erreurs."
+          <ChangeTimeline
+            scope="rh"
+            limit={6}
+            emptyHint="Les imports confirmés apparaîtront ici avec leur rapport détaillé."
           />
         </Panel>
       )}

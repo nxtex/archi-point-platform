@@ -1,14 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarX2, Search } from "lucide-react";
+import { AlertTriangle, CalendarX2, PencilLine, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
-import { EmptyState, PageHeader, Panel, StatusBadge, TableSkeleton } from "@/components/kit";
+import { EmptyState, KpiCard, PageHeader, Panel, StatusBadge, TableSkeleton } from "@/components/kit";
+import { ChangeTimeline } from "@/components/kit/history";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { initials } from "@/data/demo";
-import { useAttendance, useEmployees, useSites } from "@/data/hooks";
+import { useAnomalies, useAttendance, useEmployees, useSaveAttendance, useSites } from "@/data/hooks";
+import { computeDay } from "@/data/rules";
+import type { AttendanceRecord } from "@/data/types";
+import { useAuth } from "@/lib/auth";
+import { matches } from "@/lib/search";
+import { useSettings } from "@/lib/settings";
 
 export const Route = createFileRoute("/presences")({
   head: () => ({
@@ -28,10 +45,20 @@ function AttendancePage() {
   const { data: attendance } = useAttendance();
   const { data: employees } = useEmployees();
   const { data: sites } = useSites();
+  const { data: anomalies } = useAnomalies();
+  const { settings } = useSettings();
+  const { user, can } = useAuth();
+  const saveAttendance = useSaveAttendance();
   const [status, setStatus] = useState("all");
   const [site, setSite] = useState("all");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(40);
+  const [draft, setDraft] = useState<AttendanceRecord | null>(null);
+
+  const nameOf = (id: string) => {
+    const emp = employees?.find((e) => e.id === id);
+    return emp ? `${emp.firstName} ${emp.lastName}` : id;
+  };
 
   const rows = useMemo(() => {
     return (attendance ?? []).filter((r) => {
@@ -40,18 +67,52 @@ function AttendancePage() {
       return (
         (status === "all" || r.status === status) &&
         (site === "all" || r.site === site) &&
-        name.toLowerCase().includes(query.toLowerCase())
+        matches(query, name, r.site, r.date, r.comment)
       );
     });
   }, [attendance, employees, status, site, query]);
+
+  const preview = draft ? computeDay(draft, settings) : null;
+
+  function submit() {
+    if (!draft) return;
+    saveAttendance.mutate(
+      {
+        next: draft,
+        previous: (attendance ?? []).find((r) => r.id === draft.id) ?? null,
+        user: user?.name,
+        label: nameOf(draft.employeeId),
+      },
+      {
+        onSuccess: () => {
+          toast.success("Pointage mis à jour", {
+            description: `${nameOf(draft.employeeId)} · ${new Date(draft.date).toLocaleDateString("fr-FR")}`,
+          });
+          setDraft(null);
+        },
+      },
+    );
+  }
 
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Ressources humaines"
         title="Présences"
-        description="Registre global consolidé des pointages, avec statut journalier, commentaires et filtres avancés."
+        description={`Registre consolidé des pointages. Règles appliquées : ${settings.startAt}–${settings.endAt}, tolérance ${settings.toleranceMinutes} min, pause ${settings.pauseMinutes} min déduite.`}
       />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Enregistrements filtrés" value={rows.length} accent loading={!attendance} />
+        <KpiCard label="Retards" value={rows.filter((r) => r.status === "late").length} loading={!attendance} />
+        <KpiCard label="Absences" value={rows.filter((r) => r.status === "absent").length} loading={!attendance} />
+        <KpiCard
+          label="Anomalies détectées"
+          value={anomalies?.length ?? 0}
+          icon={AlertTriangle}
+          loading={!anomalies}
+        />
+      </div>
 
       <Panel title={`${rows.length} enregistrements`} bodyClassName="p-0">
         <div className="grid gap-3 border-b border-border p-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -102,6 +163,7 @@ function AttendancePage() {
                     <th className="px-5 py-3 font-normal">Chantier</th>
                     <th className="px-5 py-3 font-normal">Statut</th>
                     <th className="px-5 py-3 font-normal">Commentaire</th>
+                    <th className="px-5 py-3 font-normal text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -127,6 +189,16 @@ function AttendancePage() {
                         <td className="max-w-[220px] px-5 py-2.5 text-xs text-muted-foreground">
                           <span className="line-clamp-1">{r.comment ?? "—"}</span>
                         </td>
+                        <td className="px-5 py-2.5 text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={!can("write")}
+                            onClick={() => setDraft({ ...r })}
+                          >
+                            <PencilLine className="size-3.5" /> Corriger
+                          </Button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -143,6 +215,126 @@ function AttendancePage() {
           </>
         )}
       </Panel>
+
+      {anomalies && anomalies.length > 0 && (
+        <Panel title="Anomalies à traiter" description="Détectées par les règles horaires" bodyClassName="p-0">
+          <ul className="divide-y divide-border">
+            {anomalies.slice(0, 8).map(({ row, computed }) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                <AlertTriangle className="size-4 shrink-0 text-warning" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{nameOf(row.employeeId)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {new Date(row.date).toLocaleDateString("fr-FR")} · {computed.anomaly}
+                  </span>
+                </span>
+                <Button variant="outline" size="sm" disabled={!can("write")} onClick={() => setDraft({ ...row })}>
+                  Corriger
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      <Panel title="Historique des corrections RH">
+        <ChangeTimeline scope="rh" limit={8} emptyHint="Les corrections de pointage apparaîtront ici." />
+      </Panel>
+
+      <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Corriger un pointage</DialogTitle>
+            <DialogDescription>
+              {draft
+                ? `${nameOf(draft.employeeId)} · ${new Date(draft.date).toLocaleDateString("fr-FR")}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {draft && (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="in">Entrée</Label>
+                  <Input
+                    id="in"
+                    type="time"
+                    value={draft.checkIn ?? ""}
+                    onChange={(e) => setDraft({ ...draft, checkIn: e.target.value || null })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="out">Sortie</Label>
+                  <Input
+                    id="out"
+                    type="time"
+                    value={draft.checkOut ?? ""}
+                    onChange={(e) => setDraft({ ...draft, checkOut: e.target.value || null })}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Statut</Label>
+                  <Select
+                    value={draft.status}
+                    onValueChange={(v) => setDraft({ ...draft, status: v as AttendanceRecord["status"] })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="present">Présent</SelectItem>
+                      <SelectItem value="late">Retard</SelectItem>
+                      <SelectItem value="justified">Justifié</SelectItem>
+                      <SelectItem value="absent">Absent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Chantier</Label>
+                  <Select value={draft.site} onValueChange={(v) => setDraft({ ...draft, site: v })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(sites ?? []).map((s) => (
+                        <SelectItem key={s.id} value={s.name}>
+                          {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="justif">Justification / commentaire</Label>
+                <Textarea
+                  id="justif"
+                  value={draft.comment ?? ""}
+                  onChange={(e) => setDraft({ ...draft, comment: e.target.value })}
+                  placeholder="Certificat médical, mission extérieure, autorisation de la direction…"
+                />
+              </div>
+              {preview && (
+                <p className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">
+                  Recalcul : {preview.hours.toFixed(2)} h · retard {preview.lateMinutes} min · heures sup.{" "}
+                  {(preview.overtimeMinutes / 60).toFixed(2)} h
+                  {preview.anomaly ? ` · ${preview.anomaly}` : ""}
+                </p>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDraft(null)}>
+              Annuler
+            </Button>
+            <Button onClick={submit} disabled={!can("write") || saveAttendance.isPending}>
+              Enregistrer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

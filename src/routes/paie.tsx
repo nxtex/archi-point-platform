@@ -1,0 +1,260 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Coins, FileSpreadsheet, FileText, Timer, TrendingUp, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import { KpiCard, PageHeader, Panel, TableSkeleton } from "@/components/kit";
+import { ChangeTimeline } from "@/components/kit/history";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useEmployees, usePayroll } from "@/data/hooks";
+import { matches } from "@/lib/search";
+import { useAuth } from "@/lib/auth";
+import { useSettings } from "@/lib/settings";
+
+export const Route = createFileRoute("/paie")({
+  head: () => ({
+    meta: [
+      { title: "Paie simplifiée — ArchiPoint." },
+      {
+        name: "description",
+        content:
+          "Calcul de la paie mensuelle depuis les pointages : heures régulières, heures supplémentaires, retenues et net à payer.",
+      },
+      { property: "og:title", content: "Paie simplifiée — ArchiPoint." },
+      {
+        property: "og:description",
+        content: "Masse salariale, heures supplémentaires et retenues calculées depuis les présences.",
+      },
+      { property: "og:url", content: "/paie" },
+    ],
+    links: [{ rel: "canonical", href: "/paie" }],
+  }),
+  component: Page,
+});
+
+function monthOptions() {
+  const now = new Date();
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    return { value, label: d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) };
+  });
+}
+
+function Page() {
+  const months = useMemo(monthOptions, []);
+  const [month, setMonth] = useState(months[0]!.value);
+  const [query, setQuery] = useState("");
+  const [department, setDepartment] = useState("all");
+  const { data: lines } = usePayroll(month);
+  const { data: employees } = useEmployees();
+  const { settings } = useSettings();
+  const { user, can } = useAuth();
+
+  const departments = useMemo(() => [...new Set((employees ?? []).map((e) => e.department))], [employees]);
+
+  const rows = useMemo(
+    () =>
+      (lines ?? [])
+        .filter((l) => department === "all" || l.department === department)
+        .filter((l) => matches(query, l.name, l.employeeNumber, l.department))
+        .sort((a, b) => b.netPay - a.netPay),
+    [lines, department, query],
+  );
+
+  const totals = useMemo(
+    () =>
+      rows.reduce(
+        (acc, l) => ({
+          net: acc.net + l.netPay,
+          hours: acc.hours + l.regularHours,
+          overtime: acc.overtime + l.overtimeHours,
+          deduction: acc.deduction + l.deduction,
+        }),
+        { net: 0, hours: 0, overtime: 0, deduction: 0 },
+      ),
+    [rows],
+  );
+
+  const money = (value: number) =>
+    `${Math.round(value).toLocaleString("fr-FR")} ${settings.currency}`;
+
+  async function exportExcel() {
+    const XLSX = await import("xlsx");
+    const sheet = XLSX.utils.json_to_sheet(
+      rows.map((l) => ({
+        Matricule: l.employeeNumber,
+        Collaborateur: l.name,
+        "Pôle": l.department,
+        Contrat: l.contract,
+        "Jours travaillés": l.days,
+        "Heures régulières": l.regularHours,
+        "Heures supp.": l.overtimeHours,
+        "Retards (min)": l.lateMinutes,
+        Absences: l.absenceDays,
+        "Salaire de base": l.basePay,
+        "Heures supp. payées": l.overtimePay,
+        "Retenues": l.deduction,
+        "Net à payer": l.netPay,
+      })),
+    );
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, "Paie");
+    XLSX.writeFile(wb, `archipoint-paie-${month}.xlsx`);
+    toast.success("Journal de paie exporté");
+  }
+
+  async function exportPdf() {
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    doc.setFontSize(17);
+    doc.text("ArchiPoint. — Journal de paie", 40, 50);
+    doc.setFontSize(10);
+    doc.text(`Période : ${month} · ${rows.length} collaborateurs · Net total ${money(totals.net)}`, 40, 70);
+    let y = 100;
+    doc.text("Collaborateur", 40, y);
+    doc.text("Heures", 260, y);
+    doc.text("H. supp.", 330, y);
+    doc.text("Retenues", 410, y);
+    doc.text("Net", 500, y);
+    y += 10;
+    doc.line(40, y, 555, y);
+    y += 18;
+    rows.forEach((l) => {
+      if (y > 780) {
+        doc.addPage();
+        y = 60;
+      }
+      doc.text(l.name, 40, y);
+      doc.text(String(l.regularHours), 260, y);
+      doc.text(String(l.overtimeHours), 330, y);
+      doc.text(String(l.deduction), 410, y);
+      doc.text(String(l.netPay), 500, y);
+      y += 16;
+    });
+    doc.save(`archipoint-paie-${month}.pdf`);
+    toast.success("Bulletin récapitulatif généré");
+  }
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Ressources humaines"
+        title="Paie simplifiée"
+        description={`Calcul automatique depuis les pointages : ${settings.hourlyRate} ${settings.currency}/h, majoration heures supplémentaires ×${settings.overtimeMultiplier}, pause de ${settings.pauseMinutes} min déduite.`}
+        actions={
+          can("export") ? (
+            <>
+              <Button variant="outline" onClick={exportExcel} disabled={!lines}>
+                <FileSpreadsheet className="size-4" /> Excel
+              </Button>
+              <Button onClick={exportPdf} disabled={!lines}>
+                <FileText className="size-4" /> PDF
+              </Button>
+            </>
+          ) : null
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Masse salariale nette" value={money(totals.net)} icon={Coins} accent loading={!lines} />
+        <KpiCard label="Heures régulières" value={Math.round(totals.hours)} unit="h" icon={Timer} loading={!lines} />
+        <KpiCard
+          label="Heures supplémentaires"
+          value={Math.round(totals.overtime)}
+          unit="h"
+          icon={TrendingUp}
+          loading={!lines}
+        />
+        <KpiCard label="Collaborateurs" value={rows.length} icon={Users} loading={!lines} />
+      </div>
+
+      <Panel
+        title="Journal de paie"
+        description={`${rows.length} lignes · retenues ${money(totals.deduction)}`}
+        bodyClassName="p-0"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Rechercher…"
+              className="h-9 w-40"
+            />
+            <Select value={department} onValueChange={setDepartment}>
+              <SelectTrigger className="h-9 w-36">
+                <SelectValue placeholder="Pôle" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les pôles</SelectItem>
+                {departments.map((d) => (
+                  <SelectItem key={d} value={d}>
+                    {d}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={month} onValueChange={setMonth}>
+              <SelectTrigger className="h-9 w-44">
+                <SelectValue placeholder="Période" />
+              </SelectTrigger>
+              <SelectContent>
+                {months.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+      >
+        {!lines ? (
+          <div className="p-5">
+            <TableSkeleton rows={8} cols={7} />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[980px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-[0.68rem] uppercase tracking-[0.14em] text-muted-foreground">
+                  <th className="px-5 py-3 font-normal">Collaborateur</th>
+                  <th className="px-5 py-3 font-normal">Pôle</th>
+                  <th className="px-5 py-3 font-normal">Jours</th>
+                  <th className="px-5 py-3 font-normal">Heures</th>
+                  <th className="px-5 py-3 font-normal">H. supp.</th>
+                  <th className="px-5 py-3 font-normal">Retards</th>
+                  <th className="px-5 py-3 font-normal">Retenues</th>
+                  <th className="px-5 py-3 font-normal">Net à payer</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((l) => (
+                  <tr key={l.employeeId} className="transition-colors hover:bg-surface">
+                    <td className="px-5 py-3">
+                      <span className="block truncate">{l.name}</span>
+                      <span className="block text-xs text-muted-foreground">{l.employeeNumber} · {l.contract}</span>
+                    </td>
+                    <td className="px-5 py-3 text-muted-foreground">{l.department}</td>
+                    <td className="px-5 py-3 tabular-nums">{l.days}</td>
+                    <td className="px-5 py-3 tabular-nums">{l.regularHours}</td>
+                    <td className="px-5 py-3 tabular-nums">{l.overtimeHours}</td>
+                    <td className="px-5 py-3 tabular-nums text-muted-foreground">{l.lateMinutes} min</td>
+                    <td className="px-5 py-3 tabular-nums text-destructive">-{money(l.deduction)}</td>
+                    <td className="px-5 py-3 font-medium tabular-nums">{money(l.netPay)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="Historique des modifications RH" description={`Session : ${user?.role ?? "—"}`}>
+        <ChangeTimeline scope="rh" limit={8} emptyHint="Les corrections de pointage et imports apparaîtront ici." />
+      </Panel>
+    </div>
+  );
+}

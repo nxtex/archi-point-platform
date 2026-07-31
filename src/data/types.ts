@@ -144,6 +144,65 @@ export interface PunchEntry {
   inside: boolean;
 }
 
+/** Paramètres globaux persistés (horaires de référence, géorepérage, paie). */
+export interface AppSettings {
+  startAt: string;
+  endAt: string;
+  toleranceMinutes: number;
+  pauseMinutes: number;
+  geofenceRequired: boolean;
+  defaultRadius: number;
+  hourlyRate: number;
+  overtimeMultiplier: number;
+  currency: string;
+  emailAlerts: boolean;
+  weeklyReport: boolean;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  startAt: "08:30",
+  endAt: "17:00",
+  toleranceMinutes: 10,
+  pauseMinutes: 60,
+  geofenceRequired: true,
+  defaultRadius: 200,
+  hourlyRate: 950,
+  overtimeMultiplier: 1.25,
+  currency: "DA",
+  emailAlerts: true,
+  weeklyReport: false,
+};
+
+/** Ligne de paie simplifiée calculée depuis les pointages du mois. */
+export interface PayrollLine {
+  employeeId: string;
+  employeeNumber: string;
+  name: string;
+  department: Department;
+  contract: Employee["contract"];
+  days: number;
+  regularHours: number;
+  overtimeHours: number;
+  absenceDays: number;
+  lateMinutes: number;
+  basePay: number;
+  overtimePay: number;
+  deduction: number;
+  netPay: number;
+}
+
+export interface DocumentEntry {
+  id: string;
+  name: string;
+  category: "Contrat" | "Justificatif" | "Plan" | "Rapport" | "Administratif";
+  linkedTo: string;
+  size: number;
+  mime: string;
+  addedBy: string;
+  addedAt: string;
+  note?: string | undefined;
+}
+
 /** Cellule d'une fiche de pointage mensuelle (format export pointeuse). */
 export interface MonthlyDayCell {
   day: number;

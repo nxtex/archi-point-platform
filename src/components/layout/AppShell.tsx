@@ -5,7 +5,9 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
+  Coins,
   FileBarChart2,
+  FolderOpen,
   FolderKanban,
   Gauge,
   HardHat,
@@ -49,7 +51,7 @@ import { useTheme } from "@/lib/theme";
 import { ROLES, useAuth, type Role } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-type NavItem = { to: string; label: string; icon: typeof Gauge };
+type NavItem = { to: string; label: string; icon: typeof Gauge; permission?: string };
 
 const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
@@ -65,7 +67,8 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: "/employes", label: "Employés", icon: Users },
       { to: "/presences", label: "Présences", icon: ClipboardList },
-      { to: "/imports", label: "Import pointages", icon: Upload },
+      { to: "/imports", label: "Import pointages", icon: Upload, permission: "write" },
+      { to: "/paie", label: "Paie", icon: Coins, permission: "read" },
     ],
   },
   {
@@ -80,6 +83,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: "/projets", label: "Projets", icon: FolderKanban },
       { to: "/taches", label: "Tâches", icon: KanbanSquare },
+      { to: "/documents", label: "Documents", icon: FolderOpen },
     ],
   },
   {
@@ -87,17 +91,30 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: "/notifications", label: "Notifications", icon: Bell },
       { to: "/parametres", label: "Paramètres", icon: Settings },
-      { to: "/audit", label: "Audit", icon: History },
+      { to: "/audit", label: "Audit", icon: History, permission: "export" },
     ],
   },
 ];
 
 const ALL_ITEMS = NAV.flatMap((g) => g.items);
 
-function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function NavLinks({
+  collapsed,
+  onNavigate,
+  can,
+}: {
+  collapsed: boolean;
+  onNavigate?: () => void;
+  can: (permission: string) => boolean;
+}) {
+  const groups = NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.permission || can(item.permission)),
+  })).filter((group) => group.items.length > 0);
+
   return (
     <nav className="space-y-6">
-      {NAV.map((group) => (
+      {groups.map((group) => (
         <div key={group.group}>
           {!collapsed && (
             <p className="px-3 pb-2 text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">
@@ -137,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { theme, toggle } = useTheme();
-  const { user, setRole, signOut } = useAuth();
+  const { user, setRole, signOut, can } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -168,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-6">
-          <NavLinks collapsed={collapsed} />
+          <NavLinks collapsed={collapsed} can={can} />
         </div>
         <div className="border-t border-sidebar-border p-3">
           <button
@@ -197,7 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Logo />
                   </div>
                   <div className="overflow-y-auto px-3 py-6">
-                    <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} />
+                    <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} />
                   </div>
                 </SheetContent>
               </Sheet>
