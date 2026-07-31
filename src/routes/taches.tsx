@@ -1,6 +1,6 @@
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock, GripVertical, History, KanbanSquare, Pencil, Plus } from "lucide-react";
+import { CalendarClock, GripVertical, KanbanSquare, Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
