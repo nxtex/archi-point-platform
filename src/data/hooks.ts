@@ -1,7 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDataset, todayKey } from "./demo";
-import { getOverrides, overlay, saveProject, saveSite } from "./store";
-import type { AttendanceStatus, Project, Site } from "./types";
+import {
+  diffFields,
+  getChangelog,
+  getOverrides,
+  logChange,
+  overlay,
+  removeTask,
+  saveEmployee,
+  saveProject,
+  saveSite,
+  saveTask,
+  type ChangeEntry,
+  type ChangeScope,
+} from "./store";
+import type { AttendanceStatus, Employee, Project, Site, Task } from "./types";
 
 /**
  * Chaque hook simule un appel réseau (latence + états de chargement).
@@ -17,14 +30,17 @@ function delayed<T>(build: () => T, ms = 420) {
 export function useEmployees() {
   return useQuery({
     queryKey: ["employees"],
-    queryFn: delayed(() => getDataset().employees),
+    queryFn: delayed(() => overlay(getDataset().employees, getOverrides().employees)),
   });
 }
 
 export function useEmployee(id: string) {
   return useQuery({
     queryKey: ["employee", id],
-    queryFn: delayed(() => getDataset().employees.find((e) => e.id === id) ?? null, 320),
+    queryFn: delayed(
+      () => overlay(getDataset().employees, getOverrides().employees).find((e) => e.id === id) ?? null,
+      320,
+    ),
   });
 }
 
@@ -49,20 +65,51 @@ export function useProjects() {
   });
 }
 
+/** Payload commun aux mutations : nouvelle version, version précédente, auteur. */
+export interface SavePayload<T> {
+  next: T;
+  previous?: T | null;
+  user?: string;
+}
+
+function commit<T extends { id: string }>(
+  persist: (item: T) => void,
+  scope: ChangeScope,
+  label: (item: T) => string,
+  extraScope?: (payload: SavePayload<T>) => ChangeScope | null,
+) {
+  return ({ next, previous, user }: SavePayload<T>) =>
+    new Promise<T>((resolve) => {
+      setTimeout(() => {
+        persist(next);
+        const fields = diffFields(previous ?? null, next);
+        if (!previous || fields.length) {
+          const entry = {
+            scope,
+            entityId: next.id,
+            entityLabel: label(next),
+            action: previous ? ("modification" as const) : ("création" as const),
+            user: user ?? "Utilisateur",
+            fields,
+          };
+          logChange(entry);
+          const second = extraScope?.({ next, previous, user });
+          if (second) logChange({ ...entry, scope: second });
+        }
+        resolve(next);
+      }, 320);
+    });
+}
+
 /** Enregistre (création ou modification) un projet dans la couche locale. */
 export function useSaveProject() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (project: Project) =>
-      new Promise<Project>((resolve) => {
-        setTimeout(() => {
-          saveProject(project);
-          resolve(project);
-        }, 350);
-      }),
+    mutationFn: commit<Project>(saveProject, "projet", (p) => p.name),
     onSuccess: (project) => {
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
       void queryClient.invalidateQueries({ queryKey: ["project", project.id] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
     },
   });
 }
@@ -71,21 +118,133 @@ export function useSaveProject() {
 export function useSaveSite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (site: Site) =>
-      new Promise<Site>((resolve) => {
-        setTimeout(() => {
-          saveSite(site);
-          resolve(site);
-        }, 350);
-      }),
+    mutationFn: commit<Site>(saveSite, "chantier", (s) => s.name),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["sites"] });
+      void queryClient.invalidateQueries({ queryKey: ["employees"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
     },
   });
 }
 
+/** Enregistre (création ou modification) une tâche. */
+export function useSaveTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: commit<Task>(saveTask, "tache", (t) => t.title),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Supprime une tâche et trace la suppression. */
+export function useDeleteTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ task, user }: { task: Task; user?: string }) =>
+      new Promise<Task>((resolve) => {
+        setTimeout(() => {
+          removeTask(task.id);
+          logChange({
+            scope: "tache",
+            entityId: task.id,
+            entityLabel: task.title,
+            action: "suppression",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "Statut", before: task.column, after: "supprimée" }],
+          });
+          resolve(task);
+        }, 280);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Enregistre un collaborateur ; les changements RH sont aussi tracés côté RH. */
+export function useSaveEmployee() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: commit<Employee>(
+      saveEmployee,
+      "employe",
+      (e) => `${e.firstName} ${e.lastName}`,
+      ({ next, previous }) =>
+        !previous ||
+        previous.status !== next.status ||
+        previous.contract !== next.contract ||
+        previous.department !== next.department ||
+        previous.site !== next.site
+          ? "rh"
+          : null,
+    ),
+    onSuccess: (employee) => {
+      void queryClient.invalidateQueries({ queryKey: ["employees"] });
+      void queryClient.invalidateQueries({ queryKey: ["employee", employee.id] });
+      void queryClient.invalidateQueries({ queryKey: ["sites"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+const SCOPE_FROM_ENTITY: Record<string, ChangeScope> = {
+  "Employé": "employe",
+  "Présence": "rh",
+  Pointages: "rh",
+  "Rôle": "rh",
+  "Paramètres": "rh",
+  Rapport: "rh",
+  "Tâche": "tache",
+  Chantier: "chantier",
+  Projet: "projet",
+};
+
+/**
+ * Journal des modifications : entrées locales (réelles) + historique de
+ * démonstration issu du jeu de données d'audit.
+ */
+export function useChangelog(scope?: ChangeScope, entityId?: string) {
+  return useQuery({
+    queryKey: ["changelog", scope ?? "all", entityId ?? "all"],
+    queryFn: delayed<ChangeEntry[]>(() => {
+      const seeded: ChangeEntry[] = getDataset().audit.map((a) => ({
+        id: a.id,
+        scope: SCOPE_FROM_ENTITY[a.entity] ?? "rh",
+        entityId: a.entity.toLowerCase(),
+        entityLabel: `${a.entity} · ${a.action}`,
+        action:
+          a.action === "Création" ? "création" : a.action === "Suppression" ? "suppression" : "modification",
+        user: a.user,
+        at: a.at,
+        fields: [{ field: a.field, before: a.before, after: a.after }],
+      }));
+      return [...getChangelog(), ...seeded]
+        .filter((e) => (scope ? e.scope === scope : true))
+        .filter((e) => (entityId ? e.entityId === entityId : true))
+        .sort((a, b) => b.at.localeCompare(a.at));
+    }, 260),
+  });
+}
+
 export function useTasks() {
-  return useQuery({ queryKey: ["tasks"], queryFn: delayed(() => getDataset().tasks, 360) });
+  return useQuery({
+    queryKey: ["tasks"],
+    queryFn: delayed(() => {
+      const { tasks, employees } = overrideAwareTasks();
+      void employees;
+      return tasks;
+    }, 360),
+  });
+}
+
+function overrideAwareTasks() {
+  const o = getOverrides();
+  const tasks = overlay(getDataset().tasks, o.tasks).filter((t) => !o.removedTasks.includes(t.id));
+  return { tasks, employees: [] as Employee[] };
 }
 
 export function useAlerts() {
