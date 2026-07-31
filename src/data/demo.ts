@@ -4,7 +4,10 @@ import type {
   AttendanceStatus,
   AuditEntry,
   CalendarEvent,
+  Department,
   Employee,
+  MonthlySheet,
+  MonthlySheetRow,
   Project,
   PunchEntry,
   Site,
@@ -50,34 +53,39 @@ export const ARCHI_IMAGES = {
   museum: "https://images.unsplash.com/photo-1518005020951-eccb494ad742?auto=format&fit=crop&w=1200&q=80",
 };
 
-const PEOPLE: Array<[string, string, string, Employee["department"]]> = [
-  ["Camille", "Sarrazin", "Architecte associée", "Conception"],
-  ["Youssef", "Benali", "Chef de projet BIM", "BIM"],
-  ["Léa", "Marchand", "Architecte d'intérieur", "Conception"],
-  ["Antoine", "Rivière", "Conducteur de travaux", "Chantier"],
-  ["Nadia", "Ferrand", "Responsable RH", "Administration"],
-  ["Hugo", "Delcourt", "Dessinateur projeteur", "Conception"],
-  ["Sonia", "Kacem", "Urbaniste", "Urbanisme"],
-  ["Mathieu", "Vasseur", "Économiste de la construction", "Administration"],
-  ["Inès", "Lombard", "Architecte HMONP", "Conception"],
-  ["Karim", "Ould", "Coordinateur chantier", "Chantier"],
-  ["Élodie", "Perrin", "Modeleuse BIM", "BIM"],
-  ["Thomas", "Auger", "Chef d'équipe", "Chantier"],
-  ["Farah", "Idrissi", "Architecte paysagiste", "Urbanisme"],
-  ["Julien", "Charrier", "Ingénieur structure", "Chantier"],
-  ["Manon", "Bertrand", "Assistante de direction", "Administration"],
-  ["Victor", "Nguyen", "Architecte de projet", "Conception"],
-  ["Amel", "Zerouali", "Coordinatrice BIM", "BIM"],
-  ["Pierre", "Lachance", "Métreur", "Administration"],
+/** Matricule, prénom, nom, fonction, département — repris de l'export de pointage Archimed. */
+const PEOPLE: Array<[string, string, string, string, Department]> = [
+  ["02", "Yacine", "Dellas Mohamed", "Chef de projet restauration", "Technique"],
+  ["03", "Ibtihal", "Bensmaili", "Architecte chef de projet", "Technique"],
+  ["04", "Nadia", "Rekai", "Responsable administration & RH", "Administration"],
+  ["05", "Manel", "Karbouche", "Architecte de projet", "Technique"],
+  ["06", "Yanis", "Si Bachir", "Ingénieur structure", "Technique"],
+  ["07", "Amina", "Zidani", "Architecte du patrimoine", "Technique"],
+  ["08", "Bouchra", "Adel", "Dessinatrice projeteuse", "Technique"],
+  ["09", "Anis", "Boulardjam", "Conducteur de travaux", "Chantier"],
+  ["10", "Hadjer", "Haouati", "Architecte HMONP", "Technique"],
+  ["11", "Lydia", "Az", "Modeleuse BIM", "BIM"],
+  ["14", "Abdelmoumen", "Benamghar", "Économiste de la construction", "Administration"],
+  ["15", "Madjid", "Barkani", "Coordinateur chantier", "Chantier"],
+  ["16", "Amine", "Djebaria", "Ingénieur VRD", "Technique"],
+  ["17", "Djehane Ghezala", "Ouddane", "Architecte urbaniste", "Urbanisme"],
+  ["18", "Tiziri", "Kaci", "Architecte de projet", "Technique"],
+  ["19", "Fouzi", "Benhamou", "Métreur vérificateur", "Administration"],
+  ["20", "Meriem", "Iraten", "Architecte du patrimoine", "Technique"],
+  ["22", "Sonia", "Mellouk", "Coordinatrice BIM", "BIM"],
+  ["23", "Illia", "Delhoumi", "Architecte de projet", "Technique"],
+  ["24", "Riadh", "Benharira", "Conducteur de travaux", "Chantier"],
+  ["25", "Nawal", "Boukhezzar", "Architecte paysagiste", "Urbanisme"],
+  ["26", "Rania", "Ali Ou Salah", "Assistante de direction", "Administration"],
 ];
 
 const SITE_NAMES = [
-  "Tour Méridienne",
-  "Campus Lumière",
-  "Musée des Rives",
-  "Résidence Palissade",
-  "Halle Ferroviaire",
-  "Pavillon Nord",
+  "Casbah d'Alger — Lot 33",
+  "Citadelle d'Alger — Poudrière",
+  "Fort de Mers El Kébir",
+  "Villa Sesini",
+  "Hôpital 60 lits — Rouisset",
+  "Lycée 1000 — Meftah",
 ];
 
 function iso(daysAgo: number, hour = 9, minute = 0) {
@@ -95,16 +103,17 @@ function dateKey(daysAgo: number) {
 
 function buildEmployees(): Employee[] {
   const r = rng(42);
-  return PEOPLE.map(([firstName, lastName, role, department], i) => {
+  return PEOPLE.map(([employeeNumber, firstName, lastName, role, department], i) => {
     const attendanceRate = 88 + Math.round(r() * 11);
     return {
       id: `emp-${String(i + 1).padStart(3, "0")}`,
+      employeeNumber,
       firstName,
       lastName,
       role,
       department,
-      email: `${firstName.toLowerCase()}.${lastName.toLowerCase().replace(/[^a-z]/g, "")}@archimed.studio`,
-      phone: `+33 6 ${10 + i} ${20 + i} ${30 + i} ${40 + i}`,
+      email: `${firstName.split(" ")[0]!.toLowerCase()}.${lastName.toLowerCase().replace(/[^a-z]/g, "")}@archimed.dz`,
+      phone: `+213 5${5 + (i % 4)} ${10 + i} ${20 + i} ${30 + i}`,
       photo: PHOTOS[i % PHOTOS.length]!,
       hiredAt: dateKey(220 + Math.round(r() * 1600)),
       status: i === 4 ? "leave" : i === 17 ? "inactive" : "active",
@@ -158,12 +167,12 @@ function buildAttendance(employees: Employee[]): AttendanceRecord[] {
 
 function buildSites(employees: Employee[]): Site[] {
   const coords: Array<[number, number, string, string]> = [
-    [48.8566, 2.3522, "Paris", "France"],
-    [45.764, 4.8357, "Lyon", "France"],
-    [43.2965, 5.3698, "Marseille", "France"],
-    [50.6292, 3.0573, "Lille", "France"],
-    [44.8378, -0.5792, "Bordeaux", "France"],
-    [47.2184, -1.5536, "Nantes", "France"],
+    [36.7853, 3.0603, "Alger", "Algérie"],
+    [36.7876, 3.0596, "Alger", "Algérie"],
+    [35.7297, -0.7092, "Oran", "Algérie"],
+    [36.7626, 3.043, "Alger", "Algérie"],
+    [31.9497, 5.3255, "Ouargla", "Algérie"],
+    [36.4703, 2.8277, "Blida", "Algérie"],
   ];
   const images = [
     ARCHI_IMAGES.tower,
