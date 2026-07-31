@@ -97,6 +97,24 @@ const CATALOG: Array<{
 
 const GROUPS = [...new Set(CATALOG.map((c) => c.group))];
 
+/** Libellés lisibles pour le journal des modifications exporté. */
+const SCOPE_LABELS: Record<string, string> = {
+  projet: "Projets",
+  chantier: "Chantiers",
+  tache: "Tâches",
+  employe: "Employés",
+  rh: "RH",
+  evenement: "Calendrier",
+  document: "Documents",
+  parametre: "Paramètres",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  creation: "Création",
+  modification: "Modification",
+  suppression: "Suppression",
+};
+
 function monthOptions() {
   const now = new Date();
   return Array.from({ length: 6 }, (_, i) => {
