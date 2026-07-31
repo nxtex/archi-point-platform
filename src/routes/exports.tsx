@@ -111,6 +111,7 @@ const SCOPE_LABELS: Record<string, string> = {
 
 const ACTION_LABELS: Record<string, string> = {
   creation: "Création",
+  "création": "Création",
   modification: "Modification",
   suppression: "Suppression",
 };
