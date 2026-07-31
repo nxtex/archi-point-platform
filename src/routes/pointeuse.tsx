@@ -126,6 +126,7 @@ function Page() {
         <Panel
           title="Carte des zones autorisées"
           description="OpenStreetMap · rayon de tolérance par chantier"
+          className="self-start"
           bodyClassName="p-0 overflow-hidden rounded-b-xl"
         >
           {!mounted || !active ? (
