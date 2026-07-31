@@ -60,7 +60,8 @@ export async function buildReportPdf(report: PdfReport) {
   const setStroke = (c: [number, number, number]) => doc.setDrawColor(c[0], c[1], c[2]);
 
   /** Normalise les espaces insécables (Intl) illisibles par les polices jsPDF. */
-  const norm = (t: string) => String(t ?? "").replace(/[\u202f\u00a0\u2009\u2007]/g, " ");
+  const norm = (t: string) => String(t ?? "").replace(/[\u202f\u00a0\u2009\u2007]/g, " ")
+      .replace(/[\u2192\u21d2\u27a4]/g, ">");
 
   function clip(raw: string, size: number, max: number) {
     const text = norm(raw);
