@@ -105,10 +105,10 @@ function buildEmployees(): Employee[] {
       department,
       email: `${firstName.toLowerCase()}.${lastName.toLowerCase().replace(/[^a-z]/g, "")}@archimed.studio`,
       phone: `+33 6 ${10 + i} ${20 + i} ${30 + i} ${40 + i}`,
-      photo: PHOTOS[i % PHOTOS.length],
+      photo: PHOTOS[i % PHOTOS.length]!,
       hiredAt: dateKey(220 + Math.round(r() * 1600)),
       status: i === 4 ? "leave" : i === 17 ? "inactive" : "active",
-      site: SITE_NAMES[i % SITE_NAMES.length],
+      site: SITE_NAMES[i % SITE_NAMES.length]!,
       monthHours: 128 + Math.round(r() * 42),
       yearHours: 1180 + Math.round(r() * 420),
       attendanceRate,
@@ -178,16 +178,16 @@ function buildSites(employees: Employee[]): Site[] {
   return SITE_NAMES.map((name, i) => ({
     id: `site-${i + 1}`,
     name,
-    city: coords[i][2],
-    country: coords[i][3],
-    image: images[i],
-    manager: `${employees[(i * 3) % employees.length].firstName} ${employees[(i * 3) % employees.length].lastName}`,
+    city: coords[i]![2],
+    country: coords[i]![3],
+    image: images[i]!,
+    manager: `${employees[(i * 3) % employees.length]!.firstName} ${employees[(i * 3) % employees.length]!.lastName}`,
     team: employees.filter((e) => e.site === name).map((e) => e.id),
-    progress: [72, 41, 18, 88, 55, 100][i],
-    status: statuses[i],
-    priority: priorities[i],
-    lat: coords[i][0],
-    lng: coords[i][1],
+    progress: [72, 41, 18, 88, 55, 100][i]!,
+    status: statuses[i]!,
+    priority: priorities[i]!,
+    lat: coords[i]![0],
+    lng: coords[i]![1],
     radius: 180 + i * 40,
     startedAt: dateKey(320 - i * 30),
     deliveryAt: dateKey(-(90 + i * 45)),
@@ -211,7 +211,7 @@ function buildProjects(tasks: Task[], employees: Employee[]): Project[] {
     spent,
     status,
     priority,
-    manager: `${employees[i].firstName} ${employees[i].lastName}`,
+    manager: `${employees[i]!.firstName} ${employees[i]!.lastName}`,
     progress: Math.round((spent / budget) * 100),
     taskIds: tasks.filter((_, ti) => ti % defs.length === i).map((t) => t.id),
     dueAt: dateKey(-(45 + i * 40)),
@@ -235,7 +235,7 @@ function buildTasks(employees: Employee[]): Task[] {
     ["Rapport d'avancement mensuel", "done", "normale", ["Reporting"]],
   ];
   return defs.map(([title, column, priority, tags], i) => {
-    const e = employees[(i * 2) % employees.length];
+    const e = employees[(i * 2) % employees.length]!;
     return {
       id: `task-${i + 1}`,
       title,
@@ -245,7 +245,7 @@ function buildTasks(employees: Employee[]): Task[] {
       assigneePhoto: e.photo,
       dueAt: dateKey(-(3 + i * 4)),
       tags,
-      project: SITE_NAMES[i % SITE_NAMES.length],
+      project: SITE_NAMES[i % SITE_NAMES.length]!,
     };
   });
 }
@@ -256,7 +256,7 @@ function buildAlerts(employees: Employee[]): Alert[] {
       id: "al-1",
       type: "retard",
       severity: "warning",
-      title: `3 retards cumulés — ${employees[3].firstName} ${employees[3].lastName}`,
+      title: `3 retards cumulés — ${employees[3]!.firstName} ${employees[3]!.lastName}`,
       detail: "Seuil RH de tolérance atteint sur les 30 derniers jours.",
       at: iso(0, 8, 42),
       read: false,
@@ -323,7 +323,7 @@ function buildAudit(employees: Employee[]): AuditEntry[] {
     ["Modification", "Employé", "Contrat", "CDD", "CDI"],
   ];
   return defs.map(([action, entity, field, before, after], i) => {
-    const e = employees[(i * 5) % employees.length];
+    const e = employees[(i * 5) % employees.length]!;
     return {
       id: `audit-${i + 1}`,
       user: `${e.firstName} ${e.lastName}`,

@@ -32,7 +32,7 @@ export interface AttendanceRecord {
   hours: number;
   status: AttendanceStatus;
   site: string;
-  comment?: string;
+  comment?: string | undefined;
 }
 
 export interface Site {
