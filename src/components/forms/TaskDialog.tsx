@@ -95,7 +95,7 @@ export function TaskDialog({
   function destroy() {
     if (!task) return;
     remove.mutate(
-      { task, user: user?.name },
+      { task, user: user?.name ?? "Utilisateur" },
       {
         onSuccess: () => {
           toast.success("Tâche supprimée", { description: task.title });
@@ -154,7 +154,7 @@ export function TaskDialog({
           <div className="space-y-2">
             <Label>Responsable</Label>
             <Select
-              value={form.assignee || undefined}
+              value={form.assignee}
               onValueChange={(v) => {
                 const emp = (employees ?? []).find((e) => `${e.firstName} ${e.lastName}` === v);
                 setForm((prev) => ({ ...prev, assignee: v, assigneePhoto: emp?.photo ?? prev.assigneePhoto }));
@@ -175,7 +175,7 @@ export function TaskDialog({
 
           <div className="space-y-2">
             <Label>Projet</Label>
-            <Select value={form.project || undefined} onValueChange={(v) => set("project", v)}>
+            <Select value={form.project} onValueChange={(v) => set("project", v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Rattacher à un projet" />
               </SelectTrigger>

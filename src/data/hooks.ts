@@ -143,7 +143,7 @@ export function useSaveTask() {
 export function useDeleteTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ task, user }: { task: Task; user?: string }) =>
+    mutationFn: ({ task, user }: { task: Task; user?: string | undefined }) =>
       new Promise<Task>((resolve) => {
         setTimeout(() => {
           removeTask(task.id);
