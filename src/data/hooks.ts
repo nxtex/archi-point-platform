@@ -111,7 +111,10 @@ export function useMonthlySheet() {
 export function useProject(id: string) {
   return useQuery({
     queryKey: ["project", id],
-    queryFn: delayed(() => getDataset().projects.find((p) => p.id === id) ?? null, 300),
+    queryFn: delayed(
+      () => overlay(getDataset().projects, getOverrides().projects).find((p) => p.id === id) ?? null,
+      300,
+    ),
   });
 }
 
