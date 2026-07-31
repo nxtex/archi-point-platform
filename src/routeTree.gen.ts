@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
 import { Route as ImportsRouteImport } from './routes/imports'
 import { Route as LoginRouteImport } from './routes/login'
@@ -20,6 +21,7 @@ import { Route as PointeuseRouteImport } from './routes/pointeuse'
 import { Route as PresencesRouteImport } from './routes/presences'
 import { Route as ProjetsRouteImport } from './routes/projets'
 import { Route as RapportsRouteImport } from './routes/rapports'
+import { Route as TachesRouteImport } from './routes/taches'
 import { Route as EmployesIndexRouteImport } from './routes/employes.index'
 import { Route as EmployesIdRouteImport } from './routes/employes.$id'
 
@@ -31,6 +33,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendrierRoute = CalendrierRouteImport.update({
+  id: '/calendrier',
+  path: '/calendrier',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChantiersRoute = ChantiersRouteImport.update({
@@ -78,6 +85,11 @@ const RapportsRoute = RapportsRouteImport.update({
   path: '/rapports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TachesRoute = TachesRouteImport.update({
+  id: '/taches',
+  path: '/taches',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmployesIndexRoute = EmployesIndexRouteImport.update({
   id: '/employes/',
   path: '/employes/',
@@ -92,6 +104,7 @@ const EmployesIdRoute = EmployesIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
@@ -101,12 +114,14 @@ export interface FileRoutesByFullPath {
   '/presences': typeof PresencesRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
+  '/taches': typeof TachesRoute
   '/employes/$id': typeof EmployesIdRoute
   '/employes/': typeof EmployesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
@@ -116,6 +131,7 @@ export interface FileRoutesByTo {
   '/presences': typeof PresencesRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
+  '/taches': typeof TachesRoute
   '/employes/$id': typeof EmployesIdRoute
   '/employes': typeof EmployesIndexRoute
 }
@@ -123,6 +139,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
   '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
@@ -132,6 +149,7 @@ export interface FileRoutesById {
   '/presences': typeof PresencesRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
+  '/taches': typeof TachesRoute
   '/employes/$id': typeof EmployesIdRoute
   '/employes/': typeof EmployesIndexRoute
 }
@@ -140,6 +158,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/audit'
+    | '/calendrier'
     | '/chantiers'
     | '/imports'
     | '/login'
@@ -149,12 +168,14 @@ export interface FileRouteTypes {
     | '/presences'
     | '/projets'
     | '/rapports'
+    | '/taches'
     | '/employes/$id'
     | '/employes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/audit'
+    | '/calendrier'
     | '/chantiers'
     | '/imports'
     | '/login'
@@ -164,12 +185,14 @@ export interface FileRouteTypes {
     | '/presences'
     | '/projets'
     | '/rapports'
+    | '/taches'
     | '/employes/$id'
     | '/employes'
   id:
     | '__root__'
     | '/'
     | '/audit'
+    | '/calendrier'
     | '/chantiers'
     | '/imports'
     | '/login'
@@ -179,6 +202,7 @@ export interface FileRouteTypes {
     | '/presences'
     | '/projets'
     | '/rapports'
+    | '/taches'
     | '/employes/$id'
     | '/employes/'
   fileRoutesById: FileRoutesById
@@ -186,6 +210,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuditRoute: typeof AuditRoute
+  CalendrierRoute: typeof CalendrierRoute
   ChantiersRoute: typeof ChantiersRoute
   ImportsRoute: typeof ImportsRoute
   LoginRoute: typeof LoginRoute
@@ -195,6 +220,7 @@ export interface RootRouteChildren {
   PresencesRoute: typeof PresencesRoute
   ProjetsRoute: typeof ProjetsRoute
   RapportsRoute: typeof RapportsRoute
+  TachesRoute: typeof TachesRoute
   EmployesIdRoute: typeof EmployesIdRoute
   EmployesIndexRoute: typeof EmployesIndexRoute
 }
@@ -213,6 +239,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendrier': {
+      id: '/calendrier'
+      path: '/calendrier'
+      fullPath: '/calendrier'
+      preLoaderRoute: typeof CalendrierRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chantiers': {
@@ -278,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RapportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/taches': {
+      id: '/taches'
+      path: '/taches'
+      fullPath: '/taches'
+      preLoaderRoute: typeof TachesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/employes/': {
       id: '/employes/'
       path: '/employes'
@@ -298,6 +338,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuditRoute: AuditRoute,
+  CalendrierRoute: CalendrierRoute,
   ChantiersRoute: ChantiersRoute,
   ImportsRoute: ImportsRoute,
   LoginRoute: LoginRoute,
@@ -307,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   PresencesRoute: PresencesRoute,
   ProjetsRoute: ProjetsRoute,
   RapportsRoute: RapportsRoute,
+  TachesRoute: TachesRoute,
   EmployesIdRoute: EmployesIdRoute,
   EmployesIndexRoute: EmployesIndexRoute,
 }
