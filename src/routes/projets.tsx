@@ -70,7 +70,7 @@ function Page() {
         (p) =>
           (status === "all" || p.status === status) &&
           (mission === "all" || p.mission === mission) &&
-          `${p.code} ${p.name} ${p.owner} ${p.manager} ${p.location}`.toLowerCase().includes(query.toLowerCase()),
+          matches(query, p.code, p.name, p.owner, p.manager, p.location, p.lot, p.client, p.currentMission, p.observations),
       ),
     [projects, query, status, mission],
   );
