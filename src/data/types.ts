@@ -4,10 +4,11 @@ export type AttendanceStatus = "present" | "absent" | "late" | "justified";
 
 export interface Employee {
   id: string;
+  employeeNumber: string;
   firstName: string;
   lastName: string;
   role: string;
-  department: "Conception" | "Chantier" | "BIM" | "Administration" | "Urbanisme";
+  department: Department;
   email: string;
   phone: string;
   photo: string;
@@ -22,6 +23,17 @@ export interface Employee {
   justifiedCount: number;
   contract: "CDI" | "CDD" | "Freelance";
 }
+
+export type Department = "Technique" | "Administration" | "Conception" | "Chantier" | "BIM" | "Urbanisme";
+
+export const DEPARTMENTS: Department[] = [
+  "Technique",
+  "Administration",
+  "Conception",
+  "Chantier",
+  "BIM",
+  "Urbanisme",
+];
 
 export interface AttendanceRecord {
   id: string;
@@ -55,6 +67,19 @@ export interface Site {
 
 export interface Project {
   id: string;
+  code: number;
+  mission: "A" | "B";
+  lot: string;
+  location: string;
+  owner: string;
+  odsDate: string;
+  currentMission: string;
+  missionRate: number;
+  globalRate: number;
+  nextDeposit: string;
+  monthDone: number;
+  nextMonth: number;
+  observations: string;
   name: string;
   client: string;
   budget: number;
@@ -117,4 +142,34 @@ export interface PunchEntry {
   site: string;
   accuracy: number;
   inside: boolean;
+}
+
+/** Cellule d'une fiche de pointage mensuelle (format export pointeuse). */
+export interface MonthlyDayCell {
+  day: number;
+  in: string | null;
+  out: string | null;
+  kind: "complet" | "partiel" | "absent" | "weekend" | "congé";
+}
+
+export interface MonthlySheetRow {
+  employeeId: string;
+  employeeNumber: string;
+  name: string;
+  department: Department;
+  days: MonthlyDayCell[];
+  regularHours: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  absenceHours: number;
+  overtimeHours: number;
+  annualLeaveHours: number;
+  sickLeaveHours: number;
+}
+
+export interface MonthlySheet {
+  month: string;
+  label: string;
+  daysInMonth: number;
+  rows: MonthlySheetRow[];
 }

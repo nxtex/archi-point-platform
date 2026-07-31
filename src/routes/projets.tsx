@@ -1,7 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Construction } from "lucide-react";
+import { FolderKanban, LayoutGrid, Rows3, Search } from "lucide-react";
+import { useMemo, useState } from "react";
 
-import { EmptyState, PageHeader, Panel } from "@/components/kit";
+import {
+  CardsSkeleton,
+  EmptyState,
+  PageHeader,
+  Panel,
+  PriorityTag,
+  Progress,
+  StatusBadge,
+} from "@/components/kit";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { currency } from "@/data/demo";
+import { useProjects } from "@/data/hooks";
+import type { Project } from "@/data/types";
 
 export const Route = createFileRoute("/projets")({
   head: () => ({
@@ -17,17 +39,220 @@ export const Route = createFileRoute("/projets")({
   component: Page,
 });
 
+const pct = (v: number) => `${(v * 100).toFixed(1).replace(".", ",")} %`;
+
 function Page() {
+  const { data: projects } = useProjects();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const [mission, setMission] = useState("all");
+  const [view, setView] = useState<"table" | "cards">("table");
+  const [selected, setSelected] = useState<Project | null>(null);
+
+  const rows = useMemo(
+    () =>
+      (projects ?? []).filter(
+        (p) =>
+          (status === "all" || p.status === status) &&
+          (mission === "all" || p.mission === mission) &&
+          `${p.code} ${p.name} ${p.owner} ${p.manager} ${p.location}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [projects, query, status, mission],
+  );
+
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Production" title="Projets" description="Budget, statut, priorité, responsable et progression de chaque projet." />
-      <Panel>
-        <EmptyState
-          icon={Construction}
-          title="Module en cours de finalisation"
-          description="Cette section du produit sera livrée dans le prochain lot, avec les mêmes composants premium que le reste de la plateforme."
-        />
+      <PageHeader
+        eyebrow="Production"
+        title="Projets"
+        description="Tableau de suivi des missions : code, lot, maître d'ouvrage, chef de projet, mission en cours, taux d'avancement et montants."
+        actions={
+          <div className="flex items-center gap-1 rounded-lg border border-border p-1">
+            <Button variant={view === "table" ? "secondary" : "ghost"} size="sm" onClick={() => setView("table")}>
+              <Rows3 className="size-4" /> Tableau
+            </Button>
+            <Button variant={view === "cards" ? "secondary" : "ghost"} size="sm" onClick={() => setView("cards")}>
+              <LayoutGrid className="size-4" /> Cartes
+            </Button>
+          </div>
+        }
+      />
+
+      <Panel title={`${rows.length} missions`} description="Portefeuille Archimed" bodyClassName="p-0">
+        <div className="grid gap-3 border-b border-border p-4 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Rechercher un code, un intitulé, un maître d'ouvrage…"
+              className="pl-9"
+            />
+          </div>
+          <Select value={mission} onValueChange={setMission}>
+            <SelectTrigger className="lg:w-44">
+              <SelectValue placeholder="Mission" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes missions</SelectItem>
+              <SelectItem value="A">Mission A — étude</SelectItem>
+              <SelectItem value="B">Mission B — suivi</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="lg:w-44">
+              <SelectValue placeholder="Phase" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Toutes les phases</SelectItem>
+              <SelectItem value="cadrage">Cadrage</SelectItem>
+              <SelectItem value="conception">Conception</SelectItem>
+              <SelectItem value="exécution">Exécution</SelectItem>
+              <SelectItem value="livré">Livré</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {!projects ? (
+          <div className="p-5">
+            <CardsSkeleton count={3} />
+          </div>
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={FolderKanban}
+            title="Aucune mission"
+            description="Aucun projet ne correspond à ces filtres. Modifiez la recherche ou la phase sélectionnée."
+          />
+        ) : view === "table" ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1080px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-[0.68rem] uppercase tracking-[0.14em] text-muted-foreground">
+                  <th className="px-5 py-3 font-normal">Code</th>
+                  <th className="px-5 py-3 font-normal">Mission</th>
+                  <th className="px-5 py-3 font-normal">Lot</th>
+                  <th className="px-5 py-3 font-normal">Intitulé du projet</th>
+                  <th className="px-5 py-3 font-normal">Localisation</th>
+                  <th className="px-5 py-3 font-normal">Maître d'ouvrage</th>
+                  <th className="px-5 py-3 font-normal">Chef de projet</th>
+                  <th className="px-5 py-3 font-normal">Mission en cours</th>
+                  <th className="px-5 py-3 font-normal">Taux mission</th>
+                  <th className="px-5 py-3 font-normal">Taux global</th>
+                  <th className="px-5 py-3 font-normal">Prochain dépôt</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((p) => (
+                  <tr
+                    key={p.id}
+                    onClick={() => setSelected(p)}
+                    className="cursor-pointer transition-colors hover:bg-surface"
+                  >
+                    <td className="px-5 py-3 tabular-nums font-medium">{p.code}</td>
+                    <td className="px-5 py-3">{p.mission}</td>
+                    <td className="px-5 py-3 text-muted-foreground">{p.lot}</td>
+                    <td className="max-w-[300px] px-5 py-3">
+                      <span className="line-clamp-2">{p.name}</span>
+                    </td>
+                    <td className="px-5 py-3 text-muted-foreground">{p.location}</td>
+                    <td className="px-5 py-3">{p.owner}</td>
+                    <td className="px-5 py-3">{p.manager}</td>
+                    <td className="max-w-[180px] px-5 py-3 text-xs text-muted-foreground">
+                      <span className="line-clamp-2">{p.currentMission}</span>
+                    </td>
+                    <td className="px-5 py-3 tabular-nums">{pct(p.missionRate)}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2">
+                        <Progress value={p.globalRate * 100} className="w-16" />
+                        <span className="tabular-nums text-xs">{pct(p.globalRate)}</span>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 tabular-nums text-muted-foreground">{p.nextDeposit}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setSelected(p)}
+                className="surface-panel group overflow-hidden text-left transition-shadow hover:shadow-[var(--shadow-lift)]"
+              >
+                <div className="relative h-36 overflow-hidden">
+                  <img
+                    src={p.image}
+                    alt={p.name}
+                    className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                  <span className="absolute left-3 top-3 rounded-md bg-background/90 px-2 py-0.5 text-xs tabular-nums backdrop-blur">
+                    {p.code} · Mission {p.mission}
+                  </span>
+                </div>
+                <div className="space-y-3 p-5">
+                  <h3 className="text-display text-base leading-snug">{p.name}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {p.owner} · {p.location}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={p.status} />
+                    <PriorityTag priority={p.priority} />
+                  </div>
+                  <Progress value={p.globalRate * 100} />
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Taux global</span>
+                    <span className="tabular-nums">{pct(p.globalRate)}</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </Panel>
+
+      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <DialogContent className="max-w-2xl">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-display text-xl leading-snug">{selected.name}</DialogTitle>
+                <DialogDescription>
+                  Code {selected.code} · Mission {selected.mission} · Lot {selected.lot}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    ["Maître d'ouvrage", selected.owner],
+                    ["Localisation", selected.location],
+                    ["Chef de projet", selected.manager],
+                    ["Date ODS", selected.odsDate],
+                    ["Mission en cours", selected.currentMission],
+                    ["Taux mission en cours", pct(selected.missionRate)],
+                    ["Taux global projet", pct(selected.globalRate)],
+                    ["Prochain dépôt", selected.nextDeposit],
+                    ["Montant du contrat HT", currency(selected.budget)],
+                    ["Réalisé dans le mois", currency(selected.monthDone)],
+                    ["Prévisionnel mois prochain", currency(selected.nextMonth)],
+                    ["Observations", selected.observations],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="rounded-lg border border-border p-3">
+                    <dt className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</dt>
+                    <dd className="mt-1 text-sm">{value}</dd>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <Progress value={selected.globalRate * 100} />
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

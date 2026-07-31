@@ -1,15 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Construction } from "lucide-react";
+import { BellOff, CheckCheck, Clock, FileWarning, TriangleAlert, UploadCloud, UserRoundX } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
-import { EmptyState, PageHeader, Panel } from "@/components/kit";
+import { EmptyState, PageHeader, Panel, TableSkeleton } from "@/components/kit";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAlerts } from "@/data/hooks";
+import type { Alert } from "@/data/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/notifications")({
   head: () => ({
     meta: [
       { title: "Notifications — ArchiPoint." },
-      { name: "description", content: "Centre de notifications : retards, absences, anomalies et imports." },
+      { name: "description", content: "Alertes RH : retards, absences, anomalies de pointage et imports." },
       { property: "og:title", content: "Notifications — ArchiPoint." },
-      { property: "og:description", content: "Centre de notifications : retards, absences, anomalies et imports." },
+      { property: "og:description", content: "Centre d'alertes RH : retards, absences répétées et anomalies." },
       { property: "og:url", content: "/notifications" },
     ],
     links: [{ rel: "canonical", href: "/notifications" }],
@@ -17,16 +25,123 @@ export const Route = createFileRoute("/notifications")({
   component: Page,
 });
 
+const ICONS = {
+  retard: Clock,
+  absence: UserRoundX,
+  anomalie: TriangleAlert,
+  import: UploadCloud,
+  erreur: FileWarning,
+} as const;
+
+const SEVERITY = {
+  info: "border-border text-muted-foreground",
+  success: "border-success/30 text-success bg-success/8",
+  warning: "border-warning/35 text-warning bg-warning/10",
+  critical: "border-destructive/30 text-destructive bg-destructive/8",
+} as const;
+
 function Page() {
+  const { data } = useAlerts();
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [tab, setTab] = useState("all");
+
+  useEffect(() => {
+    if (data) setAlerts(data);
+  }, [data]);
+
+  const filtered = useMemo(
+    () =>
+      alerts.filter((a) =>
+        tab === "all" ? true : tab === "unread" ? !a.read : tab === "critical" ? a.severity === "critical" : a.type === tab,
+      ),
+    [alerts, tab],
+  );
+
+  const unread = alerts.filter((a) => !a.read).length;
+
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Système" title="Notifications" description="Centre de notifications : retards, absences, anomalies et imports." />
-      <Panel>
-        <EmptyState
-          icon={Construction}
-          title="Module en cours de finalisation"
-          description="Cette section du produit sera livrée dans le prochain lot, avec les mêmes composants premium que le reste de la plateforme."
-        />
+      <PageHeader
+        eyebrow="Suivi RH"
+        title="Notifications"
+        description="Alertes automatiques : retards répétés, absences non justifiées, anomalies de pointage et imports."
+        actions={
+          <Button
+            variant="outline"
+            disabled={unread === 0}
+            onClick={() => {
+              setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+              toast.success("Toutes les alertes marquées comme lues");
+            }}
+          >
+            <CheckCheck className="size-4" /> Tout marquer comme lu
+          </Button>
+        }
+      />
+
+      <Panel
+        title={`${filtered.length} alertes`}
+        description={`${unread} non lues`}
+        bodyClassName="p-0"
+        actions={
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>
+              <TabsTrigger value="all">Toutes</TabsTrigger>
+              <TabsTrigger value="unread">Non lues</TabsTrigger>
+              <TabsTrigger value="critical">Critiques</TabsTrigger>
+              <TabsTrigger value="retard">Retards</TabsTrigger>
+              <TabsTrigger value="absence">Absences</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      >
+        {!data ? (
+          <div className="p-5">
+            <TableSkeleton rows={7} cols={3} />
+          </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={BellOff}
+            title="Aucune alerte"
+            description="Rien à signaler pour ce filtre — les équipes sont à jour."
+          />
+        ) : (
+          <ul className="divide-y divide-border">
+            {filtered.map((a) => {
+              const Icon = ICONS[a.type];
+              return (
+                <li key={a.id} className={cn("flex items-start gap-4 px-5 py-4", !a.read && "bg-primary-soft/40")}>
+                  <span
+                    className={cn(
+                      "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border",
+                      SEVERITY[a.severity],
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium">{a.title}</p>
+                      {!a.read && <Badge variant="secondary">Nouveau</Badge>}
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{a.detail}</p>
+                    <p className="mt-1 text-[0.68rem] tabular-nums text-muted-foreground">
+                      {new Date(a.at).toLocaleString("fr-FR")}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => setAlerts((prev) => prev.map((x) => (x.id === a.id ? { ...x, read: !x.read } : x)))}
+                  >
+                    {a.read ? "Marquer non lu" : "Marquer lu"}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Panel>
     </div>
   );

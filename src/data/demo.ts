@@ -4,7 +4,10 @@ import type {
   AttendanceStatus,
   AuditEntry,
   CalendarEvent,
+  Department,
   Employee,
+  MonthlySheet,
+  MonthlySheetRow,
   Project,
   PunchEntry,
   Site,
@@ -50,34 +53,39 @@ export const ARCHI_IMAGES = {
   museum: "https://images.unsplash.com/photo-1518005020951-eccb494ad742?auto=format&fit=crop&w=1200&q=80",
 };
 
-const PEOPLE: Array<[string, string, string, Employee["department"]]> = [
-  ["Camille", "Sarrazin", "Architecte associée", "Conception"],
-  ["Youssef", "Benali", "Chef de projet BIM", "BIM"],
-  ["Léa", "Marchand", "Architecte d'intérieur", "Conception"],
-  ["Antoine", "Rivière", "Conducteur de travaux", "Chantier"],
-  ["Nadia", "Ferrand", "Responsable RH", "Administration"],
-  ["Hugo", "Delcourt", "Dessinateur projeteur", "Conception"],
-  ["Sonia", "Kacem", "Urbaniste", "Urbanisme"],
-  ["Mathieu", "Vasseur", "Économiste de la construction", "Administration"],
-  ["Inès", "Lombard", "Architecte HMONP", "Conception"],
-  ["Karim", "Ould", "Coordinateur chantier", "Chantier"],
-  ["Élodie", "Perrin", "Modeleuse BIM", "BIM"],
-  ["Thomas", "Auger", "Chef d'équipe", "Chantier"],
-  ["Farah", "Idrissi", "Architecte paysagiste", "Urbanisme"],
-  ["Julien", "Charrier", "Ingénieur structure", "Chantier"],
-  ["Manon", "Bertrand", "Assistante de direction", "Administration"],
-  ["Victor", "Nguyen", "Architecte de projet", "Conception"],
-  ["Amel", "Zerouali", "Coordinatrice BIM", "BIM"],
-  ["Pierre", "Lachance", "Métreur", "Administration"],
+/** Matricule, prénom, nom, fonction, département — repris de l'export de pointage Archimed. */
+const PEOPLE: Array<[string, string, string, string, Department]> = [
+  ["02", "Yacine", "Dellas Mohamed", "Chef de projet restauration", "Technique"],
+  ["03", "Ibtihal", "Bensmaili", "Architecte chef de projet", "Technique"],
+  ["04", "Nadia", "Rekai", "Responsable administration & RH", "Administration"],
+  ["05", "Manel", "Karbouche", "Architecte de projet", "Technique"],
+  ["06", "Yanis", "Si Bachir", "Ingénieur structure", "Technique"],
+  ["07", "Amina", "Zidani", "Architecte du patrimoine", "Technique"],
+  ["08", "Bouchra", "Adel", "Dessinatrice projeteuse", "Technique"],
+  ["09", "Anis", "Boulardjam", "Conducteur de travaux", "Chantier"],
+  ["10", "Hadjer", "Haouati", "Architecte HMONP", "Technique"],
+  ["11", "Lydia", "Az", "Modeleuse BIM", "BIM"],
+  ["14", "Abdelmoumen", "Benamghar", "Économiste de la construction", "Administration"],
+  ["15", "Madjid", "Barkani", "Coordinateur chantier", "Chantier"],
+  ["16", "Amine", "Djebaria", "Ingénieur VRD", "Technique"],
+  ["17", "Djehane Ghezala", "Ouddane", "Architecte urbaniste", "Urbanisme"],
+  ["18", "Tiziri", "Kaci", "Architecte de projet", "Technique"],
+  ["19", "Fouzi", "Benhamou", "Métreur vérificateur", "Administration"],
+  ["20", "Meriem", "Iraten", "Architecte du patrimoine", "Technique"],
+  ["22", "Sonia", "Mellouk", "Coordinatrice BIM", "BIM"],
+  ["23", "Illia", "Delhoumi", "Architecte de projet", "Technique"],
+  ["24", "Riadh", "Benharira", "Conducteur de travaux", "Chantier"],
+  ["25", "Nawal", "Boukhezzar", "Architecte paysagiste", "Urbanisme"],
+  ["26", "Rania", "Ali Ou Salah", "Assistante de direction", "Administration"],
 ];
 
 const SITE_NAMES = [
-  "Tour Méridienne",
-  "Campus Lumière",
-  "Musée des Rives",
-  "Résidence Palissade",
-  "Halle Ferroviaire",
-  "Pavillon Nord",
+  "Casbah d'Alger — Lot 33",
+  "Citadelle d'Alger — Poudrière",
+  "Fort de Mers El Kébir",
+  "Villa Sesini",
+  "Hôpital 60 lits — Rouisset",
+  "Lycée 1000 — Meftah",
 ];
 
 function iso(daysAgo: number, hour = 9, minute = 0) {
@@ -95,16 +103,17 @@ function dateKey(daysAgo: number) {
 
 function buildEmployees(): Employee[] {
   const r = rng(42);
-  return PEOPLE.map(([firstName, lastName, role, department], i) => {
+  return PEOPLE.map(([employeeNumber, firstName, lastName, role, department], i) => {
     const attendanceRate = 88 + Math.round(r() * 11);
     return {
       id: `emp-${String(i + 1).padStart(3, "0")}`,
+      employeeNumber,
       firstName,
       lastName,
       role,
       department,
-      email: `${firstName.toLowerCase()}.${lastName.toLowerCase().replace(/[^a-z]/g, "")}@archimed.studio`,
-      phone: `+33 6 ${10 + i} ${20 + i} ${30 + i} ${40 + i}`,
+      email: `${firstName.split(" ")[0]!.toLowerCase()}.${lastName.toLowerCase().replace(/[^a-z]/g, "")}@archimed.dz`,
+      phone: `+213 5${5 + (i % 4)} ${10 + i} ${20 + i} ${30 + i}`,
       photo: PHOTOS[i % PHOTOS.length]!,
       hiredAt: dateKey(220 + Math.round(r() * 1600)),
       status: i === 4 ? "leave" : i === 17 ? "inactive" : "active",
@@ -158,12 +167,12 @@ function buildAttendance(employees: Employee[]): AttendanceRecord[] {
 
 function buildSites(employees: Employee[]): Site[] {
   const coords: Array<[number, number, string, string]> = [
-    [48.8566, 2.3522, "Paris", "France"],
-    [45.764, 4.8357, "Lyon", "France"],
-    [43.2965, 5.3698, "Marseille", "France"],
-    [50.6292, 3.0573, "Lille", "France"],
-    [44.8378, -0.5792, "Bordeaux", "France"],
-    [47.2184, -1.5536, "Nantes", "France"],
+    [36.7853, 3.0603, "Alger", "Algérie"],
+    [36.7876, 3.0596, "Alger", "Algérie"],
+    [35.7297, -0.7092, "Oran", "Algérie"],
+    [36.7626, 3.043, "Alger", "Algérie"],
+    [31.9497, 5.3255, "Ouargla", "Algérie"],
+    [36.4703, 2.8277, "Blida", "Algérie"],
   ];
   const images = [
     ARCHI_IMAGES.tower,
@@ -194,29 +203,244 @@ function buildSites(employees: Employee[]): Site[] {
   }));
 }
 
-function buildProjects(tasks: Task[], employees: Employee[]): Project[] {
-  const defs: Array<[string, string, number, number, Project["status"], Project["priority"], string]> = [
-    ["Tour Méridienne — Phase APD", "Groupe Verlaine", 4200000, 2870000, "conception", "haute", ARCHI_IMAGES.tower],
-    ["Campus Lumière — Lot 2", "Métropole de Lyon", 8600000, 3100000, "exécution", "critique", ARCHI_IMAGES.studio],
-    ["Musée des Rives", "Fondation Aubert", 12400000, 1450000, "cadrage", "normale", ARCHI_IMAGES.museum],
-    ["Résidence Palissade", "Nexity Habitat", 3050000, 2790000, "exécution", "haute", ARCHI_IMAGES.facade],
-    ["Halle Ferroviaire", "SNCF Immobilier", 5750000, 5610000, "livré", "basse", ARCHI_IMAGES.siteWork],
-    ["Pavillon Nord", "Ville de Lille", 1980000, 640000, "conception", "normale", ARCHI_IMAGES.urban],
-  ];
-  return defs.map(([name, client, budget, spent, status, priority, image], i) => ({
-    id: `proj-${i + 1}`,
-    name,
-    client,
-    budget,
-    spent,
-    status,
-    priority,
-    manager: `${employees[i]!.firstName} ${employees[i]!.lastName}`,
-    progress: Math.round((spent / budget) * 100),
-    taskIds: tasks.filter((_, ti) => ti % defs.length === i).map((t) => t.id),
-    dueAt: dateKey(-(45 + i * 40)),
-    image,
+interface ProjectDef {
+  code: number;
+  mission: "A" | "B";
+  lot: string;
+  name: string;
+  location: string;
+  owner: string;
+  manager: string;
+  odsDate: string;
+  currentMission: string;
+  missionRate: number;
+  globalRate: number;
+  nextDeposit: string;
+  budget: number;
+  monthDone: number;
+  nextMonth: number;
+  observations: string;
+  status: Project["status"];
+  priority: Project["priority"];
+  image: string;
+}
+
+/** Portefeuille repris du tableau de suivi Archimed (codes, missions, taux d'avancement). */
+const PROJECT_DEFS: ProjectDef[] = [
+  {
+    code: 205, mission: "A", lot: "Unique",
+    name: "Étude de restauration Mosquée Sidi M'Hamed Cherif — Lot 13",
+    location: "Alger", owner: "DEP Alger", manager: "Ibtihal Bensmaili",
+    odsDate: "24/12/2018 — ODS d'arrêt", currentMission: "Projet de restauration",
+    missionRate: 0.9, globalRate: 0.92, nextDeposit: "/",
+    budget: 18400000, monthDone: 1250000, nextMonth: 900000,
+    observations: "En attente de levée de l'ODS d'arrêt",
+    status: "conception", priority: "haute", image: ARCHI_IMAGES.facade,
+  },
+  {
+    code: 206, mission: "A", lot: "13 Douerates",
+    name: "Étude de restauration de 13 Douerates — Casbah, Lot 17",
+    location: "Alger", owner: "DEP Alger", manager: "Meriem Iraten",
+    odsDate: "18/02/2018 — ODS d'arrêt", currentMission: "Relevé et genèse historique",
+    missionRate: 0.35, globalRate: 0.1575, nextDeposit: "/",
+    budget: 26800000, monthDone: 640000, nextMonth: 1100000,
+    observations: "Relevés complémentaires à programmer",
+    status: "cadrage", priority: "normale", image: ARCHI_IMAGES.drawing,
+  },
+  {
+    code: 207, mission: "A", lot: "12 Douerates",
+    name: "Étude de restauration de 12 Douerates — Casbah, Lot 21",
+    location: "Alger", owner: "DEP Alger", manager: "Amina Zidani",
+    odsDate: "14/07/2018 — ODS d'arrêt", currentMission: "Relevé et genèse historique",
+    missionRate: 0.03, globalRate: 0.0135, nextDeposit: "/",
+    budget: 24200000, monthDone: 120000, nextMonth: 480000,
+    observations: "Démarrage conditionné par l'accès aux bâtisses",
+    status: "cadrage", priority: "basse", image: ARCHI_IMAGES.urban,
+  },
+  {
+    code: 208, mission: "B", lot: "Unique",
+    name: "Suivi de restauration de la Poudrière — Citadelle d'Alger",
+    location: "Alger", owner: "DEP Alger", manager: "Yacine Dellas Mohamed",
+    odsDate: "08/01/2020 — ODS d'arrêt", currentMission: "Finalisation des travaux",
+    missionRate: 0.9875, globalRate: 0.9875, nextDeposit: "/",
+    budget: 9600000, monthDone: 780000, nextMonth: 220000,
+    observations: "Réception provisoire à planifier",
+    status: "exécution", priority: "haute", image: ARCHI_IMAGES.siteWork,
+  },
+  {
+    code: 210, mission: "A", lot: "2 lots",
+    name: "Étude de restauration Palais Dar El Hamra et Ex-Daïra — Lot 33",
+    location: "Alger", owner: "DEP Alger", manager: "Manel Karbouche",
+    odsDate: "09/12/2020 (dernier ODS)", currentMission: "Mission III — projet de restauration",
+    missionRate: 0.5, globalRate: 0.8, nextDeposit: "09/02/2026",
+    budget: 34500000, monthDone: 2100000, nextMonth: 1850000,
+    observations: "Dépôt Mission III en préparation",
+    status: "conception", priority: "critique", image: ARCHI_IMAGES.museum,
+  },
+  {
+    code: 212, mission: "A", lot: "Unique",
+    name: "Étude de restauration du Fort de Mers El Kébir",
+    location: "Oran", owner: "ARPC", manager: "Hadjer Haouati",
+    odsDate: "—", currentMission: "Projet de restauration",
+    missionRate: 0.05, globalRate: 0.665, nextDeposit: "/",
+    budget: 41200000, monthDone: 950000, nextMonth: 1400000,
+    observations: "Mesures d'urgence en parallèle (mission B)",
+    status: "conception", priority: "haute", image: ARCHI_IMAGES.tower,
+  },
+  {
+    code: 213, mission: "B", lot: "3 lots",
+    name: "Étude et suivi des mesures d'urgence — 9 Douerates, Casbah",
+    location: "Alger", owner: "DARQ", manager: "Yacine Dellas Mohamed",
+    odsDate: "13/10/2019 — ODS de reprise", currentMission: "Suivi des travaux d'urgence",
+    missionRate: 0.4167, globalRate: 0.3056, nextDeposit: "/",
+    budget: 15800000, monthDone: 540000, nextMonth: 700000,
+    observations: "3 lots de bâtisses rue Mohamed Addad / Belhimer / Amrouni",
+    status: "exécution", priority: "critique", image: ARCHI_IMAGES.plans,
+  },
+  {
+    code: 214, mission: "A", lot: "Unique",
+    name: "Étude de restauration de la Villa Sesini",
+    location: "Alger", owner: "ARPC", manager: "Tiziri Kaci",
+    odsDate: "22/11/2020", currentMission: "Diagnostic",
+    missionRate: 0.98, globalRate: 0.646, nextDeposit: "21/01/2026",
+    budget: 22900000, monthDone: 1320000, nextMonth: 600000,
+    observations: "Rendu diagnostic effectué",
+    status: "conception", priority: "normale", image: ARCHI_IMAGES.interior,
+  },
+  {
+    code: 215, mission: "A", lot: "Unique",
+    name: "Étude d'adaptation d'un hôpital 60 lits — Rouisset, Ouargla",
+    location: "Ouargla", owner: "DEP Ouargla", manager: "Illia Delhoumi",
+    odsDate: "—", currentMission: "Esquisse",
+    missionRate: 0.1, globalRate: 0.2, nextDeposit: "/",
+    budget: 68500000, monthDone: 1750000, nextMonth: 2400000,
+    observations: "Phase esquisse lancée",
+    status: "cadrage", priority: "haute", image: ARCHI_IMAGES.studio,
+  },
+  {
+    code: 216, mission: "A", lot: "Unique",
+    name: "Étude 80 logements — El Harrouch, Skikda",
+    location: "Skikda", owner: "BADR ISKEN", manager: "Ibtihal Bensmaili",
+    odsDate: "24/12/2020 — ODS d'arrêt", currentMission: "Phase esquisse",
+    missionRate: 0.1, globalRate: 0.02, nextDeposit: "/",
+    budget: 31400000, monthDone: 210000, nextMonth: 380000,
+    observations: "Reprise soumise à validation du maître d'ouvrage",
+    status: "cadrage", priority: "basse", image: ARCHI_IMAGES.model,
+  },
+  {
+    code: 217, mission: "A", lot: "Unique",
+    name: "Étude d'adaptation Lycée 1000 — Meftah, Blida",
+    location: "Blida", owner: "DEP Blida", manager: "Bouchra Adel",
+    odsDate: "05/03/2021", currentMission: "Dossier d'exécution",
+    missionRate: 0.75, globalRate: 0.58, nextDeposit: "12/02/2026",
+    budget: 29700000, monthDone: 1480000, nextMonth: 1250000,
+    observations: "Plans d'exécution en cours de vérification",
+    status: "exécution", priority: "normale", image: ARCHI_IMAGES.meeting,
+  },
+  {
+    code: 218, mission: "B", lot: "Unique",
+    name: "Suivi des travaux d'urgence de la Villa Sesini",
+    location: "Alger", owner: "ARPC", manager: "Riadh Benharira",
+    odsDate: "22/11/2020", currentMission: "Mesures d'urgence",
+    missionRate: 0.1667, globalRate: 0.2167, nextDeposit: "/",
+    budget: 8900000, monthDone: 310000, nextMonth: 420000,
+    observations: "Étaiements et purges de sécurité",
+    status: "exécution", priority: "haute", image: ARCHI_IMAGES.hero,
+  },
+];
+
+function buildProjects(tasks: Task[]): Project[] {
+  return PROJECT_DEFS.map((d, i) => ({
+    id: `proj-${d.code}-${d.mission}`,
+    code: d.code,
+    mission: d.mission,
+    lot: d.lot,
+    location: d.location,
+    owner: d.owner,
+    odsDate: d.odsDate,
+    currentMission: d.currentMission,
+    missionRate: d.missionRate,
+    globalRate: d.globalRate,
+    nextDeposit: d.nextDeposit,
+    monthDone: d.monthDone,
+    nextMonth: d.nextMonth,
+    observations: d.observations,
+    name: d.name,
+    client: d.owner,
+    budget: d.budget,
+    spent: Math.round(d.budget * d.globalRate),
+    status: d.status,
+    priority: d.priority,
+    manager: d.manager,
+    progress: Math.round(d.globalRate * 100),
+    taskIds: tasks.filter((_, ti) => ti % PROJECT_DEFS.length === i).map((t) => t.id),
+    dueAt: dateKey(-(30 + i * 25)),
+    image: d.image,
   }));
+}
+
+/** Fiche de pointage mensuelle au format de l'export pointeuse Archimed. */
+function buildMonthlySheet(employees: Employee[], attendance: AttendanceRecord[]): MonthlySheet {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+
+  const rows: MonthlySheetRow[] = employees.map((emp, idx) => {
+    const r = rng(900 + idx);
+    const days = Array.from({ length: daysInMonth }, (_, i) => {
+      const day = i + 1;
+      const d = new Date(year, month, day);
+      const weekend = d.getDay() === 5 || d.getDay() === 6;
+      const future = d > now;
+      const key = `${monthKey}-${String(day).padStart(2, "0")}`;
+      const rec = attendance.find((a) => a.employeeId === emp.id && a.date === key);
+      if (weekend) return { day, in: null, out: null, kind: "weekend" as const };
+      if (future) return { day, in: null, out: null, kind: "absent" as const };
+      if (rec) {
+        if (rec.status === "absent") return { day, in: null, out: null, kind: "absent" as const };
+        if (rec.status === "justified") return { day, in: null, out: null, kind: "congé" as const };
+        return { day, in: rec.checkIn, out: rec.checkOut, kind: "complet" as const };
+      }
+      const roll = r();
+      if (roll > 0.9) return { day, in: null, out: null, kind: "absent" as const };
+      const inH = 7 + (roll > 0.55 ? 1 : 0);
+      const inM = Math.round(r() * 59);
+      const outM = Math.round(r() * 25);
+      const partial = r() > 0.7;
+      const inStr = `${String(inH).padStart(2, "0")}:${String(inM).padStart(2, "0")}`;
+      const outStr = `1${6 + Math.round(r())}:${String(50 + outM - 50 + 50).slice(-2)}`;
+      return partial
+        ? { day, in: null, out: outStr, kind: "partiel" as const }
+        : { day, in: inStr, out: outStr, kind: "complet" as const };
+    });
+
+    const worked = days.filter((d) => d.kind === "complet").length;
+    const partials = days.filter((d) => d.kind === "partiel").length;
+    const missing = days.filter((d) => d.kind === "absent").length;
+    return {
+      employeeId: emp.id,
+      employeeNumber: emp.employeeNumber,
+      name: `${emp.lastName.toUpperCase()} ${emp.firstName}`,
+      department: emp.department,
+      days,
+      regularHours: Number((worked * 8 + partials * 4).toFixed(1)),
+      lateMinutes: emp.lateCount * 17 + Math.round(r() * 40),
+      earlyLeaveMinutes: Math.round(r() * 30),
+      absenceHours: missing * 8,
+      overtimeHours: Number((r() * 6).toFixed(1)),
+      annualLeaveHours: emp.status === "leave" ? 40 : 0,
+      sickLeaveHours: days.filter((d) => d.kind === "congé").length * 8,
+    };
+  });
+
+  return {
+    month: monthKey,
+    label: new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(now),
+    daysInMonth,
+    rows,
+  };
 }
 
 function buildTasks(employees: Employee[]): Task[] {
@@ -379,6 +603,7 @@ export interface DemoDataset {
   audit: AuditEntry[];
   events: CalendarEvent[];
   punches: PunchEntry[];
+  monthlySheet: MonthlySheet;
 }
 
 let cache: DemoDataset | null = null;
@@ -388,16 +613,18 @@ export function getDataset(): DemoDataset {
   if (cache) return cache;
   const employees = buildEmployees();
   const tasks = buildTasks(employees);
+  const attendance = buildAttendance(employees);
   cache = {
     employees,
-    attendance: buildAttendance(employees),
+    attendance,
     sites: buildSites(employees),
-    projects: buildProjects(tasks, employees),
+    projects: buildProjects(tasks),
     tasks,
     alerts: buildAlerts(employees),
     audit: buildAudit(employees),
     events: buildEvents(),
     punches: buildPunches(),
+    monthlySheet: buildMonthlySheet(employees, attendance),
   };
   return cache;
 }
@@ -409,7 +636,7 @@ export function todayKey() {
 export function currency(value: number) {
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
-    currency: "EUR",
+    currency: "DZD",
     maximumFractionDigits: 0,
   }).format(value);
 }
