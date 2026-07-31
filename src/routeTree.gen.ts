@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ImportsRouteImport } from './routes/imports'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PresencesRouteImport } from './routes/presences'
 import { Route as EmployesIndexRouteImport } from './routes/employes.index'
 import { Route as EmployesIdRouteImport } from './routes/employes.$id'
 
@@ -19,9 +21,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImportsRoute = ImportsRouteImport.update({
+  id: '/imports',
+  path: '/imports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PresencesRoute = PresencesRouteImport.update({
+  id: '/presences',
+  path: '/presences',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmployesIndexRoute = EmployesIndexRouteImport.update({
@@ -37,34 +49,50 @@ const EmployesIdRoute = EmployesIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
+  '/presences': typeof PresencesRoute
   '/employes/$id': typeof EmployesIdRoute
   '/employes/': typeof EmployesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
+  '/presences': typeof PresencesRoute
   '/employes/$id': typeof EmployesIdRoute
   '/employes': typeof EmployesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/imports': typeof ImportsRoute
   '/login': typeof LoginRoute
+  '/presences': typeof PresencesRoute
   '/employes/$id': typeof EmployesIdRoute
   '/employes/': typeof EmployesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/employes/$id' | '/employes/'
+  fullPaths:
+    '/' | '/imports' | '/login' | '/presences' | '/employes/$id' | '/employes/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/employes/$id' | '/employes'
-  id: '__root__' | '/' | '/login' | '/employes/$id' | '/employes/'
+  to: '/' | '/imports' | '/login' | '/presences' | '/employes/$id' | '/employes'
+  id:
+    | '__root__'
+    | '/'
+    | '/imports'
+    | '/login'
+    | '/presences'
+    | '/employes/$id'
+    | '/employes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ImportsRoute: typeof ImportsRoute
   LoginRoute: typeof LoginRoute
+  PresencesRoute: typeof PresencesRoute
   EmployesIdRoute: typeof EmployesIdRoute
   EmployesIndexRoute: typeof EmployesIndexRoute
 }
@@ -78,11 +106,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/imports': {
+      id: '/imports'
+      path: '/imports'
+      fullPath: '/imports'
+      preLoaderRoute: typeof ImportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/presences': {
+      id: '/presences'
+      path: '/presences'
+      fullPath: '/presences'
+      preLoaderRoute: typeof PresencesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/employes/': {
@@ -104,7 +146,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ImportsRoute: ImportsRoute,
   LoginRoute: LoginRoute,
+  PresencesRoute: PresencesRoute,
   EmployesIdRoute: EmployesIdRoute,
   EmployesIndexRoute: EmployesIndexRoute,
 }
