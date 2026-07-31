@@ -603,6 +603,7 @@ export interface DemoDataset {
   audit: AuditEntry[];
   events: CalendarEvent[];
   punches: PunchEntry[];
+  monthlySheet: MonthlySheet;
 }
 
 let cache: DemoDataset | null = null;
@@ -612,16 +613,18 @@ export function getDataset(): DemoDataset {
   if (cache) return cache;
   const employees = buildEmployees();
   const tasks = buildTasks(employees);
+  const attendance = buildAttendance(employees);
   cache = {
     employees,
-    attendance: buildAttendance(employees),
+    attendance,
     sites: buildSites(employees),
-    projects: buildProjects(tasks, employees),
+    projects: buildProjects(tasks),
     tasks,
     alerts: buildAlerts(employees),
     audit: buildAudit(employees),
     events: buildEvents(),
     punches: buildPunches(),
+    monthlySheet: buildMonthlySheet(employees, attendance),
   };
   return cache;
 }
@@ -633,7 +636,7 @@ export function todayKey() {
 export function currency(value: number) {
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
-    currency: "EUR",
+    currency: "DZD",
     maximumFractionDigits: 0,
   }).format(value);
 }
