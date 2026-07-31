@@ -179,13 +179,22 @@ function LoginPage() {
               )}
             </Button>
 
-            <button
-              type="button"
-              onClick={() => setMode(mode === "login" ? "reset" : "login")}
-              className="block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-            >
-              {mode === "login" ? "Mot de passe oublié ?" : "Revenir à la connexion"}
-            </button>
+            {mode === "login" ? (
+              <Link
+                to="/mot-de-passe"
+                className="block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              >
+                Mot de passe oublié ?
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setMode("login")}
+                className="block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              >
+                Revenir à la connexion
+              </button>
+            )}
           </form>
 
           <p className="mt-10 border-t border-border pt-6 text-center text-xs text-muted-foreground">
