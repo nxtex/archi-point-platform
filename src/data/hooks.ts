@@ -68,8 +68,8 @@ export function useProjects() {
 /** Payload commun aux mutations : nouvelle version, version précédente, auteur. */
 export interface SavePayload<T> {
   next: T;
-  previous?: T | null;
-  user?: string;
+  previous?: T | null | undefined;
+  user?: string | undefined;
 }
 
 function commit<T extends { id: string }>(
@@ -234,17 +234,10 @@ export function useTasks() {
   return useQuery({
     queryKey: ["tasks"],
     queryFn: delayed(() => {
-      const { tasks, employees } = overrideAwareTasks();
-      void employees;
-      return tasks;
+      const o = getOverrides();
+      return overlay(getDataset().tasks, o.tasks).filter((t) => !o.removedTasks.includes(t.id));
     }, 360),
   });
-}
-
-function overrideAwareTasks() {
-  const o = getOverrides();
-  const tasks = overlay(getDataset().tasks, o.tasks).filter((t) => !o.removedTasks.includes(t.id));
-  return { tasks, employees: [] as Employee[] };
 }
 
 export function useAlerts() {
