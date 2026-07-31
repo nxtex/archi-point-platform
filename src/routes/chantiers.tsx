@@ -1,13 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock, HardHat, MapPin, Search, UserRound } from "lucide-react";
+import { CalendarClock, HardHat, MapPin, Pencil, Plus, Search, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { SiteDialog } from "@/components/forms/SiteDialog";
 import { CardsSkeleton, EmptyState, PageHeader, Panel, PriorityTag, Progress, StatusBadge } from "@/components/kit";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { initials } from "@/data/demo";
 import { useEmployees, useSites } from "@/data/hooks";
+import type { Site } from "@/data/types";
 
 export const Route = createFileRoute("/chantiers")({
   head: () => ({
@@ -28,6 +31,18 @@ function Page() {
   const { data: employees } = useEmployees();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [editing, setEditing] = useState<Site | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+
+  function openCreate() {
+    setEditing(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(site: Site) {
+    setEditing(site);
+    setFormOpen(true);
+  }
 
   const filtered = useMemo(
     () =>
@@ -45,6 +60,11 @@ function Page() {
         eyebrow="Terrain"
         title="Chantiers"
         description="Suivi des chantiers : responsable, équipe affectée, localisation, avancement et priorité."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="size-4" /> Nouveau chantier
+          </Button>
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -79,6 +99,11 @@ function Page() {
             icon={HardHat}
             title="Aucun chantier"
             description="Aucun chantier ne correspond à cette recherche. Réinitialisez les filtres pour afficher l'ensemble des opérations."
+            action={
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> Créer un chantier
+              </Button>
+            }
           />
         </Panel>
       ) : (
@@ -137,6 +162,9 @@ function Page() {
                       ))}
                     </div>
                     <span className="text-xs text-muted-foreground">{team.length} affectés</span>
+                    <Button variant="ghost" size="sm" className="ml-auto" onClick={() => openEdit(s)}>
+                      <Pencil className="size-3.5" /> Modifier
+                    </Button>
                   </div>
                 </div>
               </article>
@@ -144,6 +172,8 @@ function Page() {
           })}
         </div>
       )}
+
+      <SiteDialog site={editing} open={formOpen} onOpenChange={setFormOpen} />
     </div>
   );
 }
