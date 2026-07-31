@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Construction } from "lucide-react";
+import { CalendarClock, HardHat, MapPin, Search, UserRound } from "lucide-react";
+import { useMemo, useState } from "react";
 
-import { EmptyState, PageHeader, Panel } from "@/components/kit";
+import { CardsSkeleton, EmptyState, PageHeader, Panel, PriorityTag, Progress, StatusBadge } from "@/components/kit";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { initials } from "@/data/demo";
+import { useEmployees, useSites } from "@/data/hooks";
 
 export const Route = createFileRoute("/chantiers")({
   head: () => ({
@@ -18,16 +24,126 @@ export const Route = createFileRoute("/chantiers")({
 });
 
 function Page() {
+  const { data: sites } = useSites();
+  const { data: employees } = useEmployees();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+
+  const filtered = useMemo(
+    () =>
+      (sites ?? []).filter(
+        (s) =>
+          (status === "all" || s.status === status) &&
+          `${s.name} ${s.city} ${s.manager}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [sites, query, status],
+  );
+
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Terrain" title="Chantiers" description="Suivi des chantiers : responsable, équipe affectée, localisation, avancement et priorité." />
-      <Panel>
-        <EmptyState
-          icon={Construction}
-          title="Module en cours de finalisation"
-          description="Cette section du produit sera livrée dans le prochain lot, avec les mêmes composants premium que le reste de la plateforme."
-        />
-      </Panel>
+      <PageHeader
+        eyebrow="Terrain"
+        title="Chantiers"
+        description="Suivi des chantiers : responsable, équipe affectée, localisation, avancement et priorité."
+      />
+
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Rechercher un chantier, une ville, un responsable…"
+            className="pl-9"
+          />
+        </div>
+        <Select value={status} onValueChange={setStatus}>
+          <SelectTrigger className="sm:w-48">
+            <SelectValue placeholder="Statut" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les statuts</SelectItem>
+            <SelectItem value="study">Étude</SelectItem>
+            <SelectItem value="active">Actif</SelectItem>
+            <SelectItem value="paused">Suspendu</SelectItem>
+            <SelectItem value="delivered">Livré</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {!sites ? (
+        <CardsSkeleton count={6} />
+      ) : filtered.length === 0 ? (
+        <Panel>
+          <EmptyState
+            icon={HardHat}
+            title="Aucun chantier"
+            description="Aucun chantier ne correspond à cette recherche. Réinitialisez les filtres pour afficher l'ensemble des opérations."
+          />
+        </Panel>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((s) => {
+            const team = (employees ?? []).filter((e) => s.team.includes(e.id));
+            return (
+              <article key={s.id} className="surface-panel group overflow-hidden transition-shadow hover:shadow-[var(--shadow-lift)]">
+                <div className="relative h-40 overflow-hidden">
+                  <img
+                    src={s.image}
+                    alt={`Chantier ${s.name}`}
+                    className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                  <div className="absolute left-3 top-3 flex gap-2">
+                    <StatusBadge status={s.status} className="bg-background/90 backdrop-blur" />
+                    <PriorityTag priority={s.priority} />
+                  </div>
+                </div>
+                <div className="space-y-4 p-5">
+                  <div>
+                    <h3 className="text-display text-lg leading-tight">{s.name}</h3>
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <MapPin className="size-3.5" /> {s.city}, {s.country} · rayon {s.radius} m
+                    </p>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Avancement</span>
+                      <span className="tabular-nums">{s.progress} %</span>
+                    </div>
+                    <Progress value={s.progress} className="mt-2" />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <dt className="flex items-center gap-1.5 text-muted-foreground">
+                        <UserRound className="size-3.5" /> Responsable
+                      </dt>
+                      <dd className="mt-1 truncate">{s.manager}</dd>
+                    </div>
+                    <div>
+                      <dt className="flex items-center gap-1.5 text-muted-foreground">
+                        <CalendarClock className="size-3.5" /> Livraison
+                      </dt>
+                      <dd className="mt-1 tabular-nums">{new Date(s.deliveryAt).toLocaleDateString("fr-FR")}</dd>
+                    </div>
+                  </dl>
+                  <div className="flex items-center gap-2 border-t border-border pt-4">
+                    <div className="flex -space-x-2">
+                      {team.slice(0, 5).map((e) => (
+                        <Avatar key={e.id} className="size-7 border-2 border-card">
+                          <AvatarImage src={e.photo} alt="" />
+                          <AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback>
+                        </Avatar>
+                      ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground">{team.length} affectés</span>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
