@@ -1,0 +1,307 @@
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  Bell,
+  CalendarDays,
+  ChevronsLeft,
+  ChevronsRight,
+  ClipboardList,
+  FileBarChart2,
+  FolderKanban,
+  Gauge,
+  HardHat,
+  History,
+  KanbanSquare,
+  LogOut,
+  MapPin,
+  Menu,
+  Moon,
+  Search,
+  Settings,
+  Sun,
+  Upload,
+  Users,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { Logo } from "@/components/brand/Logo";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+
+type NavItem = { to: string; label: string; icon: typeof Gauge };
+
+const NAV: Array<{ group: string; items: NavItem[] }> = [
+  {
+    group: "Pilotage",
+    items: [
+      { to: "/", label: "Dashboard", icon: Gauge },
+      { to: "/rapports", label: "Rapports", icon: FileBarChart2 },
+      { to: "/calendrier", label: "Calendrier", icon: CalendarDays },
+    ],
+  },
+  {
+    group: "Ressources humaines",
+    items: [
+      { to: "/employes", label: "Employés", icon: Users },
+      { to: "/presences", label: "Présences", icon: ClipboardList },
+      { to: "/imports", label: "Import pointages", icon: Upload },
+    ],
+  },
+  {
+    group: "Terrain",
+    items: [
+      { to: "/chantiers", label: "Chantiers", icon: HardHat },
+      { to: "/pointeuse", label: "Géo-pointeuse", icon: MapPin },
+    ],
+  },
+  {
+    group: "Production",
+    items: [
+      { to: "/projets", label: "Projets", icon: FolderKanban },
+      { to: "/taches", label: "Tâches", icon: KanbanSquare },
+    ],
+  },
+  {
+    group: "Système",
+    items: [
+      { to: "/notifications", label: "Notifications", icon: Bell },
+      { to: "/parametres", label: "Paramètres", icon: Settings },
+      { to: "/audit", label: "Audit", icon: History },
+    ],
+  },
+];
+
+const ALL_ITEMS = NAV.flatMap((g) => g.items);
+
+function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  return (
+    <nav className="space-y-6">
+      {NAV.map((group) => (
+        <div key={group.group}>
+          {!collapsed && (
+            <p className="px-3 pb-2 text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">
+              {group.group}
+            </p>
+          )}
+          <ul className="space-y-0.5">
+            {group.items.map((item) => (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
+                  onClick={onNavigate}
+                  activeOptions={{ exact: item.to === "/" }}
+                  className={cn(
+                    "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    collapsed && "justify-center px-0",
+                  )}
+                  activeProps={{
+                    className:
+                      "bg-primary-soft text-primary font-medium ring-1 ring-primary/15 hover:bg-primary-soft hover:text-primary",
+                  }}
+                >
+                  <item.icon className="size-4 shrink-0" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [role, setRole] = useState("Direction");
+  const { theme, toggle } = useTheme();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const current = ALL_ITEMS.find((i) => (i.to === "/" ? pathname === "/" : pathname.startsWith(i.to)));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="flex min-h-screen w-full bg-background">
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 lg:flex",
+          collapsed ? "w-[76px]" : "w-[264px]",
+        )}
+      >
+        <div className={cn("flex h-16 items-center border-b border-sidebar-border px-4", collapsed && "justify-center px-0")}>
+          <Link to="/" className="min-w-0">
+            <Logo compact={collapsed} />
+          </Link>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 py-6">
+          <NavLinks collapsed={collapsed} />
+        </div>
+        <div className="border-t border-sidebar-border p-3">
+          <button
+            onClick={() => setCollapsed((v) => !v)}
+            className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          >
+            {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
+            {!collapsed && "Réduire"}
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-xl">
+          <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Ouvrir le menu">
+                    <Menu className="size-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[280px] bg-sidebar p-0">
+                  <SheetTitle className="sr-only">Navigation</SheetTitle>
+                  <div className="flex h-16 items-center border-b border-sidebar-border px-4">
+                    <Logo />
+                  </div>
+                  <div className="overflow-y-auto px-3 py-6">
+                    <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} />
+                  </div>
+                </SheetContent>
+              </Sheet>
+
+              <div className="min-w-0">
+                <p className="text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">Archimed</p>
+                <p className="truncate text-sm font-medium">{current?.label ?? "ArchiPoint."}</p>
+              </div>
+
+              <button
+                onClick={() => setPaletteOpen(true)}
+                className="ml-4 hidden h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 md:flex"
+              >
+                <Search className="size-4 shrink-0" />
+                <span className="truncate">Rechercher un employé, un chantier…</span>
+                <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-[0.65rem]">⌘K</kbd>
+              </button>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="md:hidden"
+                aria-label="Recherche"
+                onClick={() => setPaletteOpen(true)}
+              >
+                <Search className="size-5" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
+                {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
+              </Button>
+              <Link
+                to="/notifications"
+                className="relative inline-flex size-9 items-center justify-center rounded-md text-foreground transition-colors hover:bg-secondary"
+                aria-label="Notifications"
+              >
+                <Bell className="size-5" />
+                <span className="absolute right-2 top-2 size-1.5 rounded-full bg-destructive" />
+              </Link>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="ml-1 flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 transition-colors hover:border-primary/30">
+                    <Avatar className="size-7">
+                      <AvatarImage src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" />
+                      <AvatarFallback>AR</AvatarFallback>
+                    </Avatar>
+                    <span className="hidden text-xs sm:block">{role}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    Rôle utilisateur
+                  </DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={role} onValueChange={setRole}>
+                    {["Direction", "RH", "Chef de projet", "Conducteur de travaux", "Employé"].map((r) => (
+                      <DropdownMenuRadioItem key={r} value={r}>
+                        {r}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate({ to: "/parametres" })}>
+                    <Settings className="size-4" /> Paramètres
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate({ to: "/login" })}>
+                    <LogOut className="size-4" /> Se déconnecter
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
+
+        <footer className="border-t border-border px-4 py-6 text-center text-xs text-muted-foreground sm:px-6">
+          ArchiPoint. — plateforme de gestion des présences et des projets · by Archimed
+        </footer>
+      </div>
+
+      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+        <CommandInput placeholder="Naviguer vers…" />
+        <CommandList>
+          <CommandEmpty>Aucun résultat.</CommandEmpty>
+          {NAV.map((group) => (
+            <CommandGroup key={group.group} heading={group.group}>
+              {group.items.map((item) => (
+                <CommandItem
+                  key={item.to}
+                  value={`${group.group} ${item.label}`}
+                  onSelect={() => {
+                    setPaletteOpen(false);
+                    navigate({ to: item.to });
+                  }}
+                >
+                  <item.icon className="size-4" />
+                  {item.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
+    </div>
+  );
+}

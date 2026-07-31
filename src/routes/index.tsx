@@ -1,24 +1,327 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Download,
+  Gauge,
+  Timer,
+  UserMinus,
+  Users,
+} from "lucide-react";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { EmptyState, KpiCard, Panel, PriorityTag, Progress, QuickLink, StatusBadge, TableSkeleton } from "@/components/kit";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ARCHI_IMAGES, initials } from "@/data/demo";
+import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects } from "@/data/hooks";
+
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Dashboard — ArchiPoint. by Archimed" },
+      {
+        name: "description",
+        content:
+          "Pilotage des présences, heures, alertes RH et performance des équipes du bureau d'études Archimed.",
+      },
+      { property: "og:title", content: "Dashboard — ArchiPoint." },
+      { property: "og:description", content: "KPIs de présence, heures mensuelles et alertes RH en un coup d'œil." },
+      { property: "og:url", content: "/" },
+    ],
+    links: [{ rel: "canonical", href: "/" }],
+  }),
+  component: Dashboard,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const CHART_COLORS = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)"];
+
+function ChartTooltip() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <Tooltip
+      contentStyle={{
+        background: "var(--color-popover)",
+        border: "1px solid var(--color-border)",
+        borderRadius: "0.6rem",
+        fontSize: "0.75rem",
+        color: "var(--color-popover-foreground)",
+      }}
+    />
+  );
+}
+
+function Dashboard() {
+  const { data: metrics, isLoading } = useDashboard();
+  const { data: employees } = useEmployees();
+  const { data: attendance } = useAttendance();
+  const { data: alerts } = useAlerts();
+  const { data: projects } = useProjects();
+
+  const latest = (attendance ?? []).slice(0, 6);
+  const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
+
+  return (
+    <div className="space-y-8">
+      <section className="surface-panel relative overflow-hidden">
+        <img
+          src={ARCHI_IMAGES.plans}
+          alt="Plans d'architecte et maquette posés sur une table de travail"
+          className="absolute inset-0 size-full object-cover opacity-[0.14]"
+          width={1200}
+          height={600}
+          loading="lazy"
+        />
+        <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-end gap-6 p-7 sm:flex sm:justify-between sm:p-10">
+          <div className="min-w-0">
+            <p className="text-[0.66rem] uppercase tracking-[0.26em] text-muted-foreground">
+              Pilotage · {new Date().toLocaleDateString("fr-FR", { dateStyle: "long" })}
+            </p>
+            <h1 className="mt-3 text-display text-4xl sm:text-5xl">Bonjour Camille.</h1>
+            <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+              Vue consolidée des présences, des heures et des alertes RH sur l'ensemble des chantiers Archimed.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/imports">Importer des pointages</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/rapports">
+                <Download className="size-4" /> Rapport du mois
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Présents aujourd'hui" value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent delta={2} />
+        <KpiCard label="Absents aujourd'hui" value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} delta={-1} />
+        <KpiCard label="Retards aujourd'hui" value={metrics?.late ?? 0} icon={Clock} loading={isLoading} delta={-3} />
+        <KpiCard label="Présences justifiées" value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <KpiCard label="Heures totales du mois" value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} delta={4} />
+        <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
+        <KpiCard label="Taux de présence global" value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} delta={1} />
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <Panel title="Heures et présences" description="8 dernières semaines" bodyClassName="p-3 pt-5">
+          {isLoading ? (
+            <Skeleton className="h-[280px] w-full" />
+          ) : (
+            <ResponsiveContainer width="100%" height={280}>
+              <AreaChart data={metrics?.weekly ?? []}>
+                <defs>
+                  <linearGradient id="hoursGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--color-chart-1)" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                <XAxis dataKey="label" stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
+                {ChartTooltip()}
+                <Area
+                  type="monotone"
+                  dataKey="heures"
+                  stroke="var(--color-chart-1)"
+                  strokeWidth={2}
+                  fill="url(#hoursGradient)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </Panel>
+
+        <Panel title="Répartition des statuts" description="30 derniers jours" bodyClassName="p-3 pt-5">
+          {isLoading ? (
+            <Skeleton className="h-[280px] w-full" />
+          ) : (
+            <ResponsiveContainer width="100%" height={280}>
+              <PieChart>
+                <Pie
+                  data={metrics?.statusSplit ?? []}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={62}
+                  outerRadius={98}
+                  paddingAngle={2}
+                  stroke="var(--color-card)"
+                >
+                  {(metrics?.statusSplit ?? []).map((_, i) => (
+                    <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                  ))}
+                </Pie>
+                {ChartTooltip()}
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+          <div className="mt-2 grid grid-cols-2 gap-2 px-2">
+            {(metrics?.statusSplit ?? []).map((s, i) => (
+              <div key={s.name} className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="size-2 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
+                {s.name}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <Panel title="Dernières présences" description="Flux consolidé" actions={<Button asChild variant="ghost" size="sm"><Link to="/presences">Tout voir</Link></Button>}>
+          {!attendance ? (
+            <TableSkeleton rows={6} cols={4} />
+          ) : (
+            <ul className="divide-y divide-border">
+              {latest.map((row) => {
+                const emp = employees?.find((e) => e.id === row.employeeId);
+                return (
+                  <li key={row.id} className="flex items-center gap-3 py-3">
+                    <Avatar className="size-9 shrink-0">
+                      <AvatarImage src={emp?.photo} alt="" />
+                      <AvatarFallback>{emp ? initials(emp.firstName, emp.lastName) : "—"}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {emp ? `${emp.firstName} ${emp.lastName}` : row.employeeId}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {row.site} · {row.checkIn ?? "—"} → {row.checkOut ?? "—"}
+                      </p>
+                    </div>
+                    <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block">
+                      {row.hours.toFixed(1)} h
+                    </span>
+                    <StatusBadge status={row.status} />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Alertes RH" description="À traiter" actions={<Button asChild variant="ghost" size="sm"><Link to="/notifications">Centre</Link></Button>}>
+          {!alerts ? (
+            <TableSkeleton rows={4} cols={1} />
+          ) : alerts.length === 0 ? (
+            <EmptyState icon={CheckCircle2} title="Aucune alerte" description="Toutes les anomalies ont été traitées." />
+          ) : (
+            <ul className="space-y-3">
+              {alerts.slice(0, 4).map((a) => (
+                <li key={a.id} className="flex gap-3 rounded-lg border border-border p-3">
+                  <AlertTriangle
+                    className={
+                      a.severity === "critical"
+                        ? "mt-0.5 size-4 shrink-0 text-destructive"
+                        : a.severity === "success"
+                          ? "mt-0.5 size-4 shrink-0 text-success"
+                          : "mt-0.5 size-4 shrink-0 text-warning"
+                    }
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{a.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{a.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[1fr_1fr_1fr]">
+        <Panel title="Top employés" description="Taux de présence">
+          {!employees ? (
+            <TableSkeleton rows={5} cols={2} />
+          ) : (
+            <ol className="space-y-4">
+              {top.map((e, i) => (
+                <li key={e.id} className="flex items-center gap-3">
+                  <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                  <Avatar className="size-8 shrink-0">
+                    <AvatarImage src={e.photo} alt="" />
+                    <AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to="/employes/$id"
+                      params={{ id: e.id }}
+                      className="block truncate text-sm font-medium hover:text-primary"
+                    >
+                      {e.firstName} {e.lastName}
+                    </Link>
+                    <Progress value={e.attendanceRate} className="mt-1.5" />
+                  </div>
+                  <span className="shrink-0 text-xs tabular-nums">{e.attendanceRate} %</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+
+        <Panel title="Taux par pôle" bodyClassName="p-3 pt-5">
+          {isLoading ? (
+            <Skeleton className="h-[220px] w-full" />
+          ) : (
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={metrics?.byDepartment ?? []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                <XAxis dataKey="name" stroke="var(--color-muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
+                <YAxis domain={[80, 100]} stroke="var(--color-muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
+                {ChartTooltip()}
+                <Bar dataKey="taux" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} maxBarSize={38} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </Panel>
+
+        <Panel title="Projets en cours" actions={<Button asChild variant="ghost" size="sm"><Link to="/projets">Voir</Link></Button>}>
+          {!projects ? (
+            <TableSkeleton rows={4} cols={2} />
+          ) : (
+            <ul className="space-y-4">
+              {projects.slice(0, 4).map((p) => (
+                <li key={p.id}>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium">{p.name}</p>
+                    <PriorityTag priority={p.priority} />
+                  </div>
+                  <Progress value={p.progress} className="mt-2" />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {p.progress} % · {p.client}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <QuickLink to="/employes" label="Employés" hint="Fiches et performance" />
+        <QuickLink to="/chantiers" label="Chantiers" hint="Avancement et équipes" />
+        <QuickLink to="/pointeuse" label="Géo-pointeuse" hint="Pointage GPS terrain" />
+        <QuickLink to="/audit" label="Audit" hint="Traçabilité des actions" />
+      </section>
     </div>
   );
 }
