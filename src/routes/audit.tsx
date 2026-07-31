@@ -2,10 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { History, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { matches } from "@/lib/search";
+
 import { EmptyState, PageHeader, Panel, TableSkeleton } from "@/components/kit";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAudit } from "@/data/hooks";
+import { ChangeTimeline } from "@/components/kit/history";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import type { ChangeScope } from "@/data/store";
 
 export const Route = createFileRoute("/audit")({
   head: () => ({
@@ -21,6 +26,15 @@ export const Route = createFileRoute("/audit")({
   component: Page,
 });
 
+const SCOPES = [
+  { value: "all", label: "Tout" },
+  { value: "projet", label: "Projets" },
+  { value: "chantier", label: "Chantiers" },
+  { value: "tache", label: "Tâches" },
+  { value: "employe", label: "Employés" },
+  { value: "rh", label: "RH" },
+] as const;
+
 function Page() {
   const { data } = useAudit();
   const [query, setQuery] = useState("");
@@ -31,8 +45,10 @@ function Page() {
   const rows = useMemo(
     () =>
       (data ?? []).filter((a) => {
-        const hay = `${a.user} ${a.action} ${a.entity} ${a.field} ${a.before} ${a.after}`.toLowerCase();
-        return hay.includes(query.toLowerCase()) && (user === "all" || a.user === user);
+        return (
+          matches(query, a.user, a.action, a.entity, a.field, a.before, a.after) &&
+          (user === "all" || a.user === user)
+        );
       }),
     [data, query, user],
   );
@@ -44,6 +60,30 @@ function Page() {
         title="Journal d'audit"
         description="Chaque modification de présence ou de configuration est horodatée, attribuée et conservée."
       />
+
+      <Panel
+        title="Historique par module"
+        description="Traçabilité des créations, modifications et suppressions, module par module."
+        bodyClassName="p-5"
+      >
+        <Tabs defaultValue="all">
+          <TabsList className="mb-5 flex-wrap">
+            {SCOPES.map((s) => (
+              <TabsTrigger key={s.value} value={s.value}>
+                {s.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {SCOPES.map((s) => (
+            <TabsContent key={s.value} value={s.value}>
+              <ChangeTimeline
+                {...(s.value === "all" ? {} : { scope: s.value as ChangeScope })}
+                limit={20}
+              />
+            </TabsContent>
+          ))}
+        </Tabs>
+      </Panel>
 
       <Panel title={`${rows.length} entrées`} description="Historique immuable" bodyClassName="p-0">
         <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[minmax(0,1fr)_auto]">

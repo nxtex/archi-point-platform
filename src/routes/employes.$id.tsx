@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChangeTimeline } from "@/components/kit/history";
 import { ArrowLeft, CalendarDays, Clock, Mail, Phone, Timer, TrendingUp } from "lucide-react";
 import {
   CartesianGrid,
@@ -243,6 +244,13 @@ function EmployeeDetail() {
           </div>
         </Panel>
       </section>
+      <Panel
+        title="Historique de la fiche"
+        description="Toutes les modifications apportées à ce collaborateur."
+      >
+        <ChangeTimeline scope="employe" entityId={id} emptyHint="Aucune modification sur cette fiche." />
+      </Panel>
+
     </div>
   );
 }

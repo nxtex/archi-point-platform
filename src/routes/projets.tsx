@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChangeTimeline } from "@/components/kit/history";
+import { matches } from "@/lib/search";
 import { currency } from "@/data/demo";
 import { useProjects } from "@/data/hooks";
 import type { Project } from "@/data/types";
@@ -70,7 +72,7 @@ function Page() {
         (p) =>
           (status === "all" || p.status === status) &&
           (mission === "all" || p.mission === mission) &&
-          `${p.code} ${p.name} ${p.owner} ${p.manager} ${p.location}`.toLowerCase().includes(query.toLowerCase()),
+          matches(query, p.code, p.name, p.owner, p.manager, p.location, p.lot, p.client, p.currentMission, p.observations),
       ),
     [projects, query, status, mission],
   );
@@ -301,6 +303,13 @@ function Page() {
       </Dialog>
 
       <ProjectDialog project={editing} open={formOpen} onOpenChange={setFormOpen} />
+      <Panel
+        title="Historique des projets"
+        description="Créations et modifications de missions, taux d'avancement et honoraires."
+      >
+        <ChangeTimeline scope="projet" emptyHint="Modifiez un projet pour alimenter le journal." />
+      </Panel>
+
     </div>
   );
 }

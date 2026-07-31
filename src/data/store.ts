@@ -1,18 +1,36 @@
-import type { Project, Site } from "./types";
+import type { Employee, Project, Site, Task } from "./types";
 
 /**
  * Couche d'édition locale : les créations et modifications sont conservées
  * dans le navigateur et fusionnées au jeu de données de démonstration.
  * Remplacer `read`/`write` par des appels backend suffira.
  */
-const KEY = "archipoint.overrides.v1";
+const KEY = "archipoint.overrides.v2";
+const LOG_KEY = "archipoint.changelog.v1";
+
+/** Modules suivis par le journal des modifications. */
+export type ChangeScope = "projet" | "chantier" | "tache" | "employe" | "rh";
+
+export interface ChangeEntry {
+  id: string;
+  scope: ChangeScope;
+  entityId: string;
+  entityLabel: string;
+  action: "création" | "modification" | "suppression";
+  user: string;
+  at: string;
+  fields: Array<{ field: string; before: string; after: string }>;
+}
 
 export interface Overrides {
   projects: Project[];
   sites: Site[];
+  tasks: Task[];
+  employees: Employee[];
+  removedTasks: string[];
 }
 
-const EMPTY: Overrides = { projects: [], sites: [] };
+const EMPTY: Overrides = { projects: [], sites: [], tasks: [], employees: [], removedTasks: [] };
 
 export function getOverrides(): Overrides {
   if (typeof window === "undefined") return EMPTY;
@@ -20,7 +38,13 @@ export function getOverrides(): Overrides {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return EMPTY;
     const parsed = JSON.parse(raw) as Partial<Overrides>;
-    return { projects: parsed.projects ?? [], sites: parsed.sites ?? [] };
+    return {
+      projects: parsed.projects ?? [],
+      sites: parsed.sites ?? [],
+      tasks: parsed.tasks ?? [],
+      employees: parsed.employees ?? [],
+      removedTasks: parsed.removedTasks ?? [],
+    };
   } catch {
     return EMPTY;
   }
@@ -57,6 +81,121 @@ export function saveSite(site: Site) {
   write({ ...current, sites: upsert(current.sites, site) });
 }
 
+export function saveTask(task: Task) {
+  const current = getOverrides();
+  write({
+    ...current,
+    tasks: upsert(current.tasks, task),
+    removedTasks: current.removedTasks.filter((id) => id !== task.id),
+  });
+}
+
+export function removeTask(id: string) {
+  const current = getOverrides();
+  write({
+    ...current,
+    tasks: current.tasks.filter((t) => t.id !== id),
+    removedTasks: [...new Set([...current.removedTasks, id])],
+  });
+}
+
+export function saveEmployee(employee: Employee) {
+  const current = getOverrides();
+  write({ ...current, employees: upsert(current.employees, employee) });
+}
+
+/* ------------------------------- Journal ------------------------------- */
+
+export function getChangelog(): ChangeEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LOG_KEY);
+    return raw ? (JSON.parse(raw) as ChangeEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  name: "Intitulé",
+  title: "Intitulé",
+  code: "Code",
+  lot: "Lot",
+  mission: "Mission",
+  location: "Localisation",
+  owner: "Maître d'ouvrage",
+  manager: "Responsable",
+  status: "Statut",
+  column: "Colonne",
+  priority: "Priorité",
+  progress: "Avancement",
+  missionRate: "Taux mission",
+  globalRate: "Taux global",
+  budget: "Montant du contrat",
+  monthDone: "Réalisé du mois",
+  nextMonth: "Prévisionnel",
+  nextDeposit: "Prochain dépôt",
+  currentMission: "Mission en cours",
+  observations: "Observations",
+  dueAt: "Échéance",
+  odsDate: "Date ODS",
+  team: "Équipe affectée",
+  city: "Ville",
+  country: "Pays",
+  lat: "Latitude",
+  lng: "Longitude",
+  radius: "Rayon géo",
+  startedAt: "Démarrage",
+  deliveryAt: "Livraison",
+  assignee: "Responsable",
+  tags: "Étiquettes",
+  project: "Projet",
+  site: "Chantier",
+  role: "Fonction",
+  department: "Pôle",
+  contract: "Contrat",
+  email: "E-mail",
+  phone: "Téléphone",
+  firstName: "Prénom",
+  lastName: "Nom",
+};
+
+const IGNORED_FIELDS = new Set(["id", "image", "photo", "assigneePhoto", "taskIds"]);
+
+function display(value: unknown): string {
+  if (value == null || value === "") return "—";
+  if (Array.isArray(value)) return value.length ? `${value.length} élément(s)` : "—";
+  if (typeof value === "number") return String(Number(value.toFixed(4)));
+  return String(value);
+}
+
+/** Compare deux versions d'une entité et retourne les champs modifiés. */
+export function diffFields<T extends object>(before: T | null | undefined, after: T) {
+  if (!before) return [];
+  return (Object.keys(after) as Array<keyof T & string>)
+    .filter((key) => !IGNORED_FIELDS.has(key))
+    .map((key) => ({
+      field: FIELD_LABELS[key] ?? key,
+      before: display(before[key]),
+      after: display(after[key]),
+    }))
+    .filter((d) => d.before !== d.after);
+}
+
+export function logChange(entry: Omit<ChangeEntry, "id" | "at"> & { at?: string }) {
+  if (typeof window === "undefined") return;
+  const next: ChangeEntry = {
+    ...entry,
+    id: newId("log"),
+    at: entry.at ?? new Date().toISOString(),
+  };
+  try {
+    window.localStorage.setItem(LOG_KEY, JSON.stringify([next, ...getChangelog()].slice(0, 400)));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 export function newId(prefix: string) {
-  return `${prefix}-${Date.now().toString(36)}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }

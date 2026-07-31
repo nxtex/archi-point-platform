@@ -20,6 +20,7 @@ import { ARCHI_IMAGES } from "@/data/demo";
 import { useSaveProject } from "@/data/hooks";
 import { newId } from "@/data/store";
 import type { Project } from "@/data/types";
+import { useAuth } from "@/lib/auth";
 
 function blank(): Project {
   return {
@@ -63,6 +64,7 @@ export function ProjectDialog({
   trigger?: ReactNode;
 }) {
   const save = useSaveProject();
+  const { user } = useAuth();
   const [form, setForm] = useState<Project>(() => project ?? blank());
 
   useEffect(() => {
@@ -80,7 +82,11 @@ export function ProjectDialog({
       return;
     }
     save.mutate(
-      { ...form, client: form.client || form.owner, progress: Math.round(form.globalRate * 100) },
+      {
+        next: { ...form, client: form.client || form.owner, progress: Math.round(form.globalRate * 100) },
+        previous: project ?? null,
+        user: user?.name,
+      },
       {
         onSuccess: () => {
           toast.success(project ? "Projet mis à jour" : "Projet créé", { description: form.name });

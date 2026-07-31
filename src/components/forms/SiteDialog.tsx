@@ -15,9 +15,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ARCHI_IMAGES } from "@/data/demo";
-import { useSaveSite } from "@/data/hooks";
+import { initials } from "@/data/demo";
+import { useEmployees, useSaveEmployee, useSaveSite } from "@/data/hooks";
 import { newId } from "@/data/store";
 import type { Site } from "@/data/types";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 function blank(): Site {
   const today = new Date().toISOString().slice(0, 10);
@@ -50,6 +55,9 @@ export function SiteDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const save = useSaveSite();
+  const saveEmployee = useSaveEmployee();
+  const { data: employees } = useEmployees();
+  const { user } = useAuth();
   const [form, setForm] = useState<Site>(() => site ?? blank());
 
   useEffect(() => {
@@ -66,12 +74,29 @@ export function SiteDialog({
       toast.error("Le nom du chantier est obligatoire");
       return;
     }
-    save.mutate(form, {
-      onSuccess: () => {
-        toast.success(site ? "Chantier mis à jour" : "Chantier créé", { description: form.name });
-        onOpenChange(false);
+    save.mutate(
+      { next: form, previous: site ?? null, user: user?.name },
+      {
+        onSuccess: () => {
+          // Synchronise le rattachement des collaborateurs au chantier.
+          (employees ?? []).forEach((e) => {
+            const assigned = form.team.includes(e.id);
+            if (assigned && e.site !== form.name) {
+              saveEmployee.mutate({ next: { ...e, site: form.name }, previous: e, user: user?.name });
+            }
+          });
+          toast.success(site ? "Chantier mis à jour" : "Chantier créé", { description: form.name });
+          onOpenChange(false);
+        },
       },
-    });
+    );
+  }
+
+  function toggleMember(id: string) {
+    setForm((prev) => ({
+      ...prev,
+      team: prev.team.includes(id) ? prev.team.filter((x) => x !== id) : [...prev.team, id],
+    }));
   }
 
   return (
@@ -192,6 +217,40 @@ export function SiteDialog({
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="s-img">Visuel (URL)</Label>
             <Input id="s-img" value={form.image} onChange={(e) => set("image", e.target.value)} />
+          </div>
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Équipe affectée ({form.team.length})</Label>
+            <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
+              {(employees ?? []).map((e) => {
+                const checked = form.team.includes(e.id);
+                return (
+                  <button
+                    type="button"
+                    key={e.id}
+                    onClick={() => toggleMember(e.id)}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface",
+                      checked && "bg-primary-soft",
+                    )}
+                  >
+                    <Checkbox checked={checked} className="pointer-events-none" />
+                    <Avatar className="size-7">
+                      <AvatarImage src={e.photo} alt="" />
+                      <AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">
+                        {e.firstName} {e.lastName}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {e.role} · {e.site}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <DialogFooter className="sm:col-span-2">
