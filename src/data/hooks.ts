@@ -6,15 +6,17 @@ import {
   getOverrides,
   logChange,
   overlay,
+  removeEvent,
   removeTask,
   saveEmployee,
+  saveEvent,
   saveProject,
   saveSite,
   saveTask,
   type ChangeEntry,
   type ChangeScope,
 } from "./store";
-import type { AttendanceStatus, Employee, Project, Site, Task } from "./types";
+import type { AttendanceStatus, CalendarEvent, Employee, Project, Site, Task } from "./types";
 
 /**
  * Chaque hook simule un appel réseau (latence + états de chargement).
@@ -249,7 +251,51 @@ export function useAudit() {
 }
 
 export function useEvents() {
-  return useQuery({ queryKey: ["events"], queryFn: delayed(() => getDataset().events, 340) });
+  return useQuery({
+    queryKey: ["events"],
+    queryFn: delayed(() => {
+      const o = getOverrides();
+      return overlay(getDataset().events, o.events).filter((e) => !o.removedEvents.includes(e.id));
+    }, 340),
+  });
+}
+
+/** Enregistre (création ou modification) un évènement du calendrier. */
+export function useSaveEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Supprime un évènement et trace la suppression. */
+export function useDeleteEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ event, user }: { event: CalendarEvent; user?: string | undefined }) =>
+      new Promise<CalendarEvent>((resolve) => {
+        setTimeout(() => {
+          removeEvent(event.id);
+          logChange({
+            scope: "evenement",
+            entityId: event.id,
+            entityLabel: event.title,
+            action: "suppression",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "Date", before: event.date, after: "supprimé" }],
+          });
+          resolve(event);
+        }, 280);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
 }
 
 export function usePunches() {
