@@ -8,6 +8,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChangeTimeline } from "@/components/kit/history";
+import { matches } from "@/lib/search";
 import { initials } from "@/data/demo";
 import { useEmployees, useSites } from "@/data/hooks";
 import type { Site } from "@/data/types";
@@ -49,7 +51,7 @@ function Page() {
       (sites ?? []).filter(
         (s) =>
           (status === "all" || s.status === status) &&
-          `${s.name} ${s.city} ${s.manager}`.toLowerCase().includes(query.toLowerCase()),
+          matches(query, s.name, s.city, s.country, s.manager, s.status, s.priority),
       ),
     [sites, query, status],
   );
@@ -174,6 +176,13 @@ function Page() {
       )}
 
       <SiteDialog site={editing} open={formOpen} onOpenChange={setFormOpen} />
+      <Panel
+        title="Historique des chantiers"
+        description="Ouvertures, affectations d'équipe, géorepérage et avancement."
+      >
+        <ChangeTimeline scope="chantier" emptyHint="Modifiez un chantier pour alimenter le journal." />
+      </Panel>
+
     </div>
   );
 }
