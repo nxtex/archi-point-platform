@@ -1,5 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import {
+  findAccount,
+  findInvitation,
+  hashSecret,
+  saveAccount,
+  saveInvitation,
+  type Account,
+} from "@/data/accounts";
+import { newId } from "@/data/store";
+import { canAccess, canInvite, dataScope, type DataScope, type ModuleKey } from "@/lib/access";
+
 export type Role =
   | "Direction"
   | "RH"
@@ -32,15 +43,20 @@ export interface SessionUser {
   email: string;
   role: Role;
   photo: string;
+  /** Fiche collaborateur rattachée au compte (null pour les comptes de démonstration). */
+  employeeId: string | null;
 }
 
 interface AuthState {
   user: SessionUser | null;
   ready: boolean;
+  scope: DataScope;
   signIn: (input: { email: string; password: string; role: Role }) => Promise<void>;
   signOut: () => void;
   setRole: (role: Role) => void;
   can: (permission: string) => boolean;
+  canSee: (module: ModuleKey) => boolean;
+  canManageAccounts: boolean;
   requestReset: (email: string) => Promise<void>;
   resetPassword: (input: { password: string; confirm: string }) => Promise<void>;
 }
@@ -60,17 +76,57 @@ function nameFromEmail(email: string) {
     .join(" ");
 }
 
+/** Session courante lisible hors React (utilisée pour filtrer les données). */
+export function readSession(): SessionUser | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as SessionUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface InvitationCompletion {
+  token: string;
+  password: string;
+  confirm: string;
+  photo: string;
+  phone: string;
+  displayName: string;
+}
+
+/** Finalise une invitation : crée le compte et retourne le rôle attribué. */
+export function completeInvitation(input: InvitationCompletion): Account {
+  const invitation = findInvitation(input.token);
+  if (!invitation) throw new Error("Cette invitation est introuvable ou a été révoquée.");
+  if (invitation.acceptedAt) throw new Error("Cette invitation a déjà été utilisée.");
+  if (new Date(invitation.expiresAt).getTime() < Date.now()) throw new Error("Cette invitation a expiré.");
+  if (input.password.length < 8) throw new Error("Le mot de passe doit contenir au moins 8 caractères.");
+  if (input.password !== input.confirm) throw new Error("Les deux mots de passe ne correspondent pas.");
+
+  const account: Account = {
+    id: newId("acc"),
+    email: invitation.email,
+    secret: hashSecret(input.password),
+    role: invitation.role,
+    employeeId: invitation.employeeId,
+    name: input.displayName.trim() || invitation.employeeName,
+    photo: input.photo.trim(),
+    phone: input.phone.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  saveAccount(account);
+  saveInvitation({ ...invitation, acceptedAt: new Date().toISOString() });
+  return account;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setUser(JSON.parse(raw) as SessionUser);
-    } catch {
-      /* session illisible — on repart d'un état déconnecté */
-    }
+    setUser(readSession());
     setReady(true);
   }, []);
 
@@ -88,11 +144,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ({ email, password, role }: { email: string; password: string; role: Role }) =>
       new Promise<void>((resolve, reject) => {
         setTimeout(() => {
+          const account = findAccount(email);
+          if (account) {
+            if (account.secret !== hashSecret(password)) {
+              reject(new Error("Mot de passe incorrect pour ce compte."));
+              return;
+            }
+            persist({
+              name: account.name,
+              email: account.email,
+              role: account.role,
+              photo: account.photo || AVATAR,
+              employeeId: account.employeeId,
+            });
+            resolve();
+            return;
+          }
           if (password.length < 6) {
             reject(new Error("Le mot de passe doit contenir au moins 6 caractères."));
             return;
           }
-          persist({ name: nameFromEmail(email), email, role, photo: AVATAR });
+          // Aucun compte enregistré : session de démonstration au rôle choisi.
+          persist({ name: nameFromEmail(email), email, role, photo: AVATAR, employeeId: null });
           resolve();
         }, 700);
       }),
@@ -103,10 +176,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       ready,
+      scope: dataScope(user?.role),
       signIn,
       signOut: () => persist(null),
       setRole: (role) => persist(user ? { ...user, role } : null),
       can: (permission) => (user ? (PERMISSIONS[user.role] ?? []).includes(permission) : false),
+      canSee: (module) => canAccess(user?.role, module),
+      canManageAccounts: canInvite(user?.role),
       requestReset: (email) =>
         new Promise<void>((resolve, reject) => {
           setTimeout(() => {
