@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { theme, toggle } = useTheme();
-  const { user, setRole, signOut, can } = useAuth();
+  const { user, setRole, signOut, can, canSee } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-6">
-          <NavLinks collapsed={collapsed} can={can} />
+          <NavLinks collapsed={collapsed} can={can} canSee={canSee} />
         </div>
         <div className="border-t border-sidebar-border p-3">
           <button
@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Logo />
                   </div>
                   <div className="overflow-y-auto px-3 py-6">
-                    <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} />
+                    <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} canSee={canSee} />
                   </div>
                 </SheetContent>
               </Sheet>
@@ -277,17 +277,28 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {user?.email}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    Rôle utilisateur
-                  </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={user?.role ?? "Direction"} onValueChange={(v) => setRole(v as Role)}>
-                    {ROLES.map((r) => (
-                      <DropdownMenuRadioItem key={r} value={r}>
-                        {r}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                  <DropdownMenuSeparator />
+                  {user?.role === "Direction" ? (
+                    <>
+                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                        Rôle utilisateur
+                      </DropdownMenuLabel>
+                      <DropdownMenuRadioGroup value={user.role} onValueChange={(v) => setRole(v as Role)}>
+                        {ROLES.map((r) => (
+                          <DropdownMenuRadioItem key={r} value={r}>
+                            {r}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                      <DropdownMenuSeparator />
+                    </>
+                  ) : (
+                    <>
+                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                        Rôle : {user?.role} · accès limité à votre périmètre
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   <DropdownMenuItem onClick={() => navigate({ to: "/parametres" })}>
                     <Settings className="size-4" /> Paramètres
                   </DropdownMenuItem>
@@ -318,7 +329,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <CommandEmpty>Aucun résultat.</CommandEmpty>
           {NAV.map((group) => (
             <CommandGroup key={group.group} heading={group.group}>
-              {group.items.map((item) => (
+              {group.items
+                .filter((item) => canSee(item.module) && (!item.permission || can(item.permission)))
+                .map((item) => (
                 <CommandItem
                   key={item.to}
                   value={`${group.group} ${item.label}`}
