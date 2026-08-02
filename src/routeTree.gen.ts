@@ -16,6 +16,7 @@ import { Route as ChantiersRouteImport } from './routes/chantiers'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as ImportsRouteImport } from './routes/imports'
+import { Route as InvitationRouteImport } from './routes/invitation'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MotDePasseRouteImport } from './routes/mot-de-passe'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -62,6 +63,11 @@ const ExportsRoute = ExportsRouteImport.update({
 const ImportsRoute = ImportsRouteImport.update({
   id: '/imports',
   path: '/imports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitationRoute = InvitationRouteImport.update({
+  id: '/invitation',
+  path: '/invitation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
+  '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
   '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
+  '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
   '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
+  '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
   '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/exports'
     | '/imports'
+    | '/invitation'
     | '/login'
     | '/mot-de-passe'
     | '/notifications'
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/exports'
     | '/imports'
+    | '/invitation'
     | '/login'
     | '/mot-de-passe'
     | '/notifications'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/documents'
     | '/exports'
     | '/imports'
+    | '/invitation'
     | '/login'
     | '/mot-de-passe'
     | '/notifications'
@@ -263,6 +275,7 @@ export interface RootRouteChildren {
   DocumentsRoute: typeof DocumentsRoute
   ExportsRoute: typeof ExportsRoute
   ImportsRoute: typeof ImportsRoute
+  InvitationRoute: typeof InvitationRoute
   LoginRoute: typeof LoginRoute
   MotDePasseRoute: typeof MotDePasseRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -326,6 +339,13 @@ declare module '@tanstack/react-router' {
       path: '/imports'
       fullPath: '/imports'
       preLoaderRoute: typeof ImportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitation': {
+      id: '/invitation'
+      path: '/invitation'
+      fullPath: '/invitation'
+      preLoaderRoute: typeof InvitationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -423,6 +443,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocumentsRoute: DocumentsRoute,
   ExportsRoute: ExportsRoute,
   ImportsRoute: ImportsRoute,
+  InvitationRoute: InvitationRoute,
   LoginRoute: LoginRoute,
   MotDePasseRoute: MotDePasseRoute,
   NotificationsRoute: NotificationsRoute,
