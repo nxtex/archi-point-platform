@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Check, Copy, Loader2, MailPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,10 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useSaveEmployee, useSites } from "@/data/hooks";
+import { invitationLink } from "@/data/accounts";
+import { useInviteEmployee, useSaveEmployee, useSites } from "@/data/hooks";
 import { newId } from "@/data/store";
 import { DEPARTMENTS, type Department, type Employee } from "@/data/types";
-import { useAuth } from "@/lib/auth";
+import { ROLES, useAuth, type Role } from "@/lib/auth";
 
 function blank(): Employee {
   return {
@@ -53,12 +54,23 @@ export function EmployeeDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const save = useSaveEmployee();
+  const invite = useInviteEmployee();
   const { data: sites } = useSites();
-  const { user } = useAuth();
+  const { user, canManageAccounts } = useAuth();
   const [form, setForm] = useState<Employee>(() => employee ?? blank());
+  const [accountRole, setAccountRole] = useState<Role>("Employé");
+  const [sendInvite, setSendInvite] = useState(true);
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (open) setForm(employee ? { ...employee } : blank());
+    if (open) {
+      setForm(employee ? { ...employee } : blank());
+      setAccountRole("Employé");
+      setSendInvite(true);
+      setLink(null);
+      setCopied(false);
+    }
   }, [open, employee]);
 
   function set<K extends keyof Employee>(key: K, value: Employee[K]) {
@@ -71,16 +83,80 @@ export function EmployeeDialog({
       toast.error("Nom et prénom sont obligatoires");
       return;
     }
+    const wantsInvite = !employee && sendInvite && canManageAccounts;
+    if (wantsInvite && !/.+@.+\..+/.test(form.email)) {
+      toast.error("Une adresse e-mail valide est requise pour envoyer l'invitation");
+      return;
+    }
     save.mutate(
       { next: form, previous: employee ?? null, user: user?.name },
       {
         onSuccess: () => {
+          if (wantsInvite) {
+            invite.mutate(
+              { employee: form, role: accountRole, user: user?.name },
+              {
+                onSuccess: (invitation) => {
+                  setLink(invitationLink(invitation.token));
+                  toast.success("Invitation envoyée", {
+                    description: `${form.email} · lien valable 7 jours`,
+                  });
+                },
+              },
+            );
+            return;
+          }
           toast.success(employee ? "Collaborateur mis à jour" : "Collaborateur créé", {
             description: `${form.firstName} ${form.lastName}`,
           });
           onOpenChange(false);
         },
       },
+    );
+  }
+
+  async function copyLink() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      toast.success("Lien copié");
+    } catch {
+      toast.error("Copie impossible — sélectionnez le lien manuellement");
+    }
+  }
+
+  if (link) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Invitation prête</DialogTitle>
+            <DialogDescription>
+              {form.firstName} {form.lastName} reçoit ce lien sur {form.email} pour définir son mot de passe,
+              ajouter sa photo et compléter ses informations. Rôle attribué : {accountRole}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-lg border border-border bg-surface p-3">
+              <p className="break-all font-mono text-xs text-muted-foreground">{link}</p>
+            </div>
+            <Button type="button" variant="outline" className="w-full" onClick={copyLink}>
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied ? "Lien copié" : "Copier le lien d'inscription"}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Environnement de démonstration : l'e-mail n'est pas réellement expédié, transmettez le lien au
+              collaborateur. L'invitation expire dans 7 jours.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => onOpenChange(false)}>
+              Terminer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   }
 
@@ -195,12 +271,62 @@ export function EmployeeDialog({
             <Input id="e-photo" value={form.photo} onChange={(e) => set("photo", e.target.value)} />
           </div>
 
+          {!employee && canManageAccounts && (
+            <div className="space-y-3 rounded-xl border border-border bg-surface p-4 sm:col-span-2">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <MailPlus className="size-4 text-primary" /> Invitation à créer son compte
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Le collaborateur définit lui-même son mot de passe, sa photo et ses coordonnées.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant={sendInvite ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setSendInvite((v) => !v)}
+                >
+                  {sendInvite ? "Activée" : "Désactivée"}
+                </Button>
+              </div>
+              {sendInvite && (
+                <div className="space-y-2">
+                  <Label>Rôle d'accès du compte</Label>
+                  <Select value={accountRole} onValueChange={(v) => setAccountRole(v as Role)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLES.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Direction : accès complet · RH : périmètre RH · autres rôles : uniquement leurs propres
+                    données.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Annuler
             </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? <Loader2 className="size-4 animate-spin" /> : "Enregistrer"}
+            <Button type="submit" disabled={save.isPending || invite.isPending}>
+              {save.isPending || invite.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : !employee && sendInvite && canManageAccounts ? (
+                "Créer et inviter"
+              ) : (
+                "Enregistrer"
+              )}
             </Button>
           </DialogFooter>
         </form>

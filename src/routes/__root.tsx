@@ -15,6 +15,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/lib/theme";
 import { SettingsProvider } from "@/lib/settings";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { moduleForPath } from "@/lib/access";
 import { Toaster } from "@/components/ui/sonner";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 
@@ -152,17 +153,20 @@ function RootComponent() {
 }
 
 function AuthGate() {
-  const { user, ready } = useAuth();
+  const { user, ready, canSee } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isPublic = pathname === "/login" || pathname === "/mot-de-passe";
+  const isPublic = pathname === "/login" || pathname === "/mot-de-passe" || pathname === "/invitation";
   const isLogin = pathname === "/login";
+  const module = moduleForPath(pathname);
+  const allowed = !user || !module || canSee(module);
 
   useEffect(() => {
     if (!ready) return;
     if (!user && !isPublic) navigate({ to: "/login", replace: true });
     if (user && isLogin) navigate({ to: "/", replace: true });
-  }, [ready, user, isLogin, isPublic, navigate]);
+    if (user && !isPublic && !allowed) navigate({ to: "/", replace: true });
+  }, [ready, user, isLogin, isPublic, allowed, navigate]);
 
   if (!ready) {
     return (
@@ -177,7 +181,17 @@ function AuthGate() {
 
   return (
     <AppShell>
-      <Outlet />
+      {allowed ? (
+        <Outlet />
+      ) : (
+        <div className="mx-auto max-w-md py-20 text-center">
+          <h1 className="text-display text-2xl">Accès restreint</h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Votre rôle {user.role} ne donne pas accès à ce module. Contactez la Direction si vous pensez que
+            c'est une erreur.
+          </p>
+        </div>
+      )}
     </AppShell>
   );
 }
