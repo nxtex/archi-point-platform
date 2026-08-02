@@ -290,7 +290,7 @@ function EmployeesPage() {
         description="Créations, mutations de chantier et changements de statut des collaborateurs."
       >
         <ChangeTimeline scope="employe" emptyHint="Modifiez une fiche collaborateur pour alimenter le journal RH." />
-      </Panel>
+      </Panel>}
 
       <EmployeeDialog employee={editing} open={dialog} onOpenChange={setDialog} />
     </div>
