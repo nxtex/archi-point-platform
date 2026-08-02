@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Pencil, Plus, UserRoundX } from "lucide-react";
+import { Copy, MailPlus, Pencil, Plus, Trash2, UserRoundX } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { EmployeeDialog } from "@/components/forms/EmployeeDialog";
 import { EmptyState, PageHeader, Panel, Progress, StatusBadge, TableSkeleton } from "@/components/kit";
@@ -10,8 +11,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { initials } from "@/data/demo";
-import { useEmployees, useSites } from "@/data/hooks";
+import { invitationLink, invitationStatus } from "@/data/accounts";
+import { useEmployees, useInvitations, useRevokeInvitation, useSites } from "@/data/hooks";
 import { DEPARTMENTS, type Employee } from "@/data/types";
+import { useAuth } from "@/lib/auth";
 import { matches } from "@/lib/search";
 
 export const Route = createFileRoute("/employes/")({
@@ -31,6 +34,9 @@ export const Route = createFileRoute("/employes/")({
 function EmployeesPage() {
   const { data: employees } = useEmployees();
   const { data: sites } = useSites();
+  const { user, canManageAccounts, scope } = useAuth();
+  const { data: invitations } = useInvitations();
+  const revoke = useRevokeInvitation();
   const [query, setQuery] = useState("");
   const [department, setDepartment] = useState("all");
   const [status, setStatus] = useState("all");
@@ -71,14 +77,73 @@ function EmployeesPage() {
     <div className="space-y-8">
       <PageHeader
         eyebrow="Ressources humaines"
-        title="Employés"
-        description="Annuaire complet des collaborateurs, rattachement aux chantiers, suivi d'assiduité et fiches détaillées."
+        title={scope === "self" ? "Mon dossier" : "Employés"}
+        description={
+          scope === "self"
+            ? "Votre fiche collaborateur : rattachement, contrat et assiduité. Les dossiers des autres collaborateurs ne sont pas accessibles avec votre rôle."
+            : "Annuaire complet des collaborateurs, rattachement aux chantiers, suivi d'assiduité et fiches détaillées."
+        }
         actions={
-          <Button onClick={openNew}>
-            <Plus className="size-4" /> Nouvel employé
-          </Button>
+          canManageAccounts ? (
+            <Button onClick={openNew}>
+              <Plus className="size-4" /> Nouvel employé
+            </Button>
+          ) : null
         }
       />
+
+      {canManageAccounts && (
+        <Panel
+          title="Invitations en cours"
+          description="Chaque nouveau collaborateur reçoit un lien pour définir son mot de passe, sa photo et ses informations."
+          bodyClassName="p-0"
+        >
+          {!invitations || invitations.length === 0 ? (
+            <EmptyState
+              icon={MailPlus}
+              title="Aucune invitation"
+              description="Créez un collaborateur avec l'option d'invitation activée pour générer son lien d'inscription."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {invitations.map((invitation) => {
+                const status = invitationStatus(invitation);
+                return (
+                  <li key={invitation.token} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{invitation.employeeName}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {invitation.email} · rôle {invitation.role} · {status}
+                      </p>
+                    </div>
+                    {status === "en attente" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard
+                            .writeText(invitationLink(invitation.token))
+                            .then(() => toast.success("Lien d'inscription copié"))
+                            .catch(() => toast.error("Copie impossible"));
+                        }}
+                      >
+                        <Copy className="size-3.5" /> Copier le lien
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => revoke.mutate({ invitation, user: user?.name })}
+                    >
+                      <Trash2 className="size-3.5" /> Révoquer
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       <Panel
         title={`${filtered.length} collaborateur${filtered.length > 1 ? "s" : ""}`}
@@ -204,9 +269,13 @@ function EmployeesPage() {
                       <StatusBadge status={e.status} />
                     </td>
                     <td className="px-5 py-3 text-right">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(e)}>
-                        <Pencil className="size-3.5" /> Modifier
-                      </Button>
+                      {canManageAccounts ? (
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(e)}>
+                          <Pencil className="size-3.5" /> Modifier
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Lecture seule</span>
+                      )}
                     </td>
                   </tr>
                 ))}
