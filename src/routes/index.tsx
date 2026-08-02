@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ARCHI_IMAGES, initials } from "@/data/demo";
 import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects } from "@/data/hooks";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -72,6 +73,9 @@ function Dashboard() {
   const { data: attendance } = useAttendance();
   const { data: alerts } = useAlerts();
   const { data: projects } = useProjects();
+  const { user, scope, canSee } = useAuth();
+  const personal = scope === "self";
+  const firstName = (user?.name ?? "").split(" ")[0] || "à vous";
 
   const latest = (attendance ?? []).slice(0, 6);
   const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
@@ -92,35 +96,43 @@ function Dashboard() {
             <p className="text-[0.66rem] uppercase tracking-[0.26em] text-muted-foreground">
               Pilotage · {new Date().toLocaleDateString("fr-FR", { dateStyle: "long" })}
             </p>
-            <h1 className="mt-3 text-display text-4xl sm:text-5xl">Bonjour Camille.</h1>
+            <h1 className="mt-3 text-display text-4xl sm:text-5xl">Bonjour {firstName}.</h1>
             <p className="mt-3 max-w-xl text-sm text-muted-foreground">
-              Vue consolidée des présences, des heures et des alertes RH sur l'ensemble des chantiers Archimed.
+              {personal
+                ? "Votre espace personnel : vos pointages, vos heures et votre taux de présence. Les données des autres collaborateurs ne vous sont pas accessibles."
+                : "Vue consolidée des présences, des heures et des alertes RH sur l'ensemble des chantiers Archimed."}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link to="/imports">Importer des pointages</Link>
-            </Button>
+            {canSee("imports") && (
+              <Button asChild variant="outline">
+                <Link to="/imports">Importer des pointages</Link>
+              </Button>
+            )}
             <Button asChild>
-              <Link to="/rapports">
-                <Download className="size-4" /> Rapport du mois
-              </Link>
+              {canSee("rapports") ? (
+                <Link to="/rapports">
+                  <Download className="size-4" /> Rapport du mois
+                </Link>
+              ) : (
+                <Link to="/pointeuse">Pointer maintenant</Link>
+              )}
             </Button>
           </div>
         </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Présents aujourd'hui" value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent delta={2} />
-        <KpiCard label="Absents aujourd'hui" value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} delta={-1} />
-        <KpiCard label="Retards aujourd'hui" value={metrics?.late ?? 0} icon={Clock} loading={isLoading} delta={-3} />
-        <KpiCard label="Présences justifiées" value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
+        <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent delta={2} />
+        <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} delta={-1} />
+        <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} delta={-3} />
+        <KpiCard label={personal ? "Mes absences justifiées" : "Présences justifiées"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
-        <KpiCard label="Heures totales du mois" value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} delta={4} />
+        <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} delta={4} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
-        <KpiCard label="Taux de présence global" value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} delta={1} />
+        <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} delta={1} />
       </section>
 
       <section className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
@@ -187,7 +199,7 @@ function Dashboard() {
       </section>
 
       <section className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <Panel title="Dernières présences" description="Flux consolidé" actions={<Button asChild variant="ghost" size="sm"><Link to="/presences">Tout voir</Link></Button>}>
+        <Panel title={personal ? "Mes derniers pointages" : "Dernières présences"} description={personal ? "Historique personnel" : "Flux consolidé"} actions={<Button asChild variant="ghost" size="sm"><Link to="/presences">Tout voir</Link></Button>}>
           {!attendance ? (
             <TableSkeleton rows={6} cols={4} />
           ) : (
@@ -219,7 +231,7 @@ function Dashboard() {
           )}
         </Panel>
 
-        <Panel title="Alertes RH" description="À traiter" actions={<Button asChild variant="ghost" size="sm"><Link to="/notifications">Centre</Link></Button>}>
+        {!personal && <Panel title="Alertes RH" description="À traiter" actions={<Button asChild variant="ghost" size="sm"><Link to="/notifications">Centre</Link></Button>}>
           {!alerts ? (
             <TableSkeleton rows={4} cols={1} />
           ) : alerts.length === 0 ? (
