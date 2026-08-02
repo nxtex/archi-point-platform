@@ -257,10 +257,10 @@ function Dashboard() {
               ))}
             </ul>
           )}
-        </Panel>
+        </Panel>}
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[1fr_1fr_1fr]">
+      {!personal && <section className="grid gap-5 lg:grid-cols-[1fr_1fr_1fr]">
         <Panel title="Top employés" description="Taux de présence">
           {!employees ? (
             <TableSkeleton rows={5} cols={2} />
@@ -326,13 +326,19 @@ function Dashboard() {
             </ul>
           )}
         </Panel>
-      </section>
+      </section>}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <QuickLink to="/employes" label="Employés" hint="Fiches et performance" />
-        <QuickLink to="/chantiers" label="Chantiers" hint="Avancement et équipes" />
-        <QuickLink to="/pointeuse" label="Géo-pointeuse" hint="Pointage GPS terrain" />
-        <QuickLink to="/audit" label="Audit" hint="Traçabilité des actions" />
+        {canSee("employes") && (
+          <QuickLink to="/employes" label={personal ? "Mon dossier" : "Employés"} hint="Fiches et performance" />
+        )}
+        {canSee("chantiers") && <QuickLink to="/chantiers" label="Chantiers" hint="Avancement et équipes" />}
+        {canSee("pointeuse") && <QuickLink to="/pointeuse" label="Géo-pointeuse" hint="Pointage GPS terrain" />}
+        {canSee("audit") ? (
+          <QuickLink to="/audit" label="Audit" hint="Traçabilité des actions" />
+        ) : (
+          <QuickLink to="/presences" label="Mes présences" hint="Pointages et heures" />
+        )}
       </section>
     </div>
   );
