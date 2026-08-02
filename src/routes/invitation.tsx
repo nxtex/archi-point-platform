@@ -68,7 +68,8 @@ function InvitationPage() {
       });
       toast.success("Compte créé", { description: "Connectez-vous avec votre e-mail et votre mot de passe." });
       signOut();
-      navigate({ to: "/login", replace: true });
+      // Rechargement complet : la nouvelle session part d'un état propre.
+      window.location.replace("/login");
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
