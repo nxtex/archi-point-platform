@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDataset, todayKey } from "./demo";
 import { buildPayroll, computeDay, recomputeRecord } from "./rules";
 import { readSettings } from "@/lib/settings";
+import { dataScope } from "@/lib/access";
+import { readSession } from "@/lib/auth";
 import {
   diffFields,
   getChangelog,
@@ -45,18 +47,42 @@ function delayed<T>(build: () => T, ms = 420) {
     });
 }
 
+/**
+ * Cloisonnement des données personnelles : la Direction et les RH voient
+ * tout le personnel, les autres rôles uniquement leur propre fiche.
+ */
+function scopeSuffix(): string {
+  const session = readSession();
+  if (dataScope(session?.role) === "all") return "all";
+  return session?.employeeId ?? session?.email ?? "self";
+}
+
+function scopeEmployees(list: Employee[]): Employee[] {
+  const session = readSession();
+  if (dataScope(session?.role) === "all") return list;
+  const email = session?.email?.toLowerCase();
+  return list.filter((e) => e.id === session?.employeeId || (!!email && e.email.toLowerCase() === email));
+}
+
+function scopeAttendance(rows: AttendanceRecord[], employees: Employee[]): AttendanceRecord[] {
+  const session = readSession();
+  if (dataScope(session?.role) === "all") return rows;
+  const allowed = new Set(scopeEmployees(employees).map((e) => e.id));
+  return rows.filter((r) => allowed.has(r.employeeId));
+}
+
 export function useEmployees() {
   return useQuery({
-    queryKey: ["employees"],
-    queryFn: delayed(() => overlay(getDataset().employees, getOverrides().employees)),
+    queryKey: ["employees", scopeSuffix()],
+    queryFn: delayed(() => scopeEmployees(overlay(getDataset().employees, getOverrides().employees))),
   });
 }
 
 export function useEmployee(id: string) {
   return useQuery({
-    queryKey: ["employee", id],
+    queryKey: ["employee", id, scopeSuffix()],
     queryFn: delayed(
-      () => overlay(getDataset().employees, getOverrides().employees).find((e) => e.id === id) ?? null,
+      () => scopeEmployees(overlay(getDataset().employees, getOverrides().employees)).find((e) => e.id === id) ?? null,
       320,
     ),
   });
@@ -64,10 +90,11 @@ export function useEmployee(id: string) {
 
 export function useAttendance() {
   return useQuery({
-    queryKey: ["attendance"],
+    queryKey: ["attendance", scopeSuffix()],
     queryFn: delayed(() => {
       const settings = readSettings();
-      return overlay(getDataset().attendance, getOverrides().attendance)
+      const employees = overlay(getDataset().employees, getOverrides().employees);
+      return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees)
         .map((r) => recomputeRecord(r, settings))
         .sort((a, b) => b.date.localeCompare(a.date));
     }, 520),
@@ -77,10 +104,11 @@ export function useAttendance() {
 /** Anomalies détectées sur les pointages (règles horaires + géorepérage). */
 export function useAnomalies() {
   return useQuery({
-    queryKey: ["anomalies"],
+    queryKey: ["anomalies", scopeSuffix()],
     queryFn: delayed(() => {
       const settings = readSettings();
-      return overlay(getDataset().attendance, getOverrides().attendance)
+      const employees = overlay(getDataset().employees, getOverrides().employees);
+      return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees)
         .map((row) => ({ row, computed: computeDay(row, settings) }))
         .filter(({ computed }) => computed.anomaly !== null)
         .slice(0, 60);
@@ -165,11 +193,11 @@ export function useImportAttendance() {
 /** Paie simplifiée du mois demandé (format AAAA-MM). */
 export function usePayroll(month: string) {
   return useQuery({
-    queryKey: ["payroll", month],
+    queryKey: ["payroll", month, scopeSuffix()],
     queryFn: delayed<PayrollLine[]>(() => {
       const settings = readSettings();
-      const employees = overlay(getDataset().employees, getOverrides().employees);
-      const attendance = overlay(getDataset().attendance, getOverrides().attendance);
+      const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+      const attendance = scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees);
       return buildPayroll(employees, attendance, settings, month);
     }, 460),
   });
