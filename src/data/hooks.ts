@@ -535,7 +535,82 @@ export function usePunches() {
 }
 
 export function useMonthlySheet() {
-  return useQuery({ queryKey: ["monthly-sheet"], queryFn: delayed(() => getDataset().monthlySheet, 460) });
+  return useQuery({
+    queryKey: ["monthly-sheet", scopeSuffix()],
+    queryFn: delayed(() => {
+      const sheet = getDataset().monthlySheet;
+      const allowed = new Set(scopeEmployees(getDataset().employees).map((e) => e.id));
+      return { ...sheet, rows: sheet.rows.filter((r) => allowed.has(r.employeeId)) };
+    }, 460),
+  });
+}
+
+/* ----------------------------- Invitations ----------------------------- */
+
+/** Invitations d'inscription émises pour les collaborateurs. */
+export function useInvitations() {
+  return useQuery({ queryKey: ["invitations"], queryFn: delayed(() => listInvitations(), 200) });
+}
+
+/** Émet une invitation (lien d'inscription) pour un collaborateur. */
+export function useInviteEmployee() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ employee, role, user }: { employee: Employee; role: Role; user?: string | undefined }) =>
+      new Promise<Invitation>((resolve) => {
+        setTimeout(() => {
+          const invitation = createInvitation({
+            employeeId: employee.id,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            email: employee.email,
+            role,
+            invitedBy: user ?? "Utilisateur",
+          });
+          logChange({
+            scope: "rh",
+            entityId: employee.id,
+            entityLabel: `Invitation · ${employee.firstName} ${employee.lastName}`,
+            action: "création",
+            user: user ?? "Utilisateur",
+            fields: [
+              { field: "E-mail", before: "—", after: employee.email },
+              { field: "Rôle", before: "—", after: role },
+            ],
+          });
+          resolve(invitation);
+        }, 240);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["invitations"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Révoque une invitation non utilisée. */
+export function useRevokeInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ invitation, user }: { invitation: Invitation; user?: string | undefined }) =>
+      new Promise<Invitation>((resolve) => {
+        setTimeout(() => {
+          revokeInvitation(invitation.token);
+          logChange({
+            scope: "rh",
+            entityId: invitation.employeeId,
+            entityLabel: `Invitation · ${invitation.employeeName}`,
+            action: "suppression",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "E-mail", before: invitation.email, after: "révoquée" }],
+          });
+          resolve(invitation);
+        }, 200);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["invitations"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
 }
 
 export function useProject(id: string) {
