@@ -50,50 +50,51 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/lib/theme";
 import { ROLES, useAuth, type Role } from "@/lib/auth";
+import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-type NavItem = { to: string; label: string; icon: typeof Gauge; permission?: string };
+type NavItem = { to: string; label: string; icon: typeof Gauge; module: ModuleKey; permission?: string };
 
 const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
     group: "Pilotage",
     items: [
-      { to: "/", label: "Dashboard", icon: Gauge },
-      { to: "/rapports", label: "Rapports", icon: FileBarChart2 },
-      { to: "/exports", label: "Exports PDF", icon: FileDown },
-      { to: "/calendrier", label: "Calendrier", icon: CalendarDays },
+      { to: "/", label: "Dashboard", icon: Gauge, module: "dashboard" },
+      { to: "/rapports", label: "Rapports", icon: FileBarChart2, module: "rapports" },
+      { to: "/exports", label: "Exports PDF", icon: FileDown, module: "exports" },
+      { to: "/calendrier", label: "Calendrier", icon: CalendarDays, module: "calendrier" },
     ],
   },
   {
     group: "Ressources humaines",
     items: [
-      { to: "/employes", label: "Employés", icon: Users },
-      { to: "/presences", label: "Présences", icon: ClipboardList },
-      { to: "/imports", label: "Import pointages", icon: Upload, permission: "write" },
-      { to: "/paie", label: "Paie", icon: Coins, permission: "read" },
+      { to: "/employes", label: "Employés", icon: Users, module: "employes" },
+      { to: "/presences", label: "Présences", icon: ClipboardList, module: "presences" },
+      { to: "/imports", label: "Import pointages", icon: Upload, module: "imports", permission: "write" },
+      { to: "/paie", label: "Paie", icon: Coins, module: "paie", permission: "read" },
     ],
   },
   {
     group: "Terrain",
     items: [
-      { to: "/chantiers", label: "Chantiers", icon: HardHat },
-      { to: "/pointeuse", label: "Géo-pointeuse", icon: MapPin },
+      { to: "/chantiers", label: "Chantiers", icon: HardHat, module: "chantiers" },
+      { to: "/pointeuse", label: "Géo-pointeuse", icon: MapPin, module: "pointeuse" },
     ],
   },
   {
     group: "Production",
     items: [
-      { to: "/projets", label: "Projets", icon: FolderKanban },
-      { to: "/taches", label: "Tâches", icon: KanbanSquare },
-      { to: "/documents", label: "Documents", icon: FolderOpen },
+      { to: "/projets", label: "Projets", icon: FolderKanban, module: "projets" },
+      { to: "/taches", label: "Tâches", icon: KanbanSquare, module: "taches" },
+      { to: "/documents", label: "Documents", icon: FolderOpen, module: "documents" },
     ],
   },
   {
     group: "Système",
     items: [
-      { to: "/notifications", label: "Notifications", icon: Bell },
-      { to: "/parametres", label: "Paramètres", icon: Settings },
-      { to: "/audit", label: "Audit", icon: History, permission: "export" },
+      { to: "/notifications", label: "Notifications", icon: Bell, module: "notifications" },
+      { to: "/parametres", label: "Paramètres", icon: Settings, module: "parametres" },
+      { to: "/audit", label: "Audit", icon: History, module: "audit", permission: "export" },
     ],
   },
 ];
@@ -104,14 +105,16 @@ function NavLinks({
   collapsed,
   onNavigate,
   can,
+  canSee,
 }: {
   collapsed: boolean;
   onNavigate?: () => void;
   can: (permission: string) => boolean;
+  canSee: (module: ModuleKey) => boolean;
 }) {
   const groups = NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.permission || can(item.permission)),
+    items: group.items.filter((item) => canSee(item.module) && (!item.permission || can(item.permission))),
   })).filter((group) => group.items.length > 0);
 
   return (
