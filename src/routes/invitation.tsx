@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { findInvitation, invitationStatus, type Invitation } from "@/data/accounts";
-import { completeInvitation } from "@/lib/auth";
+import { completeInvitation, useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/invitation")({
   head: () => ({
@@ -32,6 +32,7 @@ export const Route = createFileRoute("/invitation")({
 
 function InvitationPage() {
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [checked, setChecked] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -66,6 +67,7 @@ function InvitationPage() {
         displayName,
       });
       toast.success("Compte créé", { description: "Connectez-vous avec votre e-mail et votre mot de passe." });
+      signOut();
       navigate({ to: "/login", replace: true });
     } catch (error) {
       toast.error((error as Error).message);
