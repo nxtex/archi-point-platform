@@ -285,7 +285,7 @@ function EmployeesPage() {
         )}
       </Panel>
 
-      <Panel
+      {scope === "all" && <Panel
         title="Historique RH"
         description="Créations, mutations de chantier et changements de statut des collaborateurs."
       >
