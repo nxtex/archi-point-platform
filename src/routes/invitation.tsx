@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { findInvitation, invitationStatus, type Invitation } from "@/data/accounts";
-import { clearSession, completeInvitation } from "@/lib/auth";
+import { completeInvitation, useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/invitation")({
   head: () => ({
@@ -38,6 +38,8 @@ function InvitationPage() {
   const [photo, setPhoto] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const navigate = useNavigate();
+  const { signInAccount } = useAuth();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -56,7 +58,7 @@ function InvitationPage() {
     if (!invitation) return;
     setBusy(true);
     try {
-      completeInvitation({
+      const account = completeInvitation({
         token: invitation.token,
         password,
         confirm,
@@ -64,10 +66,9 @@ function InvitationPage() {
         phone,
         displayName,
       });
-      toast.success("Compte créé", { description: "Connectez-vous avec votre e-mail et votre mot de passe." });
-      clearSession();
-      // Rechargement complet : la nouvelle session part d'un état propre.
-      window.location.replace("/login");
+      toast.success("Compte créé", { description: `Bienvenue ${account.name} — accès ${account.role}.` });
+      signInAccount(account);
+      navigate({ to: "/", replace: true });
     } catch (error) {
       toast.error((error as Error).message);
     } finally {

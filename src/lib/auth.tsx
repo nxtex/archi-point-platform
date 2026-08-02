@@ -57,6 +57,7 @@ interface AuthState {
   can: (permission: string) => boolean;
   canSee: (module: ModuleKey) => boolean;
   canManageAccounts: boolean;
+  signInAccount: (account: Account) => void;
   requestReset: (email: string) => Promise<void>;
   resetPassword: (input: { password: string; confirm: string }) => Promise<void>;
 }
@@ -188,6 +189,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ready,
       scope: dataScope(user?.role),
       signIn,
+      signInAccount: (account) =>
+        persist({
+          name: account.name,
+          email: account.email,
+          role: account.role,
+          photo: account.photo || AVATAR,
+          employeeId: account.employeeId,
+        }),
       signOut: () => persist(null),
       setRole: (role) => persist(user ? { ...user, role } : null),
       can: (permission) => (user ? (PERMISSIONS[user.role] ?? []).includes(permission) : false),
