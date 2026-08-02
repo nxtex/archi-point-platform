@@ -87,6 +87,16 @@ export function readSession(): SessionUser | null {
   }
 }
 
+/** Efface la session courante (utilisé après une inscription sur invitation). */
+export function clearSession() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 export interface InvitationCompletion {
   token: string;
   password: string;

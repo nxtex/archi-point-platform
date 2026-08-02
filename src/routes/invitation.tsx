@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { findInvitation, invitationStatus, type Invitation } from "@/data/accounts";
-import { completeInvitation, useAuth } from "@/lib/auth";
+import { clearSession, completeInvitation } from "@/lib/auth";
 
 export const Route = createFileRoute("/invitation")({
   head: () => ({
@@ -31,8 +31,6 @@ export const Route = createFileRoute("/invitation")({
 });
 
 function InvitationPage() {
-  const navigate = useNavigate();
-  const { signOut } = useAuth();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [checked, setChecked] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -67,7 +65,7 @@ function InvitationPage() {
         displayName,
       });
       toast.success("Compte créé", { description: "Connectez-vous avec votre e-mail et votre mot de passe." });
-      signOut();
+      clearSession();
       // Rechargement complet : la nouvelle session part d'un état propre.
       window.location.replace("/login");
     } catch (error) {
