@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
 import { requireFirebase } from "@/lib/firebase";
 import type { Invitation } from "@/data/accounts";
 import type { Role } from "@/lib/auth";
@@ -45,7 +45,9 @@ export function invitationStatus(invitation: FirebaseInvitation): InvitationStat
 
 export async function createFirebaseInvitation(input: { employeeId: string; employeeName: string; email: string; role: Role; organizationId: string; invitedBy: string }): Promise<FirebaseInvitation> {
   const { db } = requireFirebase();
-  const ref = await addDoc(collection(db, "invitations"), {
+  const ref = doc(collection(db, "invitations"));
+  await setDoc(ref, {
+    token: ref.id,
     employeeId: input.employeeId,
     employeeName: input.employeeName,
     email: input.email.trim().toLowerCase(),
@@ -69,6 +71,7 @@ export async function listFirebaseInvitations(organizationId: string): Promise<F
 }
 
 export async function getFirebaseInvitation(token: string): Promise<FirebaseInvitation | null> {
+  if (!token) return null;
   const { db } = requireFirebase();
   const snapshot = await getDoc(doc(db, "invitations", token));
   return snapshot.exists() ? toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>) : null;
