@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getFirebaseInvitation, acceptFirebaseInvitation, invitationStatus, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/invitation")({ component: InvitationPage });
 
@@ -25,7 +24,6 @@ function InvitationPage() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -37,7 +35,10 @@ function InvitationPage() {
         setInvitation(found);
         if (found) setDisplayName(found.employeeName);
       })
-      .catch(() => { if (active) toast.error("Impossible de charger cette invitation."); })
+      .catch((error) => {
+        console.error("[Invitation] load failed", error);
+        if (active) toast.error("Impossible de charger cette invitation.");
+      })
       .finally(() => { if (active) setChecked(true); });
     return () => { active = false; };
   }, []);
@@ -48,10 +49,7 @@ function InvitationPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!invitation || !usable) return;
-    if (password.length < 8 || password !== confirm) {
-      toast.error("Le mot de passe doit contenir au moins 8 caractères et correspondre à la confirmation.");
-      return;
-    }
+    if (password.length < 8 || password !== confirm) { toast.error("Le mot de passe doit contenir au moins 8 caractères et correspondre à la confirmation."); return; }
     setBusy(true);
     try {
       const { auth, db } = requireFirebase();
@@ -60,16 +58,10 @@ function InvitationPage() {
       const photoURL = photo.trim() || null;
       await updateProfile(credential.user, { displayName: name, photoURL });
       await setDoc(doc(db, "users", credential.user.uid), {
-        uid: credential.user.uid,
-        email: invitation.email,
-        displayName: name,
-        photoURL,
-        organizationId: invitation.organizationId,
-        employeeId: invitation.employeeId || null,
+        uid: credential.user.uid, email: invitation.email, displayName: name, photoURL,
+        organizationId: invitation.organizationId, employeeId: invitation.employeeId || null,
         role: invitation.role === "Direction" ? "admin" : invitation.role === "Employé" || invitation.role === "Consultation" ? "employee" : "manager",
-        phone: phone.trim(),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        phone: phone.trim(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
       await acceptFirebaseInvitation(invitation.token, credential.user.uid);
       toast.success("Compte créé", { description: `Bienvenue ${name}.` });
@@ -78,34 +70,8 @@ function InvitationPage() {
       const code = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
       const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "Cette invitation ne peut plus être utilisée." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
       toast.error(message);
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-lg">
-        <div className="mb-8 flex justify-center"><Logo /></div>
-        <div className="surface-panel rule-grid p-7">
-          {!checked ? <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></div> : !invitation || !usable ? <div className="py-4 text-center"><h1 className="text-display text-2xl">Invitation indisponible</h1><p className="mt-3 text-sm text-muted-foreground">{!invitation ? "Ce lien est invalide ou introuvable." : status === "acceptée" ? "Ce lien a déjà servi à créer un compte." : status === "révoquée" ? "Cette invitation a été révoquée." : "Ce lien a expiré."}</p><Button asChild className="mt-6"><Link to="/login">Aller à la connexion</Link></Button></div> : <>
-            <p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">Invitation Archimed</p>
-            <h1 className="mt-2 text-display text-2xl">Bienvenue, {invitation.employeeName}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Définissez votre mot de passe et complétez votre profil. Accès : {invitation.role}.</p>
-            <div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-surface p-3"><Avatar className="size-11"><AvatarImage src={photo} alt="" /><AvatarFallback>{invitation.employeeName.split(" ").map((p) => p.charAt(0)).join("").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><p className="truncate text-sm font-medium">{invitation.email}</p><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck className="size-3.5 text-primary" /> Invité par {invitation.invitedBy}</p></div></div>
-            <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2"><Label htmlFor="i-name">Nom affiché</Label><Input id="i-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="i-phone">Téléphone</Label><Input id="i-phone" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="i-photo">Photo de profil (URL)</Label><Input id="i-photo" value={photo} onChange={(e) => setPhoto(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="i-pass">Mot de passe</Label><Input id="i-pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="i-confirm">Confirmation</Label><Input id="i-confirm" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
-              <Button type="submit" className="w-full sm:col-span-2" disabled={busy}><KeyRound className="size-4" />{busy ? "Création…" : "Créer mon compte"}<ArrowRight className="size-4" /></Button>
-            </form>
-            <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 text-primary" />Mot de passe géré exclusivement par Firebase Authentication.</p>
-          </>}
-        </div>
-        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><UserRoundPlus className="size-3.5" /> Déjà inscrit ? <Link to="/login" className="text-primary underline-offset-4 hover:underline">Se connecter</Link></p>
-      </div>
-    </main>
-  );
+  return <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12"><div className="w-full max-w-lg"><div className="mb-8 flex justify-center"><Logo /></div><div className="surface-panel rule-grid p-7">{!checked ? <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></div> : !invitation || !usable ? <div className="py-4 text-center"><h1 className="text-display text-2xl">Invitation indisponible</h1><p className="mt-3 text-sm text-muted-foreground">{!invitation ? "Ce lien est invalide ou introuvable." : status === "acceptée" ? "Ce lien a déjà servi à créer un compte." : status === "révoquée" ? "Cette invitation a été révoquée." : "Ce lien a expiré."}</p><Button asChild className="mt-6"><Link to="/login">Aller à la connexion</Link></Button></div> : <><p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">Invitation ArchiPoint.</p><h1 className="mt-2 text-display text-2xl">Bienvenue, {invitation.employeeName}</h1><p className="mt-2 text-sm text-muted-foreground">Définissez votre mot de passe et complétez votre profil. Accès : {invitation.role}.</p><div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-surface p-3"><Avatar className="size-11"><AvatarImage src={photo} alt="" /><AvatarFallback>{invitation.employeeName.split(" ").map((p) => p.charAt(0)).join("").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><p className="truncate text-sm font-medium">{invitation.email}</p><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck className="size-3.5 text-primary" /> Invité par admin</p></div></div><form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2"><div className="space-y-2 sm:col-span-2"><Label htmlFor="i-name">Nom affiché</Label><Input id="i-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-phone">Téléphone</Label><Input id="i-phone" value={phone} onChange={(e) => setPhone(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-photo">Photo de profil (URL)</Label><Input id="i-photo" value={photo} onChange={(e) => setPhoto(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-pass">Mot de passe</Label><Input id="i-pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-confirm">Confirmation</Label><Input id="i-confirm" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div><Button type="submit" className="w-full sm:col-span-2" disabled={busy}><KeyRound className="size-4" />{busy ? "Création…" : "Créer mon compte"}<ArrowRight className="size-4" /></Button></form><p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 text-primary" />Mot de passe géré exclusivement par Firebase Authentication.</p></>}</div><p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><UserRoundPlus className="size-3.5" /> Déjà inscrit ? <Link to="/login" className="text-primary underline-offset-4 hover:underline">Se connecter</Link></p></div></main>;
 }
