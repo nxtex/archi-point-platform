@@ -216,14 +216,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Menu className="size-5" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="left" className="w-[280px] bg-sidebar p-0">
+                <SheetContent
+                  side="left"
+                  className="m-2 w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-sidebar-border bg-sidebar p-0 shadow-2xl"
+                >
                   <SheetTitle className="sr-only">Navigation</SheetTitle>
                   <div className="flex h-16 items-center border-b border-sidebar-border px-4 pt-[env(safe-area-inset-top)]">
                     <Logo />
                   </div>
                   <div className="overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
                     <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} canSee={canSee} />
-                    <div className="mt-6 h-6" />
                   </div>
                 </SheetContent>
               </Sheet>
