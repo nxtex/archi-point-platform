@@ -1,0 +1,110 @@
+import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
+import { requireFirebase } from "@/lib/firebase";
+import type { Invitation } from "@/data/accounts";
+import type { Role } from "@/lib/auth";
+
+export type InvitationStatus = "en attente" | "acceptée" | "expirée" | "révoquée";
+
+export interface FirebaseInvitation {
+  token: string;
+  employeeId: string;
+  employeeName: string;
+  email: string;
+  role: Role;
+  organizationId: string;
+  invitedBy: string;
+  createdAt: Date;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
+}
+
+function toInvitation(snapshot: QueryDocumentSnapshot<DocumentData>): FirebaseInvitation {
+  const data = snapshot.data();
+  return {
+    token: snapshot.id,
+    employeeId: String(data.employeeId ?? ""),
+    employeeName: String(data.employeeName ?? ""),
+    email: String(data.email ?? ""),
+    role: data.role as Role,
+    organizationId: String(data.organizationId ?? ""),
+    invitedBy: String(data.invitedBy ?? ""),
+    createdAt: data.createdAt?.toDate?.() ?? new Date(0),
+    expiresAt: data.expiresAt?.toDate?.() ?? new Date(0),
+    acceptedAt: data.acceptedAt?.toDate?.() ?? null,
+    revokedAt: data.revokedAt?.toDate?.() ?? null,
+  };
+}
+
+export function invitationStatus(invitation: FirebaseInvitation): InvitationStatus {
+  if (invitation.revokedAt) return "révoquée";
+  if (invitation.acceptedAt) return "acceptée";
+  if (invitation.expiresAt.getTime() < Date.now()) return "expirée";
+  return "en attente";
+}
+
+export async function createFirebaseInvitation(input: { employeeId: string; employeeName: string; email: string; role: Role; organizationId: string; invitedBy: string }): Promise<FirebaseInvitation> {
+  const { db } = requireFirebase();
+  const ref = await addDoc(collection(db, "invitations"), {
+    employeeId: input.employeeId,
+    employeeName: input.employeeName,
+    email: input.email.trim().toLowerCase(),
+    role: input.role,
+    organizationId: input.organizationId,
+    invitedBy: input.invitedBy,
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    acceptedAt: null,
+    revokedAt: null,
+  });
+  const snapshot = await getDoc(ref);
+  if (!snapshot.exists()) throw new Error("L'invitation n'a pas pu être créée.");
+  return toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
+}
+
+export async function listFirebaseInvitations(organizationId: string): Promise<FirebaseInvitation[]> {
+  const { db } = requireFirebase();
+  const snapshot = await getDocs(query(collection(db, "invitations"), where("organizationId", "==", organizationId)));
+  return snapshot.docs.map((item) => toInvitation(item)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+export async function getFirebaseInvitation(token: string): Promise<FirebaseInvitation | null> {
+  const { db } = requireFirebase();
+  const snapshot = await getDoc(doc(db, "invitations", token));
+  return snapshot.exists() ? toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>) : null;
+}
+
+export async function acceptFirebaseInvitation(token: string, uid: string): Promise<FirebaseInvitation> {
+  const { db } = requireFirebase();
+  const ref = doc(db, "invitations", token);
+  const snapshot = await getDoc(ref);
+  if (!snapshot.exists()) throw new Error("Invitation introuvable.");
+  const invitation = toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
+  if (invitationStatus(invitation) !== "en attente") throw new Error("Cette invitation n'est plus utilisable.");
+  await updateDoc(ref, { acceptedAt: serverTimestamp(), acceptedUid: uid });
+  return { ...invitation, acceptedAt: new Date() };
+}
+
+export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): Promise<void> {
+  const { db } = requireFirebase();
+  await updateDoc(doc(db, "invitations", invitation.token), { revokedAt: serverTimestamp() });
+}
+
+export function invitationLink(token: string): string {
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  return `${origin}/invitation?token=${encodeURIComponent(token)}`;
+}
+
+export function toLegacyInvitation(invitation: FirebaseInvitation): Invitation {
+  return {
+    token: invitation.token,
+    employeeId: invitation.employeeId,
+    employeeName: invitation.employeeName,
+    email: invitation.email,
+    role: invitation.role,
+    createdAt: invitation.createdAt.toISOString(),
+    expiresAt: invitation.expiresAt.toISOString(),
+    acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
+    invitedBy: invitation.invitedBy,
+  };
+}

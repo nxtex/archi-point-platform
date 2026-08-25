@@ -5,14 +5,12 @@ service cloud.firestore {
     function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function role() { return userDoc().data.role; }
     function organizationId() { return userDoc().data.organizationId; }
-    function sameOrg(resourceData) {
-      return signedIn() && resourceData.organizationId == organizationId();
-    }
+    function sameOrg(resourceData) { return signedIn() && resourceData.organizationId == organizationId(); }
     function manager() { return signedIn() && role() in ['admin', 'manager']; }
     function admin() { return signedIn() && role() == 'admin'; }
 
     match /users/{uid} {
-      allow read: if signedIn() && (uid == request.auth.uid || sameOrg(resource.data));
+      allow read: if signedIn() && uid == request.auth.uid;
       allow create: if signedIn() && uid == request.auth.uid && request.resource.data.organizationId != null;
       allow update: if signedIn() && (uid == request.auth.uid || admin())
         && request.resource.data.organizationId == resource.data.organizationId;
@@ -27,11 +25,17 @@ service cloud.firestore {
     }
 
     match /invitations/{invitationId} {
-      allow read: if signedIn() && resource.data.organizationId == organizationId();
+      allow read: if (signedIn() && resource.data.organizationId == organizationId())
+        || (signedIn() && resource.data.email == request.auth.token.email);
       allow create: if manager() && request.resource.data.organizationId == organizationId()
         && request.resource.data.invitedBy == request.auth.uid;
-      allow update: if manager() && resource.data.organizationId == organizationId()
-        && request.resource.data.organizationId == resource.data.organizationId;
+      allow update: if (signedIn() && resource.data.organizationId == organizationId()
+          && request.resource.data.organizationId == resource.data.organizationId)
+        || (signedIn() && resource.data.email == request.auth.token.email
+          && resource.data.acceptedAt == null
+          && request.resource.data.acceptedAt != null
+          && request.resource.data.acceptedUid == request.auth.uid
+          && request.resource.data.organizationId == resource.data.organizationId);
       allow delete: if admin() && sameOrg(resource.data);
     }
 
@@ -89,7 +93,6 @@ service cloud.firestore {
       allow delete: if admin() && sameOrg(resource.data);
     }
 
-    // Deny any collection not explicitly listed above.
     match /{document=**} { allow read, write: if false; }
   }
 }
