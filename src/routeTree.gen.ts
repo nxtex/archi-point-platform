@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
+import { Route as CongesRouteImport } from './routes/conges'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as ImportsRouteImport } from './routes/imports'
@@ -48,6 +49,11 @@ const CalendrierRoute = CalendrierRouteImport.update({
 const ChantiersRoute = ChantiersRouteImport.update({
   id: '/chantiers',
   path: '/chantiers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CongesRoute = CongesRouteImport.update({
+  id: '/conges',
+  path: '/conges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/conges'
     | '/documents'
     | '/exports'
     | '/imports'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/conges'
     | '/documents'
     | '/exports'
     | '/imports'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/conges'
     | '/documents'
     | '/exports'
     | '/imports'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   AuditRoute: typeof AuditRoute
   CalendrierRoute: typeof CalendrierRoute
   ChantiersRoute: typeof ChantiersRoute
+  CongesRoute: typeof CongesRoute
   DocumentsRoute: typeof DocumentsRoute
   ExportsRoute: typeof ExportsRoute
   ImportsRoute: typeof ImportsRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       path: '/chantiers'
       fullPath: '/chantiers'
       preLoaderRoute: typeof ChantiersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conges': {
+      id: '/conges'
+      path: '/conges'
+      fullPath: '/conges'
+      preLoaderRoute: typeof CongesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -440,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditRoute: AuditRoute,
   CalendrierRoute: CalendrierRoute,
   ChantiersRoute: ChantiersRoute,
+  CongesRoute: CongesRoute,
   DocumentsRoute: DocumentsRoute,
   ExportsRoute: ExportsRoute,
   ImportsRoute: ImportsRoute,

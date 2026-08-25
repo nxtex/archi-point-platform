@@ -13,12 +13,14 @@ import {
   overlay,
   removeDocument,
   removeEvent,
+  removeLeave,
   removeTask,
   saveAttendance,
   saveAttendanceBatch,
   saveDocument,
   saveEmployee,
   saveEvent,
+  saveLeave,
   saveProject,
   saveSite,
   saveTask,
@@ -31,11 +33,14 @@ import type {
   CalendarEvent,
   DocumentEntry,
   Employee,
+  LeaveBalance,
+  LeaveRequest,
   PayrollLine,
   Project,
   Site,
   Task,
 } from "./types";
+
 
 /**
  * Chaque hook simule un appel réseau (latence + états de chargement).
@@ -692,5 +697,153 @@ export function useDashboard() {
         statusSplit,
       };
     }, 480),
+  });
+}
+/* ------------------------------- Congés -------------------------------- */
+
+/** Compte les jours ouvrables (hors vendredi/samedi, week-end algérien). */
+export function workingDays(start: string, end: string): number {
+  const from = new Date(start);
+  const to = new Date(end);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0;
+  let count = 0;
+  for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
+    const day = d.getDay();
+    if (day !== 5 && day !== 6) count += 1;
+  }
+  return count;
+}
+
+function scopeLeaves(list: LeaveRequest[]): LeaveRequest[] {
+  const session = readSession();
+  if (dataScope(session?.role) === "all") return list;
+  const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+  const allowed = new Set(employees.map((e) => e.id));
+  return list.filter((l) => allowed.has(l.employeeId));
+}
+
+/** Demandes de congés et d'absences (périmètre selon le rôle). */
+export function useLeaves() {
+  return useQuery({
+    queryKey: ["leaves", scopeSuffix()],
+    queryFn: delayed<LeaveRequest[]>(() => {
+      const o = getOverrides();
+      return scopeLeaves(o.leaves.filter((l) => !o.removedLeaves.includes(l.id))).sort((a, b) =>
+        b.startDate.localeCompare(a.startDate),
+      );
+    }, 320),
+  });
+}
+
+/** Soldes de congés annuels calculés depuis les demandes approuvées. */
+export function useLeaveBalances(year: string) {
+  return useQuery({
+    queryKey: ["leave-balances", year, scopeSuffix()],
+    queryFn: delayed<LeaveBalance[]>(() => {
+      const settings = readSettings();
+      const o = getOverrides();
+      const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+      const leaves = o.leaves
+        .filter((l) => !o.removedLeaves.includes(l.id))
+        .filter((l) => l.startDate.startsWith(year) && l.type === "Congé annuel");
+      return employees.map((e) => {
+        const mine = leaves.filter((l) => l.employeeId === e.id);
+        const taken = mine.filter((l) => l.status === "approuvé").reduce((s, l) => s + l.days, 0);
+        const pending = mine.filter((l) => l.status === "en attente").reduce((s, l) => s + l.days, 0);
+        return {
+          employeeId: e.id,
+          employeeName: `${e.firstName} ${e.lastName}`,
+          department: e.department,
+          quota: settings.annualLeaveDays,
+          taken,
+          pending,
+          remaining: Math.max(0, settings.annualLeaveDays - taken - pending),
+        };
+      });
+    }, 340),
+  });
+}
+
+/** Dépose ou modifie une demande de congé. */
+export function useSaveLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: commit<LeaveRequest>(saveLeave, "conge", (l) => `${l.employeeName} · ${l.type}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaves"] });
+      void queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Approuve ou refuse une demande (Direction et RH uniquement). */
+export function useDecideLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      leave,
+      status,
+      note,
+      user,
+    }: {
+      leave: LeaveRequest;
+      status: LeaveRequest["status"];
+      note?: string | undefined;
+      user?: string | undefined;
+    }) =>
+      new Promise<LeaveRequest>((resolve) => {
+        setTimeout(() => {
+          const next: LeaveRequest = {
+            ...leave,
+            status,
+            decidedBy: user ?? "Utilisateur",
+            decidedAt: new Date().toISOString(),
+            decisionNote: note,
+          };
+          saveLeave(next);
+          logChange({
+            scope: "conge",
+            entityId: next.id,
+            entityLabel: `${next.employeeName} · ${next.type}`,
+            action: "modification",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "Statut", before: leave.status, after: status }],
+          });
+          resolve(next);
+        }, 260);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaves"] });
+      void queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+/** Supprime une demande de congé. */
+export function useDeleteLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leave, user }: { leave: LeaveRequest; user?: string | undefined }) =>
+      new Promise<LeaveRequest>((resolve) => {
+        setTimeout(() => {
+          removeLeave(leave.id);
+          logChange({
+            scope: "conge",
+            entityId: leave.id,
+            entityLabel: `${leave.employeeName} · ${leave.type}`,
+            action: "suppression",
+            user: user ?? "Utilisateur",
+            fields: [{ field: "Statut", before: leave.status, after: "supprimée" }],
+          });
+          resolve(leave);
+        }, 240);
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaves"] });
+      void queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
   });
 }

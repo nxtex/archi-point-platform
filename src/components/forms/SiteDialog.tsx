@@ -1,30 +1,20 @@
-import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ARCHI_IMAGES } from "@/data/demo";
-import { initials } from "@/data/demo";
+import { ARCHI_IMAGES, initials } from "@/data/demo";
 import { useEmployees, useSaveEmployee, useSaveSite } from "@/data/hooks";
 import { newId } from "@/data/store";
 import type { Site } from "@/data/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/auth";
+import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
-function blank(): Site {
+function blank(radius: number): Site {
   const today = new Date().toISOString().slice(0, 10);
   return {
     id: newId("site"),
@@ -39,7 +29,7 @@ function blank(): Site {
     priority: "normale",
     lat: 36.7538,
     lng: 3.0588,
-    radius: 120,
+    radius,
     startedAt: today,
     deliveryAt: today,
   };
@@ -58,18 +48,18 @@ export function SiteDialog({
   const saveEmployee = useSaveEmployee();
   const { data: employees } = useEmployees();
   const { user } = useAuth();
-  const [form, setForm] = useState<Site>(() => site ?? blank());
+  const { settings } = useSettings();
+  const [form, setForm] = useState<Site>(() => site ?? blank(settings.defaultRadius));
 
   useEffect(() => {
-    if (open) setForm(site ? { ...site } : blank());
-  }, [open, site]);
+    if (open) setForm(site ? { ...site } : blank(settings.defaultRadius));
+  }, [open, site, settings.defaultRadius]);
 
   function set<K extends keyof Site>(key: K, value: Site[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
+  function submit() {
     if (!form.name.trim()) {
       toast.error("Le nom du chantier est obligatoire");
       return;
@@ -99,35 +89,47 @@ export function SiteDialog({
     }));
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{site ? "Modifier le chantier" : "Nouveau chantier"}</DialogTitle>
-          <DialogDescription>
-            Coordonnées GPS et rayon de tolérance utilisés par la géo-pointeuse.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="s-name">Nom du chantier</Label>
+  const steps: WizardStep[] = [
+    {
+      key: "identite",
+      label: "Identité du chantier",
+      hint: "Nom, ville et responsable de l'opération sur le terrain.",
+      content: (
+        <>
+          <Field label="Nom du chantier" htmlFor="s-name" full>
             <Input id="s-name" value={form.name} onChange={(e) => set("name", e.target.value)} required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-city">Ville</Label>
+          </Field>
+          <Field label="Ville" htmlFor="s-city">
             <Input id="s-city" value={form.city} onChange={(e) => set("city", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-country">Pays</Label>
+          </Field>
+          <Field label="Pays" htmlFor="s-country">
             <Input id="s-country" value={form.country} onChange={(e) => set("country", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-manager">Responsable</Label>
+          </Field>
+          <Field label="Responsable" htmlFor="s-manager" full>
             <Input id="s-manager" value={form.manager} onChange={(e) => set("manager", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>Statut</Label>
+          </Field>
+          <Field label="Visuel (URL)" htmlFor="s-img" full>
+            <Input id="s-img" value={form.image} onChange={(e) => set("image", e.target.value)} />
+          </Field>
+          {form.image && (
+            <div className="sm:col-span-2">
+              <img
+                src={form.image}
+                alt=""
+                className="aspect-video w-full rounded-xl border border-border object-cover"
+              />
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "planning",
+      label: "Planning et statut",
+      hint: "Dates clés, avancement des travaux et niveau de priorité.",
+      content: (
+        <>
+          <Field label="Statut">
             <Select value={form.status} onValueChange={(v) => set("status", v as Site["status"])}>
               <SelectTrigger>
                 <SelectValue />
@@ -139,9 +141,8 @@ export function SiteDialog({
                 <SelectItem value="delivered">Livré</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Priorité</Label>
+          </Field>
+          <Field label="Priorité">
             <Select value={form.priority} onValueChange={(v) => set("priority", v as Site["priority"])}>
               <SelectTrigger>
                 <SelectValue />
@@ -154,9 +155,8 @@ export function SiteDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-progress">Avancement (%)</Label>
+          </Field>
+          <Field label="Avancement (%)" htmlFor="s-progress">
             <Input
               id="s-progress"
               type="number"
@@ -165,9 +165,33 @@ export function SiteDialog({
               value={form.progress}
               onChange={(e) => set("progress", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-lat">Latitude</Label>
+          </Field>
+          <Field label="Démarrage" htmlFor="s-start">
+            <Input
+              id="s-start"
+              type="date"
+              value={form.startedAt.slice(0, 10)}
+              onChange={(e) => set("startedAt", e.target.value)}
+            />
+          </Field>
+          <Field label="Livraison" htmlFor="s-delivery">
+            <Input
+              id="s-delivery"
+              type="date"
+              value={form.deliveryAt.slice(0, 10)}
+              onChange={(e) => set("deliveryAt", e.target.value)}
+            />
+          </Field>
+        </>
+      ),
+    },
+    {
+      key: "geo",
+      label: "Géorepérage",
+      hint: "Coordonnées et rayon utilisés par la géo-pointeuse pour valider un pointage.",
+      content: (
+        <>
+          <Field label="Latitude" htmlFor="s-lat">
             <Input
               id="s-lat"
               type="number"
@@ -175,9 +199,8 @@ export function SiteDialog({
               value={form.lat}
               onChange={(e) => set("lat", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-lng">Longitude</Label>
+          </Field>
+          <Field label="Longitude" htmlFor="s-lng">
             <Input
               id="s-lng"
               type="number"
@@ -185,9 +208,13 @@ export function SiteDialog({
               value={form.lng}
               onChange={(e) => set("lng", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-radius">Rayon autorisé (m)</Label>
+          </Field>
+          <Field
+            label="Rayon autorisé (m)"
+            htmlFor="s-radius"
+            full
+            hint={`Par défaut ${settings.defaultRadius} m selon les paramètres de l'agence.`}
+          >
             <Input
               id="s-radius"
               type="number"
@@ -195,74 +222,77 @@ export function SiteDialog({
               value={form.radius}
               onChange={(e) => set("radius", Number(e.target.value))}
             />
+          </Field>
+          <div className="rounded-xl border border-border bg-surface p-4 text-xs text-muted-foreground sm:col-span-2">
+            Un pointage effectué au-delà de {form.radius} m du point {form.lat.toFixed(4)},{" "}
+            {form.lng.toFixed(4)} sera signalé comme hors zone.
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-start">Démarrage</Label>
-            <Input
-              id="s-start"
-              type="date"
-              value={form.startedAt.slice(0, 10)}
-              onChange={(e) => set("startedAt", e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="s-delivery">Livraison</Label>
-            <Input
-              id="s-delivery"
-              type="date"
-              value={form.deliveryAt.slice(0, 10)}
-              onChange={(e) => set("deliveryAt", e.target.value)}
-            />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="s-img">Visuel (URL)</Label>
-            <Input id="s-img" value={form.image} onChange={(e) => set("image", e.target.value)} />
-          </div>
-
-          <div className="space-y-2 sm:col-span-2">
-            <Label>Équipe affectée ({form.team.length})</Label>
-            <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-              {(employees ?? []).map((e) => {
-                const checked = form.team.includes(e.id);
-                return (
-                  <button
-                    type="button"
-                    key={e.id}
-                    onClick={() => toggleMember(e.id)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface",
-                      checked && "bg-primary-soft",
-                    )}
-                  >
-                    <Checkbox checked={checked} className="pointer-events-none" />
-                    <Avatar className="size-7">
-                      <AvatarImage src={e.photo} alt="" />
-                      <AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback>
-                    </Avatar>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">
-                        {e.firstName} {e.lastName}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {e.role} · {e.site}
-                      </span>
+        </>
+      ),
+    },
+    {
+      key: "equipe",
+      label: "Équipe affectée",
+      hint: "Les collaborateurs cochés sont rattachés automatiquement à ce chantier.",
+      content: (
+        <div className="sm:col-span-2">
+          <p className="mb-2 text-sm font-medium">{form.team.length} collaborateur(s) sélectionné(s)</p>
+          <div className="max-h-[46vh] space-y-1 overflow-y-auto rounded-xl border border-border p-2">
+            {(employees ?? []).map((e) => {
+              const checked = form.team.includes(e.id);
+              return (
+                <button
+                  type="button"
+                  key={e.id}
+                  onClick={() => toggleMember(e.id)}
+                  aria-pressed={checked}
+                  className={cn(
+                    "flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface",
+                    checked && "bg-primary-soft",
+                  )}
+                >
+                  <Checkbox checked={checked} className="pointer-events-none" />
+                  <Avatar className="size-8">
+                    <AvatarImage src={e.photo} alt="" />
+                    <AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback>
+                  </Avatar>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">
+                      {e.firstName} {e.lastName}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {e.role} · {e.site || "non affecté"}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        </div>
+      ),
+    },
+  ];
 
-          <DialogFooter className="sm:col-span-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Annuler
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? <Loader2 className="size-4 animate-spin" /> : "Enregistrer"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+  return (
+    <FormWizard
+      open={open}
+      onOpenChange={onOpenChange}
+      eyebrow="Terrain"
+      title={site ? "Modifier le chantier" : "Nouveau chantier"}
+      description="Identité, planning, zone de géorepérage et équipe affectée au chantier."
+      steps={steps}
+      submitLabel={site ? "Enregistrer les modifications" : "Créer le chantier"}
+      pending={save.isPending}
+      onSubmit={submit}
+      aside={
+        <div className="rounded-xl border border-border bg-card p-3">
+          <p className="text-xs font-medium">{form.name || "Chantier sans nom"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {form.city || "Ville —"} · {form.team.length} collaborateur(s)
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">Rayon {form.radius} m</p>
+        </div>
+      }
+    />
   );
 }

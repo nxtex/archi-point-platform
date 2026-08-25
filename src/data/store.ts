@@ -1,4 +1,13 @@
-import type { AttendanceRecord, CalendarEvent, DocumentEntry, Employee, Project, Site, Task } from "./types";
+import type {
+  AttendanceRecord,
+  CalendarEvent,
+  DocumentEntry,
+  Employee,
+  LeaveRequest,
+  Project,
+  Site,
+  Task,
+} from "./types";
 
 /**
  * Couche d'édition locale : les créations et modifications sont conservées
@@ -17,6 +26,7 @@ export type ChangeScope =
   | "rh"
   | "evenement"
   | "document"
+  | "conge"
   | "parametre";
 
 export interface ChangeEntry {
@@ -38,9 +48,11 @@ export interface Overrides {
   events: CalendarEvent[];
   attendance: AttendanceRecord[];
   documents: DocumentEntry[];
+  leaves: LeaveRequest[];
   removedTasks: string[];
   removedEvents: string[];
   removedDocuments: string[];
+  removedLeaves: string[];
 }
 
 const EMPTY: Overrides = {
@@ -51,10 +63,13 @@ const EMPTY: Overrides = {
   events: [],
   attendance: [],
   documents: [],
+  leaves: [],
   removedTasks: [],
   removedEvents: [],
   removedDocuments: [],
+  removedLeaves: [],
 };
+
 
 export function getOverrides(): Overrides {
   if (typeof window === "undefined") return EMPTY;
@@ -70,9 +85,12 @@ export function getOverrides(): Overrides {
       events: parsed.events ?? [],
       attendance: parsed.attendance ?? [],
       documents: parsed.documents ?? [],
+      leaves: parsed.leaves ?? [],
       removedTasks: parsed.removedTasks ?? [],
       removedEvents: parsed.removedEvents ?? [],
       removedDocuments: parsed.removedDocuments ?? [],
+      removedLeaves: parsed.removedLeaves ?? [],
+
     };
   } catch {
     return EMPTY;
@@ -182,6 +200,26 @@ export function removeDocument(id: string) {
   });
 }
 
+export function saveLeave(leave: LeaveRequest) {
+  const current = getOverrides();
+  write({
+    ...current,
+    leaves: upsert(current.leaves, leave),
+    removedLeaves: current.removedLeaves.filter((id) => id !== leave.id),
+  });
+}
+
+export function removeLeave(id: string) {
+  const current = getOverrides();
+  write({
+    ...current,
+    leaves: current.leaves.filter((l) => l.id !== id),
+    removedLeaves: [...new Set([...current.removedLeaves, id])],
+  });
+}
+
+
+
 /* ------------------------------- Journal ------------------------------- */
 
 export function getChangelog(): ChangeEntry[] {
@@ -254,7 +292,16 @@ const FIELD_LABELS: Record<string, string> = {
   defaultRadius: "Rayon par défaut",
   hourlyRate: "Taux horaire",
   overtimeMultiplier: "Majoration heures sup.",
+  annualLeaveDays: "Quota congés annuels",
+  startDate: "Début",
+  endDate: "Fin",
+  days: "Jours",
+  reason: "Motif",
+  type: "Type",
+  decisionNote: "Note de décision",
+  decidedBy: "Décidé par",
 };
+
 
 const IGNORED_FIELDS = new Set(["id", "image", "photo", "assigneePhoto", "taskIds"]);
 

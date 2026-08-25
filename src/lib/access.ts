@@ -10,6 +10,7 @@ export type ModuleKey =
   | "presences"
   | "imports"
   | "paie"
+  | "conges"
   | "chantiers"
   | "pointeuse"
   | "projets"
@@ -34,6 +35,7 @@ const ACCESS: Record<Role, ModuleKey[] | "all"> = {
     "presences",
     "imports",
     "paie",
+    "conges",
     "documents",
     "notifications",
     "parametres",
@@ -45,6 +47,7 @@ const ACCESS: Record<Role, ModuleKey[] | "all"> = {
     "calendrier",
     "employes",
     "presences",
+    "conges",
     "chantiers",
     "pointeuse",
     "projets",
@@ -57,6 +60,7 @@ const ACCESS: Record<Role, ModuleKey[] | "all"> = {
     "dashboard",
     "calendrier",
     "presences",
+    "conges",
     "chantiers",
     "pointeuse",
     "taches",
@@ -68,6 +72,7 @@ const ACCESS: Record<Role, ModuleKey[] | "all"> = {
     "calendrier",
     "employes",
     "presences",
+    "conges",
     "pointeuse",
     "taches",
     "documents",
@@ -103,6 +108,7 @@ const ROUTE_MODULES: Array<[string, ModuleKey]> = [
   ["/presences", "presences"],
   ["/imports", "imports"],
   ["/paie", "paie"],
+  ["/conges", "conges"],
   ["/chantiers", "chantiers"],
   ["/pointeuse", "pointeuse"],
   ["/projets", "projets"],
