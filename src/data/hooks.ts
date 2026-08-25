@@ -714,6 +714,46 @@ export function workingDays(start: string, end: string): number {
   return count;
 }
 
+/**
+ * Jeu de démonstration des congés : demandes déterministes construites
+ * depuis l'annuaire, fusionnées avec les demandes réellement enregistrées.
+ */
+function demoLeaves(): LeaveRequest[] {
+  const employees = overlay(getDataset().employees, getOverrides().employees);
+  const types: LeaveRequest["type"][] = ["Congé annuel", "Maladie", "Récupération", "Congé annuel", "Sans solde"];
+  const statuses: LeaveRequest["status"][] = ["en attente", "approuvé", "approuvé", "en attente", "refusé"];
+  const year = new Date().getFullYear();
+  return employees.slice(0, 6).map((e, i) => {
+    const start = new Date(year, new Date().getMonth() - (i % 3), 4 + i * 3);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 2 + (i % 4));
+    const startDate = start.toISOString().slice(0, 10);
+    const endDate = end.toISOString().slice(0, 10);
+    const status = statuses[i % statuses.length]!;
+    return {
+      id: `demo-leave-${e.id}`,
+      employeeId: e.id,
+      employeeName: `${e.firstName} ${e.lastName}`,
+      department: e.department,
+      type: types[i % types.length]!,
+      startDate,
+      endDate,
+      days: workingDays(startDate, endDate),
+      reason: i % 2 === 0 ? "Congé planifié avec le chef de projet." : "Absence justifiée transmise aux RH.",
+      status,
+      createdAt: start.toISOString(),
+      ...(status === "approuvé" || status === "refusé"
+        ? { decidedBy: "Direction Archimed", decidedAt: start.toISOString() }
+        : {}),
+    } satisfies LeaveRequest;
+  });
+}
+
+function allLeaves(): LeaveRequest[] {
+  const o = getOverrides();
+  return overlay(demoLeaves(), o.leaves).filter((l) => !o.removedLeaves.includes(l.id));
+}
+
 function scopeLeaves(list: LeaveRequest[]): LeaveRequest[] {
   const session = readSession();
   if (dataScope(session?.role) === "all") return list;
@@ -727,10 +767,7 @@ export function useLeaves() {
   return useQuery({
     queryKey: ["leaves", scopeSuffix()],
     queryFn: delayed<LeaveRequest[]>(() => {
-      const o = getOverrides();
-      return scopeLeaves(o.leaves.filter((l) => !o.removedLeaves.includes(l.id))).sort((a, b) =>
-        b.startDate.localeCompare(a.startDate),
-      );
+      return scopeLeaves(allLeaves()).sort((a, b) => b.startDate.localeCompare(a.startDate));
     }, 320),
   });
 }
@@ -743,9 +780,7 @@ export function useLeaveBalances(year: string) {
       const settings = readSettings();
       const o = getOverrides();
       const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
-      const leaves = o.leaves
-        .filter((l) => !o.removedLeaves.includes(l.id))
-        .filter((l) => l.startDate.startsWith(year) && l.type === "Congé annuel");
+      const leaves = allLeaves().filter((l) => l.startDate.startsWith(year) && l.type === "Congé annuel");
       return employees.map((e) => {
         const mine = leaves.filter((l) => l.employeeId === e.id);
         const taken = mine.filter((l) => l.status === "approuvé").reduce((s, l) => s + l.days, 0);
