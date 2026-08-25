@@ -218,14 +218,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="left"
-                  className="m-2 w-[min(300px,calc(100vw-1rem))] rounded-2xl border border-sidebar-border bg-sidebar p-0 shadow-2xl"
+                  className="m-2 flex w-[min(300px,calc(100vw-1rem))] flex-col rounded-2xl border border-sidebar-border bg-sidebar p-0 shadow-2xl [&>button]:hidden"
                 >
                   <SheetTitle className="sr-only">Navigation</SheetTitle>
-                  <div className="flex h-16 items-center border-b border-sidebar-border px-4 pt-[env(safe-area-inset-top)]">
+                  <div className="flex min-h-[calc(4.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-sidebar-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
                     <Logo />
+                    <SheetClose asChild>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label="Fermer le menu">
+                        <X className="size-5" />
+                      </Button>
+                    </SheetClose>
                   </div>
-                  <div className="overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
+                  <div className="flex-1 overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
                     <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} canSee={canSee} />
+                    <div className="h-6" />
                   </div>
                 </SheetContent>
               </Sheet>
