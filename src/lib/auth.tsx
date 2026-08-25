@@ -1,5 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  updatePassword,
+  updateProfile as firebaseUpdateProfile,
+} from "firebase/auth";
 
+import { auth } from "@/lib/firebase";
 import {
   findAccount,
   findInvitation,
@@ -28,7 +40,6 @@ export const ROLES: Role[] = [
   "Consultation",
 ];
 
-/** Permissions par rôle (démonstration front — à mapper sur le backend le jour du branchement). */
 const PERMISSIONS: Record<Role, string[]> = {
   Direction: ["read", "write", "validate", "export", "admin"],
   RH: ["read", "write", "validate", "export", "payroll"],
@@ -43,7 +54,6 @@ export interface SessionUser {
   email: string;
   role: Role;
   photo: string;
-  /** Fiche collaborateur rattachée au compte (null pour les comptes de démonstration). */
   employeeId: string | null;
 }
 
@@ -60,17 +70,13 @@ interface AuthState {
   signInAccount: (account: Account) => void;
   requestReset: (email: string) => Promise<void>;
   resetPassword: (input: { password: string; confirm: string }) => Promise<void>;
-  /** Met à jour le profil de la session courante (et le compte enregistré). */
   updateProfile: (input: { name: string; photo: string }) => Promise<void>;
-  /** Change le mot de passe du compte connecté. */
   changePassword: (input: { current: string; password: string; confirm: string }) => Promise<void>;
 }
 
 const STORAGE_KEY = "archipoint.session";
 const AuthContext = createContext<AuthState | null>(null);
-
-const AVATAR =
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80";
+const AVATAR = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80";
 
 function nameFromEmail(email: string) {
   const local = email.split("@")[0] ?? "utilisateur";
@@ -81,7 +87,6 @@ function nameFromEmail(email: string) {
     .join(" ");
 }
 
-/** Session courante lisible hors React (utilisée pour filtrer les données). */
 export function readSession(): SessionUser | null {
   if (typeof window === "undefined") return null;
   try {
@@ -92,7 +97,6 @@ export function readSession(): SessionUser | null {
   }
 }
 
-/** Efface la session courante (utilisé après une inscription sur invitation). */
 export function clearSession() {
   if (typeof window === "undefined") return;
   try {
@@ -111,7 +115,6 @@ export interface InvitationCompletion {
   displayName: string;
 }
 
-/** Finalise une invitation : crée le compte et retourne le rôle attribué. */
 export function completeInvitation(input: InvitationCompletion): Account {
   const invitation = findInvitation(input.token);
   if (!invitation) throw new Error("Cette invitation est introuvable ou a été révoquée.");
@@ -136,13 +139,41 @@ export function completeInvitation(input: InvitationCompletion): Account {
   return account;
 }
 
+function requireFirebaseAuth() {
+  if (!auth) throw new Error("Firebase Authentication n'est pas configuré. Vérifiez les variables VITE_FIREBASE_*.");
+  return auth;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setUser(readSession());
-    setReady(true);
+    const firebaseAuth = requireFirebaseAuth();
+    return onAuthStateChanged(firebaseAuth, (firebaseUser) => {
+      if (!firebaseUser) {
+        setUser(null);
+        clearSession();
+        setReady(true);
+        return;
+      }
+
+      const account = findAccount(firebaseUser.email ?? "");
+      const next: SessionUser = {
+        name: account?.name || firebaseUser.displayName || nameFromEmail(firebaseUser.email ?? ""),
+        email: firebaseUser.email ?? account?.email ?? "",
+        role: account?.role ?? "Employé",
+        photo: account?.photo || firebaseUser.photoURL || AVATAR,
+        employeeId: account?.employeeId ?? null,
+      };
+      setUser(next);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* stockage indisponible */
+      }
+      setReady(true);
+    });
   }, []);
 
   const persist = useCallback((next: SessionUser | null) => {
@@ -155,129 +186,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signIn = useCallback(
-    ({ email, password, role }: { email: string; password: string; role: Role }) =>
-      new Promise<void>((resolve, reject) => {
-        setTimeout(() => {
-          const account = findAccount(email);
-          if (account) {
-            if (account.secret !== hashSecret(password)) {
-              reject(new Error("Mot de passe incorrect pour ce compte."));
-              return;
-            }
-            persist({
-              name: account.name,
-              email: account.email,
-              role: account.role,
-              photo: account.photo || AVATAR,
-              employeeId: account.employeeId,
-            });
-            resolve();
-            return;
-          }
-          if (password.length < 6) {
-            reject(new Error("Le mot de passe doit contenir au moins 6 caractères."));
-            return;
-          }
-          // Aucun compte enregistré : session de démonstration au rôle choisi.
-          persist({ name: nameFromEmail(email), email, role, photo: AVATAR, employeeId: null });
-          resolve();
-        }, 700);
-      }),
-    [persist],
-  );
+  const signIn = useCallback(async ({ email, password, role }: { email: string; password: string; role: Role }) => {
+    const firebaseAuth = requireFirebaseAuth();
+    const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+    const account = findAccount(email);
+    persist({
+      name: account?.name || credential.user.displayName || nameFromEmail(email),
+      email: credential.user.email ?? email,
+      role: account?.role ?? role,
+      photo: account?.photo || credential.user.photoURL || AVATAR,
+      employeeId: account?.employeeId ?? null,
+    });
+  }, [persist]);
 
-  const value = useMemo<AuthState>(
-    () => ({
-      user,
-      ready,
-      scope: dataScope(user?.role),
-      signIn,
-      signInAccount: (account) =>
-        persist({
-          name: account.name,
-          email: account.email,
-          role: account.role,
-          photo: account.photo || AVATAR,
-          employeeId: account.employeeId,
-        }),
-      signOut: () => persist(null),
-      setRole: (role) => persist(user ? { ...user, role } : null),
-      can: (permission) => (user ? (PERMISSIONS[user.role] ?? []).includes(permission) : false),
-      canSee: (module) => canAccess(user?.role, module),
-      canManageAccounts: canInvite(user?.role),
-      requestReset: (email) =>
-        new Promise<void>((resolve, reject) => {
-          setTimeout(() => {
-            if (!/.+@.+\..+/.test(email)) {
-              reject(new Error("Adresse e-mail invalide."));
-              return;
-            }
-            resolve();
-          }, 600);
-        }),
-      resetPassword: ({ password, confirm }) =>
-        new Promise<void>((resolve, reject) => {
-          setTimeout(() => {
-            if (password.length < 8) {
-              reject(new Error("Le mot de passe doit contenir au moins 8 caractères."));
-              return;
-            }
-            if (password !== confirm) {
-              reject(new Error("Les deux mots de passe ne correspondent pas."));
-              return;
-            }
-            resolve();
-          }, 600);
-        }),
-      updateProfile: ({ name, photo }) =>
-        new Promise<void>((resolve, reject) => {
-          setTimeout(() => {
-            if (!user) {
-              reject(new Error("Aucune session active."));
-              return;
-            }
-            if (name.trim().length < 2) {
-              reject(new Error("Le nom affiché est trop court."));
-              return;
-            }
-            const account = findAccount(user.email);
-            if (account) saveAccount({ ...account, name: name.trim(), photo });
-            persist({ ...user, name: name.trim(), photo: photo || AVATAR });
-            resolve();
-          }, 480);
-        }),
-      changePassword: ({ current, password, confirm }) =>
-        new Promise<void>((resolve, reject) => {
-          setTimeout(() => {
-            if (!user) {
-              reject(new Error("Aucune session active."));
-              return;
-            }
-            if (password.length < 8) {
-              reject(new Error("Le mot de passe doit contenir au moins 8 caractères."));
-              return;
-            }
-            if (password !== confirm) {
-              reject(new Error("Les deux mots de passe ne correspondent pas."));
-              return;
-            }
-            const account = findAccount(user.email);
-            if (!account) {
-              reject(new Error("Ce compte de démonstration n'a pas de mot de passe enregistré."));
-              return;
-            }
-            if (account.secret !== hashSecret(current)) {
-              reject(new Error("Mot de passe actuel incorrect."));
-              return;
-            }
-            saveAccount({ ...account, secret: hashSecret(password) });
-            resolve();
-          }, 620);
-        }),
-    }),
-    [user, ready, signIn, persist],
-  );
+  const signInAccount = useCallback((account: Account) => {
+    persist({
+      name: account.name,
+      email: account.email,
+      role: account.role,
+      photo: account.photo || AVATAR,
+      employeeId: account.employeeId,
+    });
+  }, [persist]);
+
+  const requestReset = useCallback(async (email: string) => {
+    if (!/.+@.+\..+/.test(email.trim())) throw new Error("Adresse e-mail invalide.");
+    await sendPasswordResetEmail(requireFirebaseAuth(), email.trim());
+  }, []);
+
+  const resetPassword = useCallback(async ({ password, confirm }: { password: string; confirm: string }) => {
+    if (password.length < 8) throw new Error("Le mot de passe doit contenir au moins 8 caractères.");
+    if (password !== confirm) throw new Error("Les deux mots de passe ne correspondent pas.");
+    const firebaseUser = requireFirebaseAuth().currentUser;
+    if (!firebaseUser) throw new Error("Aucune session active.");
+    await updatePassword(firebaseUser, password);
+  }, []);
+
+  const updateProfile = useCallback(async ({ name, photo }: { name: string; photo: string }) => {
+    if (!user) throw new Error("Aucune session active.");
+    if (name.trim().length < 2) throw new Error("Le nom affiché est trop court.");
+    const firebaseUser = requireFirebaseAuth().currentUser;
+    if (!firebaseUser) throw new Error("Aucune session Firebase active.");
+    await firebaseUpdateProfile(firebaseUser, { displayName: name.trim(), photoURL: photo || null });
+    const account = findAccount(user.email);
+    if (account) saveAccount({ ...account, name: name.trim(), photo });
+    persist({ ...user, name: name.trim(), photo: photo || AVATAR });
+  }, [persist, user]);
+
+  const changePassword = useCallback(async ({ current, password, confirm }: { current: string; password: string; confirm: string }) => {
+    if (!user) throw new Error("Aucune session active.");
+    if (password.length < 8) throw new Error("Le mot de passe doit contenir au moins 8 caractères.");
+    if (password !== confirm) throw new Error("Les deux mots de passe ne correspondent pas.");
+    const firebaseUser = requireFirebaseAuth().currentUser;
+    if (!firebaseUser?.email) throw new Error("Aucune session Firebase active.");
+    const credential = EmailAuthProvider.credential(firebaseUser.email, current);
+    await reauthenticateWithCredential(firebaseUser, credential);
+    await updatePassword(firebaseUser, password);
+  }, [user]);
+
+  const value = useMemo<AuthState>(() => ({
+    user,
+    ready,
+    scope: dataScope(user?.role),
+    signIn,
+    signInAccount,
+    signOut: () => {
+      void firebaseSignOut(requireFirebaseAuth());
+    },
+    setRole: (role) => persist(user ? { ...user, role } : null),
+    can: (permission) => (user ? (PERMISSIONS[user.role] ?? []).includes(permission) : false),
+    canSee: (module) => canAccess(user?.role, module),
+    canManageAccounts: canInvite(user?.role),
+    requestReset,
+    resetPassword,
+    updateProfile,
+    changePassword,
+  }), [changePassword, persist, ready, requestReset, resetPassword, signIn, signInAccount, updateProfile, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
