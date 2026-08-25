@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock, HardHat, MapPin, Pencil, Plus, Search, UserRound } from "lucide-react";
-import { useMemo, useState } from "react";
+import { CalendarClock, HardHat, LayoutGrid, Map as MapIcon, MapPin, Pencil, Plus, Search, UserRound } from "lucide-react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { SiteDialog } from "@/components/forms/SiteDialog";
 import { CardsSkeleton, EmptyState, PageHeader, Panel, PriorityTag, Progress, StatusBadge } from "@/components/kit";
@@ -13,6 +13,9 @@ import { matches } from "@/lib/search";
 import { initials } from "@/data/demo";
 import { useEmployees, useSites } from "@/data/hooks";
 import type { Site } from "@/data/types";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const PointsMap = lazy(() => import("@/components/map/PointsMap"));
 
 export const Route = createFileRoute("/chantiers")({
   head: () => ({
@@ -35,6 +38,10 @@ function Page() {
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<Site | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [view, setView] = useState<"cards" | "map">("cards");
+  const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => setMapReady(true), []);
 
   function openCreate() {
     setEditing(null);
@@ -63,9 +70,19 @@ function Page() {
         title="Chantiers"
         description="Suivi des chantiers : responsable, équipe affectée, localisation, avancement et priorité."
         actions={
-          <Button onClick={openCreate}>
-            <Plus className="size-4" /> Nouveau chantier
-          </Button>
+          <>
+            <div className="flex items-center gap-1 rounded-lg border border-border p-1">
+              <Button variant={view === "cards" ? "secondary" : "ghost"} size="sm" onClick={() => setView("cards")}>
+                <LayoutGrid className="size-4" /> Cartes
+              </Button>
+              <Button variant={view === "map" ? "secondary" : "ghost"} size="sm" onClick={() => setView("map")}>
+                <MapIcon className="size-4" /> Maps
+              </Button>
+            </div>
+            <Button onClick={openCreate}>
+              <Plus className="size-4" /> Nouveau chantier
+            </Button>
+          </>
         }
       />
 
@@ -93,7 +110,35 @@ function Page() {
         </Select>
       </div>
 
-      {!sites ? (
+      {view === "map" ? (
+        <Panel
+          title="Implantation des chantiers"
+          description="Zones de géorepérage sur OpenStreetMap"
+          bodyClassName="p-0 overflow-hidden rounded-b-xl"
+        >
+          {!sites || !mapReady ? (
+            <Skeleton className="h-[460px] w-full" />
+          ) : (
+            <Suspense fallback={<Skeleton className="h-[460px] w-full" />}>
+              <PointsMap
+                points={filtered.map((s) => ({
+                  id: s.id,
+                  label: s.name,
+                  sublabel: `${s.city}, ${s.country} · rayon ${s.radius} m · ${s.progress} %`,
+                  lat: s.lat,
+                  lng: s.lng,
+                  radius: s.radius,
+                  accent: true,
+                }))}
+                onSelect={(id) => {
+                  const site = filtered.find((s) => s.id === id);
+                  if (site) openEdit(site);
+                }}
+              />
+            </Suspense>
+          )}
+        </Panel>
+      ) : !sites ? (
         <CardsSkeleton count={6} />
       ) : filtered.length === 0 ? (
         <Panel>
