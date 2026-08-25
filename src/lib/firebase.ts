@@ -19,12 +19,15 @@ export const app: FirebaseApp | null = firebaseConfigured
     : initializeApp(config)
   : null;
 
-export const auth: Auth | null = app ? getAuth(app) : null;
-export const db: Firestore | null = app ? getFirestore(app) : null;
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
 
 export function requireFirebase(): { auth: Auth; db: Firestore } {
-  if (!auth || !db) {
+  if (!app || !firebaseConfigured) {
     throw new Error("Firebase n'est pas configuré. Vérifiez les variables VITE_FIREBASE_*.");
   }
-  return { auth, db };
+  // Firebase Auth/Firestore are initialized lazily so SSR does not touch browser-only persistence APIs.
+  authInstance ??= getAuth(app);
+  dbInstance ??= getFirestore(app);
+  return { auth: authInstance, db: dbInstance };
 }
