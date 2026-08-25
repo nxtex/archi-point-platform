@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FolderKanban, LayoutGrid, Pencil, Plus, Rows3, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { FolderKanban, LayoutGrid, Map as MapIcon, Pencil, Plus, Rows3, Search } from "lucide-react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { ProjectDialog } from "@/components/forms/ProjectDialog";
 import {
@@ -28,6 +28,10 @@ import { matches } from "@/lib/search";
 import { currency } from "@/data/demo";
 import { useProjects } from "@/data/hooks";
 import type { Project } from "@/data/types";
+import { coordsFromLocation } from "@/lib/geo";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const PointsMap = lazy(() => import("@/components/map/PointsMap"));
 
 export const Route = createFileRoute("/projets")({
   head: () => ({
@@ -50,7 +54,10 @@ function Page() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [mission, setMission] = useState("all");
-  const [view, setView] = useState<"table" | "cards">("table");
+  const [view, setView] = useState<"table" | "cards" | "map">("table");
+  const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => setMapReady(true), []);
   const [selected, setSelected] = useState<Project | null>(null);
   const [editing, setEditing] = useState<Project | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -91,6 +98,9 @@ function Page() {
               </Button>
               <Button variant={view === "cards" ? "secondary" : "ghost"} size="sm" onClick={() => setView("cards")}>
                 <LayoutGrid className="size-4" /> Cartes
+              </Button>
+              <Button variant={view === "map" ? "secondary" : "ghost"} size="sm" onClick={() => setView("map")}>
+                <MapIcon className="size-4" /> Maps
               </Button>
             </div>
             <Button onClick={openCreate}>
@@ -150,6 +160,22 @@ function Page() {
               </Button>
             }
           />
+        ) : view === "map" ? (
+          mapReady ? (
+            <Suspense fallback={<Skeleton className="h-[460px] w-full" />}>
+              <PointsMap
+                points={rows.flatMap((p) => {
+                  const c = coordsFromLocation(p.location);
+                  return c
+                    ? [{ id: p.id, label: `${p.code} — ${p.name}`, sublabel: p.location, lat: c[0], lng: c[1] }]
+                    : [];
+                })}
+                onSelect={(id) => setSelected(rows.find((r) => r.id === id) ?? null)}
+              />
+            </Suspense>
+          ) : (
+            <Skeleton className="h-[460px] w-full" />
+          )
         ) : view === "table" ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1080px] text-sm">

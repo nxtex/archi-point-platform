@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
+import { Crosshair, Loader2, MapPin, Search } from "lucide-react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { ImageField } from "@/components/forms/ImageField";
+import { searchAddress, type GeoResult } from "@/lib/geo";
 
 import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Input } from "@/components/ui/input";
@@ -13,6 +18,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+
+const LocationPicker = lazy(() => import("@/components/map/LocationPicker"));
 
 function blank(radius: number): Site {
   const today = new Date().toISOString().slice(0, 10);
@@ -50,6 +57,60 @@ export function SiteDialog({
   const { user } = useAuth();
   const { settings } = useSettings();
   const [form, setForm] = useState<Site>(() => site ?? blank(settings.defaultRadius));
+  const [address, setAddress] = useState("");
+  const [results, setResults] = useState<GeoResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => setMapReady(true), []);
+
+  async function lookup() {
+    if (address.trim().length < 3) {
+      toast.error("Saisissez au moins 3 caractères");
+      return;
+    }
+    setSearching(true);
+    try {
+      const found = await searchAddress(address);
+      setResults(found);
+      if (found.length === 0) toast.info("Aucune adresse trouvée");
+    } catch {
+      toast.error("Recherche d'adresse indisponible");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function applyResult(result: GeoResult) {
+    setForm((prev) => ({
+      ...prev,
+      lat: Number(result.lat.toFixed(6)),
+      lng: Number(result.lng.toFixed(6)),
+      city: prev.city || (result.label.split(",")[0] ?? prev.city),
+    }));
+    setResults([]);
+    setAddress(result.label);
+    toast.success("Position appliquée");
+  }
+
+  function useMyPosition() {
+    if (!navigator.geolocation) {
+      toast.error("Géolocalisation indisponible");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((prev) => ({
+          ...prev,
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        }));
+        toast.success("Position actuelle utilisée");
+      },
+      () => toast.error("Position introuvable"),
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
 
   useEffect(() => {
     if (open) setForm(site ? { ...site } : blank(settings.defaultRadius));
@@ -108,18 +169,12 @@ export function SiteDialog({
           <Field label="Responsable" htmlFor="s-manager" full>
             <Input id="s-manager" value={form.manager} onChange={(e) => set("manager", e.target.value)} />
           </Field>
-          <Field label="Visuel (URL)" htmlFor="s-img" full>
-            <Input id="s-img" value={form.image} onChange={(e) => set("image", e.target.value)} />
-          </Field>
-          {form.image && (
-            <div className="sm:col-span-2">
-              <img
-                src={form.image}
-                alt=""
-                className="aspect-video w-full rounded-xl border border-border object-cover"
-              />
-            </div>
-          )}
+          <ImageField
+            label="Visuel du chantier"
+            value={form.image}
+            onChange={(v) => set("image", v)}
+            hint="Photo prise sur place ou lien vers une image."
+          />
         </>
       ),
     },
@@ -188,9 +243,66 @@ export function SiteDialog({
     {
       key: "geo",
       label: "Géorepérage",
-      hint: "Coordonnées et rayon utilisés par la géo-pointeuse pour valider un pointage.",
+      hint: "Placez le chantier sur la carte ou saisissez une adresse : la géo-pointeuse valide les pointages dans ce rayon.",
       content: (
         <>
+          <div className="space-y-3 sm:col-span-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Adresse, quartier ou ville (ex. Casbah, Alger)"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void lookup();
+                  }
+                }}
+              />
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => void lookup()}>
+                  {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+                  Chercher
+                </Button>
+                <Button type="button" variant="ghost" className="min-h-11" onClick={useMyPosition}>
+                  <Crosshair className="size-4" /> Ma position
+                </Button>
+              </div>
+            </div>
+            {results.length > 0 && (
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {results.map((r) => (
+                  <li key={`${r.lat}-${r.lng}`}>
+                    <button
+                      type="button"
+                      onClick={() => applyResult(r)}
+                      className="flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-surface"
+                    >
+                      <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                      <span className="min-w-0">{r.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="overflow-hidden rounded-xl border border-border">
+              {mapReady ? (
+                <Suspense fallback={<div className="h-[320px] w-full animate-pulse bg-surface" />}>
+                  <LocationPicker
+                    lat={form.lat}
+                    lng={form.lng}
+                    radius={form.radius}
+                    onPick={(lat, lng) => setForm((prev) => ({ ...prev, lat, lng }))}
+                  />
+                </Suspense>
+              ) : (
+                <div className="h-[320px] w-full animate-pulse bg-surface" />
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Touchez la carte ou déplacez le repère pour ajuster la position exacte du chantier.
+            </p>
+          </div>
           <Field label="Latitude" htmlFor="s-lat">
             <Input
               id="s-lat"
@@ -230,6 +342,7 @@ export function SiteDialog({
         </>
       ),
     },
+
     {
       key: "equipe",
       label: "Équipe affectée",
