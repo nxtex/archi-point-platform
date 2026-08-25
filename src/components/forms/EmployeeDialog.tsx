@@ -2,6 +2,8 @@ import { Check, Copy, MailPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { ImageField } from "@/components/forms/ImageField";
+
 import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -190,9 +192,13 @@ export function EmployeeDialog({
               onChange={(e) => set("hiredAt", e.target.value)}
             />
           </Field>
-          <Field label="Photo (URL)" htmlFor="e-photo" full>
-            <Input id="e-photo" value={form.photo} onChange={(e) => set("photo", e.target.value)} />
-          </Field>
+          <ImageField
+            label="Photo de l'employé"
+            value={form.photo}
+            onChange={(v) => set("photo", v)}
+            preview="avatar"
+            hint="Lien vers une photo ou import depuis l'appareil."
+          />
           <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 sm:col-span-2">
             <Avatar className="size-12">
               <AvatarImage src={form.photo} alt="" />

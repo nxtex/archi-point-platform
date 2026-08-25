@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader, Panel } from "@/components/kit";
+import { ImageField } from "@/components/forms/ImageField";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -114,9 +115,8 @@ function Page() {
                 <Label htmlFor="pf-name">Nom affiché</Label>
                 <Input id="pf-name" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pf-photo">Photo (URL)</Label>
-                <Input id="pf-photo" value={photo} onChange={(e) => setPhoto(e.target.value)} />
+              <div className="sm:col-span-2">
+                <ImageField label="Photo de profil" value={photo} onChange={setPhoto} preview="avatar" />
               </div>
             </div>
 

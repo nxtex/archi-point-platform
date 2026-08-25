@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -32,6 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ARCHI_IMAGES, initials } from "@/data/demo";
 import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
+import { greetingFor } from "@/lib/greeting";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -75,7 +77,8 @@ function Dashboard() {
   const { data: projects } = useProjects();
   const { user, scope, canSee } = useAuth();
   const personal = scope === "self";
-  const firstName = (user?.name ?? "").split(" ")[0] || "à vous";
+  const firstName = (user?.name ?? "").split(" ")[0] || "";
+  const greeting = useMemo(() => greetingFor(), []);
 
   const latest = (attendance ?? []).slice(0, 6);
   const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
@@ -91,25 +94,28 @@ function Dashboard() {
           height={600}
           loading="lazy"
         />
-        <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-end gap-6 p-7 sm:flex sm:justify-between sm:p-10">
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:p-10">
           <div className="min-w-0">
-            <p className="text-[0.66rem] uppercase tracking-[0.26em] text-muted-foreground">
+            <p className="text-[0.6rem] uppercase tracking-[0.2em] text-muted-foreground sm:text-[0.66rem] sm:tracking-[0.26em]">
               Pilotage · {new Date().toLocaleDateString("fr-FR", { dateStyle: "long" })}
             </p>
-            <h1 className="mt-3 text-display text-4xl sm:text-5xl">Bonjour {firstName}.</h1>
-            <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+            <h1 className="text-display mt-2 text-[2rem] leading-[1.1] sm:mt-3 sm:text-5xl">
+              {greeting.hello}{firstName ? ` ${firstName}` : ""}.
+            </h1>
+            <p className="mt-2 max-w-xl text-[0.85rem] leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">
+              {greeting.note}{" "}
               {personal
-                ? "Votre espace personnel : vos pointages, vos heures et votre taux de présence. Les données des autres collaborateurs ne vous sont pas accessibles."
+                ? "Votre espace personnel réunit vos pointages, vos heures et votre taux de présence."
                 : "Vue consolidée des présences, des heures et des alertes RH sur l'ensemble des chantiers Archimed."}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap">
             {canSee("imports") && (
-              <Button asChild variant="outline">
-                <Link to="/imports">Importer des pointages</Link>
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to="/imports">Importer</Link>
               </Button>
             )}
-            <Button asChild>
+            <Button asChild className="min-h-11">
               {canSee("rapports") ? (
                 <Link to="/rapports">
                   <Download className="size-4" /> Rapport du mois
@@ -122,18 +128,19 @@ function Dashboard() {
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent delta={2} />
         <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} delta={-1} />
         <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} delta={-3} />
         <KpiCard label={personal ? "Mes absences justifiées" : "Présences justifiées"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} delta={4} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
         <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} delta={1} />
       </section>
+
 
       <section className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <Panel title="Heures et présences" description="8 dernières semaines" bodyClassName="p-3 pt-5">

@@ -18,18 +18,29 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 border-b border-border pb-6 sm:flex sm:flex-wrap sm:justify-between">
+    <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:pb-6">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-2 text-[0.68rem] uppercase tracking-[0.24em] text-muted-foreground">{eyebrow}</p>
+          <p className="mb-1.5 text-[0.62rem] uppercase tracking-[0.2em] text-muted-foreground sm:mb-2 sm:text-[0.68rem] sm:tracking-[0.24em]">
+            {eyebrow}
+          </p>
         )}
-        <h1 className="text-display text-3xl sm:text-4xl">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        <h1 className="text-display text-[1.75rem] leading-tight sm:text-4xl">{title}</h1>
+        {description && (
+          <p className="mt-2 max-w-2xl text-[0.82rem] leading-relaxed text-muted-foreground sm:text-sm">
+            {description}
+          </p>
+        )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="-mx-1 flex w-full snap-x items-center gap-2 overflow-x-auto px-1 pb-1 [&>*]:shrink-0 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          {actions}
+        </div>
+      )}
     </header>
   );
 }
+
 
 export function Panel({
   title,
@@ -49,15 +60,21 @@ export function Panel({
   return (
     <section className={cn("surface-panel overflow-hidden", className)}>
       {(title || actions) && (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-5 py-4 sm:flex sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-4">
           <div className="min-w-0">
-            {title && <h2 className="truncate text-base font-medium">{title}</h2>}
-            {description && <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>}
+            {title && <h2 className="text-[0.95rem] font-medium leading-snug sm:truncate sm:text-base">{title}</h2>}
+            {description && (
+              <p className="mt-0.5 text-xs text-muted-foreground sm:truncate">{description}</p>
+            )}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && (
+            <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 [&>*]:shrink-0 sm:mx-0 sm:shrink-0 sm:overflow-visible sm:px-0">
+              {actions}
+            </div>
+          )}
         </div>
       )}
-      <div className={cn("p-5", bodyClassName)}>{children}</div>
+      <div className={cn("p-4 sm:p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -92,7 +109,7 @@ export function KpiCard({
   return (
     <div
       className={cn(
-        "surface-panel group relative overflow-hidden p-5 transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]",
+        "surface-panel group relative overflow-hidden p-4 transition-shadow sm:p-5 duration-300 hover:shadow-[var(--shadow-lift)]",
         accent && "bg-primary text-primary-foreground",
       )}
     >
@@ -114,8 +131,8 @@ export function KpiCard({
           />
         )}
       </div>
-      <p className="mt-4 flex items-baseline gap-1.5">
-        <span className="text-display text-3xl font-normal tabular-nums">{value}</span>
+      <p className="mt-3 flex items-baseline gap-1.5 sm:mt-4">
+        <span className="text-display text-[1.65rem] font-normal tabular-nums sm:text-3xl">{value}</span>
         {unit && (
           <span className={cn("text-xs", accent ? "text-primary-foreground/70" : "text-muted-foreground")}>
             {unit}
