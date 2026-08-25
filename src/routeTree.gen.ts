@@ -25,6 +25,7 @@ import { Route as PaieRouteImport } from './routes/paie'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as PointeuseRouteImport } from './routes/pointeuse'
 import { Route as PresencesRouteImport } from './routes/presences'
+import { Route as ProfilRouteImport } from './routes/profil'
 import { Route as ProjetsRouteImport } from './routes/projets'
 import { Route as RapportsRouteImport } from './routes/rapports'
 import { Route as TachesRouteImport } from './routes/taches'
@@ -111,6 +112,11 @@ const PresencesRoute = PresencesRouteImport.update({
   path: '/presences',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfilRoute = ProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetsRoute = ProjetsRouteImport.update({
   id: '/projets',
   path: '/projets',
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
+  '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
@@ -177,6 +184,7 @@ export interface FileRoutesByTo {
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
+  '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
+  '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/pointeuse'
     | '/presences'
+    | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/pointeuse'
     | '/presences'
+    | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/pointeuse'
     | '/presences'
+    | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
@@ -296,6 +308,7 @@ export interface RootRouteChildren {
   ParametresRoute: typeof ParametresRoute
   PointeuseRoute: typeof PointeuseRoute
   PresencesRoute: typeof PresencesRoute
+  ProfilRoute: typeof ProfilRoute
   ProjetsRoute: typeof ProjetsRoute
   RapportsRoute: typeof RapportsRoute
   TachesRoute: typeof TachesRoute
@@ -417,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PresencesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profil': {
+      id: '/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof ProfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projets': {
       id: '/projets'
       path: '/projets'
@@ -472,6 +492,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParametresRoute: ParametresRoute,
   PointeuseRoute: PointeuseRoute,
   PresencesRoute: PresencesRoute,
+  ProfilRoute: ProfilRoute,
   ProjetsRoute: ProjetsRoute,
   RapportsRoute: RapportsRoute,
   TachesRoute: TachesRoute,
