@@ -53,12 +53,12 @@ function InvitationPage() {
   const status = invitation ? invitationStatus(invitation) : null;
   const usable = status === "en attente";
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!invitation) return;
     setBusy(true);
     try {
-      const account = completeInvitation({
+      const account = await completeInvitation({
         token: invitation.token,
         password,
         confirm,
@@ -104,99 +104,34 @@ function InvitationPage() {
             </div>
           ) : (
             <>
-              <p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">
-                Invitation Archimed
-              </p>
+              <p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">Invitation Archimed</p>
               <h1 className="mt-2 text-display text-2xl">Bienvenue, {invitation.employeeName}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Définissez votre mot de passe et complétez votre profil. Votre accès sera limité au périmètre
-                de votre rôle&nbsp;: {invitation.role}.
+                Définissez votre mot de passe et complétez votre profil. Votre accès sera limité au périmètre de votre rôle&nbsp;: {invitation.role}.
               </p>
-
               <div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-surface p-3">
                 <Avatar className="size-11">
                   <AvatarImage src={photo} alt="" />
-                  <AvatarFallback>
-                    {invitation.employeeName
-                      .split(" ")
-                      .map((p) => p.charAt(0))
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </AvatarFallback>
+                  <AvatarFallback>{invitation.employeeName.split(" ").map((p) => p.charAt(0)).join("").slice(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{invitation.email}</p>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <BadgeCheck className="size-3.5 text-primary" /> Invité par {invitation.invitedBy}
-                  </p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck className="size-3.5 text-primary" /> Invité par {invitation.invitedBy}</p>
                 </div>
               </div>
-
               <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="i-name">Nom affiché</Label>
-                  <Input id="i-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="i-phone">Téléphone</Label>
-                  <Input
-                    id="i-phone"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+213 …"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="i-photo">Photo de profil (URL)</Label>
-                  <Input
-                    id="i-photo"
-                    value={photo}
-                    onChange={(e) => setPhoto(e.target.value)}
-                    placeholder="https://…"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="i-pass">Mot de passe</Label>
-                  <Input
-                    id="i-pass"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="i-confirm">Confirmation</Label>
-                  <Input
-                    id="i-confirm"
-                    type="password"
-                    required
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                  />
-                </div>
-                <Button type="submit" className="w-full sm:col-span-2" disabled={busy}>
-                  <KeyRound className="size-4" />
-                  {busy ? "Création…" : "Créer mon compte"}
-                  <ArrowRight className="size-4" />
-                </Button>
+                <div className="space-y-2 sm:col-span-2"><Label htmlFor="i-name">Nom affiché</Label><Input id="i-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="i-phone">Téléphone</Label><Input id="i-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+213 …" /></div>
+                <div className="space-y-2"><Label htmlFor="i-photo">Photo de profil (URL)</Label><Input id="i-photo" value={photo} onChange={(e) => setPhoto(e.target.value)} placeholder="https://…" /></div>
+                <div className="space-y-2"><Label htmlFor="i-pass">Mot de passe</Label><Input id="i-pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="i-confirm">Confirmation</Label><Input id="i-confirm" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
+                <Button type="submit" className="w-full sm:col-span-2" disabled={busy}><KeyRound className="size-4" />{busy ? "Création…" : "Créer mon compte"}<ArrowRight className="size-4" /></Button>
               </form>
-
-              <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground">
-                <ShieldCheck className="size-3.5 text-primary" />
-                Mot de passe de 8 caractères minimum · création tracée dans le journal d'audit.
-              </p>
+              <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 text-primary" />Mot de passe de 8 caractères minimum · création tracée dans le journal d'audit.</p>
             </>
           )}
         </div>
-
-        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
-          <UserRoundPlus className="size-3.5" /> Déjà inscrit ?{" "}
-          <Link to="/login" className="text-primary underline-offset-4 hover:underline">
-            Se connecter
-          </Link>
-        </p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><UserRoundPlus className="size-3.5" /> Déjà inscrit ? <Link to="/login" className="text-primary underline-offset-4 hover:underline">Se connecter</Link></p>
       </div>
     </main>
   );
