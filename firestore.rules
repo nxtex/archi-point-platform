@@ -5,14 +5,12 @@ service cloud.firestore {
     function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function role() { return userDoc().data.role; }
     function organizationId() { return userDoc().data.organizationId; }
-    function sameOrg(resourceData) {
-      return signedIn() && resourceData.organizationId == organizationId();
-    }
+    function sameOrg(resourceData) { return signedIn() && resourceData.organizationId == organizationId(); }
     function manager() { return signedIn() && role() in ['admin', 'manager']; }
     function admin() { return signedIn() && role() == 'admin'; }
 
     match /users/{uid} {
-      allow read: if signedIn() && (uid == request.auth.uid || sameOrg(resource.data));
+      allow read: if signedIn() && uid == request.auth.uid;
       allow create: if signedIn() && uid == request.auth.uid && request.resource.data.organizationId != null;
       allow update: if signedIn() && (uid == request.auth.uid || admin())
         && request.resource.data.organizationId == resource.data.organizationId;
@@ -89,7 +87,6 @@ service cloud.firestore {
       allow delete: if admin() && sameOrg(resource.data);
     }
 
-    // Deny any collection not explicitly listed above.
     match /{document=**} { allow read, write: if false; }
   }
 }
