@@ -115,7 +115,7 @@ export interface InvitationCompletion {
   displayName: string;
 }
 
-export function completeInvitation(input: InvitationCompletion): Account {
+export async function completeInvitation(input: InvitationCompletion): Promise<Account> {
   const invitation = findInvitation(input.token);
   if (!invitation) throw new Error("Cette invitation est introuvable ou a été révoquée.");
   if (invitation.acceptedAt) throw new Error("Cette invitation a déjà été utilisée.");
@@ -123,13 +123,21 @@ export function completeInvitation(input: InvitationCompletion): Account {
   if (input.password.length < 8) throw new Error("Le mot de passe doit contenir au moins 8 caractères.");
   if (input.password !== input.confirm) throw new Error("Les deux mots de passe ne correspondent pas.");
 
+  const firebaseAuth = requireFirebaseAuth();
+  const credential = await createUserWithEmailAndPassword(firebaseAuth, invitation.email, input.password);
+  const displayName = input.displayName.trim() || invitation.employeeName;
+  await firebaseUpdateProfile(credential.user, {
+    displayName,
+    photoURL: input.photo.trim() || null,
+  });
+
   const account: Account = {
-    id: newId("acc"),
+    id: credential.user.uid,
     email: invitation.email,
     secret: hashSecret(input.password),
     role: invitation.role,
     employeeId: invitation.employeeId,
-    name: input.displayName.trim() || invitation.employeeName,
+    name: displayName,
     photo: input.photo.trim(),
     phone: input.phone.trim(),
     createdAt: new Date().toISOString(),
@@ -187,8 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async ({ email, password, role }: { email: string; password: string; role: Role }) => {
-    const firebaseAuth = requireFirebaseAuth();
-    const credential = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+    const credential = await signInWithEmailAndPassword(requireFirebaseAuth(), email.trim(), password);
     const account = findAccount(email);
     persist({
       name: account?.name || credential.user.displayName || nameFromEmail(email),
@@ -239,8 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (password !== confirm) throw new Error("Les deux mots de passe ne correspondent pas.");
     const firebaseUser = requireFirebaseAuth().currentUser;
     if (!firebaseUser?.email) throw new Error("Aucune session Firebase active.");
-    const credential = EmailAuthProvider.credential(firebaseUser.email, current);
-    await reauthenticateWithCredential(firebaseUser, credential);
+    await reauthenticateWithCredential(firebaseUser, EmailAuthProvider.credential(firebaseUser.email, current));
     await updatePassword(firebaseUser, password);
   }, [user]);
 
