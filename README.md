@@ -1,507 +1,79 @@
 # ArchiPoint. by Archimed
 
-Crée une application web SaaS premium appelée “ArchiPoint. by Archimed” pour un bureau d’études en architecture.
-L’application doit paraître haut de gamme, moderne, élégante, professionnelle, et pensée pour des cabinets d’architecture internationaux.
-Le produit sert à gérer les présences, les imports de pointage, les employés, les chantiers, les projets, les alertes RH, les statistiques et les exports professionnels.
+ArchiPoint. est une application SaaS de gestion des présences, employés, chantiers, projets et opérations RH pour un bureau d'études.
 
-Objectif
+## Firebase
 
-Construire un front complet, responsive, très premium, avec une vraie sensation de logiciel SaaS vendu à des entreprises exigeantes.
-L’interface ne doit pas ressembler à un simple outil de pointage, mais à une plateforme de gestion complète, élégante et crédible.
+Le backend client utilise Firebase Authentication (e-mail/mot de passe) et Cloud Firestore. La configuration Web Firebase est fournie uniquement par des variables `VITE_FIREBASE_*`.
 
-Direction artistique
+### 1. Créer le projet Firebase
 
-Utilise cette identité visuelle :
+1. Ouvrez la console Firebase et créez un projet.
+2. Ajoutez une application Web.
+3. Activez **Authentication → Sign-in method → Email/Password**.
+4. Créez une base **Cloud Firestore**.
+5. Copiez la configuration de l'application Web dans votre environnement local.
 
-Rouge vin principal : #6B1E2D
+### 2. Variables d'environnement
 
-Rouge vin secondaire : #8A2C3B
+Copiez `.env.example` vers `.env.local` et renseignez :
 
-Blanc cassé : #F8F5F0
+```text
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
 
-Noir profond : #171717
+Ces valeurs sont des paramètres de configuration du SDK Web et ne remplacent jamais les credentials Firebase Admin. **Ne commitez jamais une clé privée, un fichier de service account ou une variable `FIREBASE_ADMIN_*` dans le client.**
 
-Gris clair : #E9E6E2
+### 3. Modèle Firestore
 
-Blanc : #FFFFFF
+Les collections prévues sont :
 
-Style visuel :
+- `users`
+- `organizations`
+- `employees`
+- `projects`
+- `tasks`
+- `attendances`
+- `leaveRequests`
+- `documents`
+- `invitations`
+- `auditLogs`
 
-Architecture moderne
+Les documents métier doivent porter `organizationId`. Les profils `users/{uid}` portent le rôle (`admin`, `manager`, `employee`) et l'organisation de l'utilisateur. Les timestamps sont écrits avec `serverTimestamp()` lorsque le backend les crée.
 
-Premium
+### 4. Règles Firestore
 
-Minimaliste
+Le fichier `firestore.rules` applique le cloisonnement par `organizationId`, utilise l'UID Firebase comme identité principale et limite les écritures sensibles aux rôles autorisés.
 
-Élégant
-
-Très professionnel
-
-Inspiré de Foster + Partners, Zaha Hadid Architects, BIG, Autodesk, Notion, Linear et Arc Browser
-
-UI propre, hiérarchisée, sophistiquée
-
-Animations fluides
-
-Micro-interactions
-
-Skeleton loading
-
-Mode clair et mode sombre
-
-Typographie et ambiance
-
-Typographie moderne et lisible
-
-Gros titres élégants
-
-Espacements respirants
-
-Cartes premium avec ombres discrètes
-
-Fonds raffinés
-
-Coins légèrement arrondis
-
-Effet SaaS haut de gamme
-
-Branding
-
-Nom de l’app : ArchiPoint.
-
-Signature secondaire : by Archimed
-
-Utiliser le logo archimed.png pour la marque Archimed
-
-Créer aussi un logo simple et élégant pour ArchiPoint. si nécessaire
-
-Images
-
-Utilise automatiquement des visuels premium provenant de :
-
-Unsplash
-
-Pexels
-
-Thématiques visuelles :
-
-plans d’architecte
-
-maquettes
-
-bâtiments contemporains
-
-bureaux d’architectes
-
-dessin technique
-
-urbanisme
-
-design intérieur
-
-équipes en réunion
-
-chantiers modernes
-
-vues architecturales sobres
-
-Pages à générer
-
-Crée toutes les pages suivantes avec navigation complète :
-
-1. Authentification
-
-Page de connexion
-
-Email / mot de passe
-
-Réinitialisation du mot de passe
-
-Rôle utilisateur
-
-Bouton se connecter
-
-Design premium avec image hero
-
-2. Dashboard principal
-
-KPIs globaux
-
-Présents aujourd’hui
-
-Absents aujourd’hui
-
-Retards aujourd’hui
-
-Présences justifiées
-
-Heures totales du mois
-
-Moyenne quotidienne
-
-Taux de présence global
-
-Graphiques élégants
-
-Dernières présences
-
-Alertes RH
-
-Top employés
-
-Statistiques rapides
-
-3. Employés
-
-Liste des employés
-
-Filtres
-
-Recherche
-
-Photos de profil
-
-Fonction
-
-Date d’entrée
-
-Statut
-
-Détail employé
-
-Ajout / modification
-
-Mise en avant de la performance
-
-4. Fiche employé
-
-Vue complète d’un employé
-
-Résumé
-
-Photo
-
-Fonction
-
-Ancienneté
-
-Heures du mois
-
-Heures de l’année
-
-Présences
-
-Retards
-
-Justifications
-
-Graphiques individuels
-
-Calendrier de présence
-
-Comparaison avec moyenne entreprise
-
-5. Import des pointages
-
-Drag and drop
-
-Import CSV
-
-Import Excel
-
-Import XLSX
-
-Prévisualisation avant import
-
-Détection automatique des colonnes
-
-Aucune configuration manuelle
-
-Résultat d’import clair
-
-Succès / erreur / doublons
-
-6. Présences
-
-Tableau de présence global
-
-Statut par jour
-
-Présent
-
-Absent
-
-Retard
-
-Justifié
-
-Commentaires
-
-Historique
-
-Filtres avancés
-
-7. Chantiers
-
-Liste des chantiers
-
-Carte / visuel
-
-Statut chantier
-
-Responsable
-
-Équipe affectée
-
-Localisation
-
-Avancement
-
-Tags de priorité
-
-8. Géo-pointeuse
-
-Carte mobile premium
-
-Bouton pointer arrivée
-
-Bouton pointer départ
-
-Validation GPS
-
-Rayon autorisé
-
-Message de confirmation
-
-Carte élégante
-
-Historique de pointage
-
-9. Projets
-
-Liste des projets
-
-Budget
-
-Statut
-
-Priorité
-
-Responsable
-
-Tâches liées
-
-Progression
-
-Vue claire de suivi
-
-10. Tâches / Kanban
-
-Vue Kanban premium
-
-Colonnes :
-
-À faire
-
-En cours
-
-En revue
-
-Terminé
-
-Cartes tâches
-
-Priorité
-
-Assignation
-
-Dates
-
-Tags
-
-Glisser-déposer
-
-11. Calendrier
-
-Vue mensuelle
-
-Vue hebdomadaire
-
-Vue journalière
-
-Événements
-
-Pointages
-
-Congés
-
-Échéances
-
-Couleurs différenciées
-
-12. Rapports
-
-Rapports RH
-
-Rapports individuels
-
-Rapports par équipe
-
-Rapports mensuels
-
-Rapports annuels
-
-Export PDF
-
-Export Excel
-
-Export CSV
-
-13. Notifications
-
-Centre de notifications
-
-Retards
-
-Absences
-
-Anomalies
-
-Imports réussis
-
-Erreurs d’import
-
-Alertes importantes
-
-14. Paramètres
-
-Horaires de travail
-
-Pause obligatoire
-
-Jours fériés
-
-Couleurs de l’entreprise
-
-Logo
-
-Coordonnées
-
-Rôles et permissions
-
-Paramètres Firebase
-
-Branding de l’app
-
-15. Audit
-
-Journal des actions
-
-Utilisateur
-
-Date
-
-Heure
-
-Ancienne valeur
-
-Nouvelle valeur
-
-Traçabilité complète
-
-Fonctionnalités à prévoir dans le front
-
-L’application doit inclure visuellement :
-
-sidebar premium
-
-top bar claire
-
-recherche globale
-
-filtres rapides
-
-cartes KPI
-
-graphiques interactifs
-
-tableaux élégants
-
-état vide premium
-
-loading skeleton
-
-toasts de succès / erreur
-
-confirmations modales
-
-boutons CTA sobres
-
-responsive desktop / tablette / mobile
-
-dark mode / light mode
-
-Comportements UI attendus
-
-L’app doit donner l’impression que :
-
-les données se chargent vite
-
-les actions sont fluides
-
-tout est bien structuré
-
-les pages sont professionnelles
-
-la navigation est simple
-
-les graphiques sont lisibles
-
-les états vides restent élégants
-
-les composants sont cohérents dans tout le produit
-
-Contraintes
-
-Ne fais pas un design générique.
-
-Ne fais pas un style startup basique.
-
-Ne fais pas une interface brute d’administration.
-
-N’utilise pas de couleurs aléatoires.
-
-Reste strictement dans la palette ArchiPoint.
-
-Crée une vraie cohérence entre toutes les pages.
-
-Chaque page doit sembler réellement vendable à une entreprise.
-
-Le front doit être prêt à être branché ensuite à Firebase.
-
-Résultat attendu
-
-Je veux :
-
-toutes les pages principales du produit,
-
-une navigation fonctionnelle,
-
-une identité visuelle premium cohérente,
-
-des maquettes de qualité SaaS,
-
-un front complet qui semble quasiment prêt pour production,
-
-avec une structure facile à relier plus tard au backend Firebase.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Avec Firebase CLI :
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+firebase login
+firebase use <firebase-project-id>
+firebase deploy --only firestore:rules
 ```
+
+Le client ne doit pas contourner ces règles : les contrôles UI sont uniquement une couche UX ; Firestore reste l'autorité de sécurité.
+
+### 5. Authentification et invitations
+
+`src/lib/auth.tsx` expose `useAuth()` avec la session Firebase, son état de chargement, la connexion et la déconnexion. La session est restaurée par Firebase au rechargement via `onAuthStateChanged`.
+
+Les invitations créent un utilisateur Firebase avec `createUserWithEmailAndPassword`, puis créent son profil Firestore. **Aucun mot de passe n'est enregistré dans Firestore.** Le statut local de l'invitation empêche de réutiliser un lien consommé ou expiré.
+
+Pour une création d'utilisateur par un administrateur sans interaction du nouvel utilisateur, le SDK client n'est pas adapté : utilisez une API serveur ou une Cloud Function avec **Firebase Admin SDK**. Les credentials Admin doivent rester exclusivement côté serveur.
+
+### 6. Développement
+
+```sh
+bun install
+bun run dev
+bun run build
+```
+
+Les données de démonstration restent disponibles afin que les écrans puissent être développés sans configuration Firebase. Les services Firebase sont centralisés dans `src/lib/firebase-services.ts` et `src/lib/firebase.ts` ; les composants React ne doivent pas initialiser Firebase directement.
