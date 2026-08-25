@@ -207,22 +207,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-xl">
-          <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+          <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 pb-2 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Ouvrir le menu">
+                  <Button variant="ghost" size="icon" className="mt-1 lg:hidden" aria-label="Ouvrir le menu">
                     <Menu className="size-5" />
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="left" className="w-[280px] bg-sidebar p-0">
                   <SheetTitle className="sr-only">Navigation</SheetTitle>
-                  <div className="flex h-16 items-center border-b border-sidebar-border px-4">
+                  <div className="flex h-16 items-center border-b border-sidebar-border px-4 pt-[env(safe-area-inset-top)]">
                     <Logo />
                   </div>
-                  <div className="overflow-y-auto px-3 py-6">
+                  <div className="overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
                     <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} canSee={canSee} />
+                    <div className="mt-6 h-6" />
                   </div>
                 </SheetContent>
               </Sheet>

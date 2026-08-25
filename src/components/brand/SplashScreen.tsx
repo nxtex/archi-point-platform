@@ -27,8 +27,8 @@ export function SplashScreen() {
       /* stockage indisponible */
     }
     setVisible(true);
-    const out = window.setTimeout(() => setLeaving(true), 1250);
-    const done = window.setTimeout(() => setVisible(false), 1900);
+    const out = window.setTimeout(() => setLeaving(true), 2200);
+    const done = window.setTimeout(() => setVisible(false), 3000);
     return () => {
       window.clearTimeout(out);
       window.clearTimeout(done);
