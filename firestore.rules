@@ -25,11 +25,17 @@ service cloud.firestore {
     }
 
     match /invitations/{invitationId} {
-      allow read: if signedIn() && resource.data.organizationId == organizationId();
+      allow read: if (signedIn() && resource.data.organizationId == organizationId())
+        || (signedIn() && resource.data.email == request.auth.token.email);
       allow create: if manager() && request.resource.data.organizationId == organizationId()
         && request.resource.data.invitedBy == request.auth.uid;
-      allow update: if manager() && resource.data.organizationId == organizationId()
-        && request.resource.data.organizationId == resource.data.organizationId;
+      allow update: if (signedIn() && resource.data.organizationId == organizationId()
+          && request.resource.data.organizationId == resource.data.organizationId)
+        || (signedIn() && resource.data.email == request.auth.token.email
+          && resource.data.acceptedAt == null
+          && request.resource.data.acceptedAt != null
+          && request.resource.data.acceptedUid == request.auth.uid
+          && request.resource.data.organizationId == resource.data.organizationId);
       allow delete: if admin() && sameOrg(resource.data);
     }
 
