@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Fonction utilitaire pour vérifier si l'utilisateur est authentifié·¶
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Fonction pour récupérer le rôle de l'utilisateur depuis son document profil
+    // Structure attendue : /users/{userId} avec champ 'role'
+    function getUserRole() {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return userDoc.role;
+    }
+
+    // Rô·¶·les supporté·¶s (doit correspondre à src/lib/access.ts)
+    // - admin : accès complet
+    // - manager : accès étendu (chantiers, employés, congé·¶s, paie)
+    // - employee : accès limité (ses propres données, pointeuse, documents)
+
+    // Collection users (profils utilisateurs)
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if request.auth.uid == userId || getUserRole() == 'admin';
+    }
+
+    // Collection employees (fiches employés)
+    match /employees/{employeeId} {
+      allow read: if isAuthenticated();
+      allow create, update: if getUserRole() in ['admin', 'manager'];
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection projects (projets/chantiers)
+    match /projects/{projectId} {
+      allow read: if isAuthenticated();
+      allow create, update: if getUserRole() in ['admin', 'manager'];
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection tasks (tâ·¶ches associ ées aux projets)
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated();
+      allow create, update: if getUserRole() in ['admin', 'manager'];
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection presences (pointages géolocalisé·¶s)
+    match /presences/{presenceId} {
+      allow read: if isAuthenticated();
+      // Un employé·¶ peut créer son propre pointage
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if getUserRole() in ['admin', 'manager'];
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection conges (demandes de congé·¶s)
+    match /conges/{congeId} {
+      allow read: if isAuthenticated();
+      // Un employé·¶ peut créer sa propre demande
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if getUserRole() in ['admin', 'manager'] || (getUserRole() == 'employee' && request.resource.data.userId == request.auth.uid);
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection paie (bulletins de salaire)
+    match /paie/{paieId} {
+      allow read: if getUserRole() in ['admin', 'manager'] || (getUserRole() == 'employee' && request.auth.uid == resource.data.userId);
+      allow create, update: if getUserRole() in ['admin', 'manager'];
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection documents
+    match /documents/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update: if getUserRole() in ['admin', 'manager'];
+      allow delete: if getUserRole() == 'admin';
+    }
+
+    // Collection notifications
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated();
+      allow create: if getUserRole() in ['admin', 'manager'];
+      allow update, delete: if getUserRole() == 'admin';
+    }
+
+    // Collection audit (logs d'activité·¶s)
+    match /audit/{auditId} {
+      allow read: if getUserRole() == 'admin';
+      allow create: if isAuthenticated();
+      allow update, delete: if false; // logs immuables
+    }
+  }
+}
