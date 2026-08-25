@@ -13,7 +13,7 @@
     "seed": "bun run scripts/seed.ts"
   },
   "dependencies": {
-    "@tanstack/devtools-vite": "^1.96.0",
+    "@tanstack/devtools-vite": "^1.100.0",
     "@tanstack/react-router": "^1.97.0",
     "@tanstack/react-start": "^1.97.0",
     "@tanstack/react-query": "^5.66.0",
