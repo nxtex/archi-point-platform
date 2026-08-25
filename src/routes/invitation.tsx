@@ -3,20 +3,20 @@ import { ArrowRight, BadgeCheck, KeyRound, ShieldCheck, UserRoundPlus } from "lu
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { serverTimestamp, doc, setDoc } from "firebase/firestore";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { findInvitation, invitationStatus, saveInvitation, type Invitation } from "@/data/accounts";
+import { getFirebaseInvitation, acceptFirebaseInvitation, invitationStatus, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/invitation")({ component: InvitationPage });
 
 function InvitationPage() {
-  const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const [invitation, setInvitation] = useState<FirebaseInvitation | null>(null);
   const [checked, setChecked] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
@@ -28,11 +28,18 @@ function InvitationPage() {
   const { user } = useAuth();
 
   useEffect(() => {
+    let active = true;
     const token = new URLSearchParams(window.location.search).get("token") ?? "";
-    const found = token ? findInvitation(token) : null;
-    setInvitation(found);
-    if (found) setDisplayName(found.employeeName);
-    setChecked(true);
+    if (!token) { setChecked(true); return; }
+    void getFirebaseInvitation(token)
+      .then((found) => {
+        if (!active) return;
+        setInvitation(found);
+        if (found) setDisplayName(found.employeeName);
+      })
+      .catch(() => { if (active) toast.error("Impossible de charger cette invitation."); })
+      .finally(() => { if (active) setChecked(true); });
+    return () => { active = false; };
   }, []);
 
   const status = invitation ? invitationStatus(invitation) : null;
@@ -57,19 +64,19 @@ function InvitationPage() {
         email: invitation.email,
         displayName: name,
         photoURL,
-        organizationId: invitation.employeeId ? `legacy-${invitation.employeeId}` : "default",
-        employeeId: invitation.employeeId,
+        organizationId: invitation.organizationId,
+        employeeId: invitation.employeeId || null,
         role: invitation.role === "Direction" ? "admin" : invitation.role === "Employé" || invitation.role === "Consultation" ? "employee" : "manager",
         phone: phone.trim(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      saveInvitation({ ...invitation, acceptedAt: new Date().toISOString() });
+      await acceptFirebaseInvitation(invitation.token, credential.user.uid);
       toast.success("Compte créé", { description: `Bienvenue ${name}.` });
-      if (!user) await navigate({ to: "/login", replace: true }); else await navigate({ to: "/", replace: true });
+      await navigate({ to: "/", replace: true });
     } catch (error) {
       const code = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
-      const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
+      const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "Cette invitation ne peut plus être utilisée." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
       toast.error(message);
     } finally {
       setBusy(false);
@@ -81,7 +88,7 @@ function InvitationPage() {
       <div className="w-full max-w-lg">
         <div className="mb-8 flex justify-center"><Logo /></div>
         <div className="surface-panel rule-grid p-7">
-          {!checked ? <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></div> : !invitation || !usable ? <div className="py-4 text-center"><h1 className="text-display text-2xl">Invitation indisponible</h1><p className="mt-3 text-sm text-muted-foreground">{!invitation ? "Ce lien est invalide ou a été révoqué." : status === "acceptée" ? "Ce lien a déjà servi à créer un compte." : "Ce lien a expiré."}</p><Button asChild className="mt-6"><Link to="/login">Aller à la connexion</Link></Button></div> : <>
+          {!checked ? <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></div> : !invitation || !usable ? <div className="py-4 text-center"><h1 className="text-display text-2xl">Invitation indisponible</h1><p className="mt-3 text-sm text-muted-foreground">{!invitation ? "Ce lien est invalide ou introuvable." : status === "acceptée" ? "Ce lien a déjà servi à créer un compte." : status === "révoquée" ? "Cette invitation a été révoquée." : "Ce lien a expiré."}</p><Button asChild className="mt-6"><Link to="/login">Aller à la connexion</Link></Button></div> : <>
             <p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">Invitation Archimed</p>
             <h1 className="mt-2 text-display text-2xl">Bienvenue, {invitation.employeeName}</h1>
             <p className="mt-2 text-sm text-muted-foreground">Définissez votre mot de passe et complétez votre profil. Accès : {invitation.role}.</p>
