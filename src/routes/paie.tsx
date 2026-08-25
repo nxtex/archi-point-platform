@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useEmployees, usePayroll } from "@/data/hooks";
 import { matches } from "@/lib/search";
 import { useAuth } from "@/lib/auth";
+import { buildReportPdf } from "@/lib/pdf";
 import { useSettings } from "@/lib/settings";
 
 export const Route = createFileRoute("/paie")({
@@ -78,6 +79,8 @@ function Page() {
     [rows],
   );
 
+  const monthLabel = months.find((m) => m.value === month)?.label ?? month;
+
   const money = (value: number) =>
     `${Math.round(value).toLocaleString("fr-FR")} ${settings.currency}`;
 
@@ -107,36 +110,108 @@ function Page() {
   }
 
   async function exportPdf() {
-    const { jsPDF } = await import("jspdf");
-    const doc = new jsPDF({ unit: "pt", format: "a4" });
-    doc.setFontSize(17);
-    doc.text("ArchiPoint. — Journal de paie", 40, 50);
-    doc.setFontSize(10);
-    doc.text(`Période : ${month} · ${rows.length} collaborateurs · Net total ${money(totals.net)}`, 40, 70);
-    let y = 100;
-    doc.text("Collaborateur", 40, y);
-    doc.text("Heures", 260, y);
-    doc.text("H. supp.", 330, y);
-    doc.text("Retenues", 410, y);
-    doc.text("Net", 500, y);
-    y += 10;
-    doc.line(40, y, 555, y);
-    y += 18;
-    rows.forEach((l) => {
-      if (y > 780) {
-        doc.addPage();
-        y = 60;
-      }
-      doc.text(l.name, 40, y);
-      doc.text(String(l.regularHours), 260, y);
-      doc.text(String(l.overtimeHours), 330, y);
-      doc.text(String(l.deduction), 410, y);
-      doc.text(String(l.netPay), 500, y);
-      y += 16;
+    await buildReportPdf({
+      fileName: `archipoint-journal-paie-${month}.pdf`,
+      title: "Journal de paie",
+      subtitle: `Période ${monthLabel} · ${rows.length} collaborateurs`,
+      meta: [
+        { label: "Période", value: monthLabel },
+        { label: "Net total", value: money(totals.net) },
+        { label: "Taux horaire", value: `${settings.hourlyRate} ${settings.currency}/h` },
+        { label: "Établi par", value: user?.name ?? "ArchiPoint." },
+      ],
+      cover: true,
+      landscape: true,
+      sections: [
+        {
+          title: "Récapitulatif mensuel",
+          subtitle: "Heures, retenues et net à payer par collaborateur",
+          kpis: [
+            { label: "Net total", value: money(totals.net) },
+            { label: "Heures régulières", value: `${Math.round(totals.hours)} h` },
+            { label: "Heures supp.", value: `${Math.round(totals.overtime)} h` },
+            { label: "Retenues", value: money(totals.deduction) },
+          ],
+          columns: [
+            { header: "Collaborateur", width: 2.2 },
+            { header: "Pôle", width: 1.2 },
+            { header: "Jours", align: "right" },
+            { header: "Heures", align: "right" },
+            { header: "H. supp.", align: "right" },
+            { header: "Retenues", width: 1.3, align: "right" },
+            { header: "Net à payer", width: 1.4, align: "right" },
+          ],
+          rows: rows.map((l) => [
+            l.name,
+            l.department,
+            String(l.days),
+            String(l.regularHours),
+            String(l.overtimeHours),
+            money(l.deduction),
+            money(l.netPay),
+          ]),
+          emptyLabel: "Aucune ligne de paie sur la période.",
+        },
+      ],
     });
-    doc.save(`archipoint-paie-${month}.pdf`);
-    toast.success("Bulletin récapitulatif généré");
+    toast.success("Journal de paie généré");
   }
+
+  /** Bulletin de paie individuel (une page par collaborateur). */
+  async function payslip(line: (typeof rows)[number]) {
+    await buildReportPdf({
+      fileName: `archipoint-bulletin-${line.employeeNumber}-${month}.pdf`,
+      title: `Bulletin de paie — ${line.name}`,
+      subtitle: `${line.department} · ${line.contract} · Période ${monthLabel}`,
+      meta: [
+        { label: "Matricule", value: line.employeeNumber },
+        { label: "Période", value: monthLabel },
+        { label: "Net à payer", value: money(line.netPay) },
+        { label: "Émis par", value: user?.name ?? "ArchiPoint." },
+      ],
+      cover: true,
+      sections: [
+        {
+          title: "Temps de travail",
+          subtitle: "Données issues des pointages validés",
+          kpis: [
+            { label: "Jours travaillés", value: String(line.days) },
+            { label: "Heures régulières", value: `${line.regularHours} h` },
+            { label: "Heures supp.", value: `${line.overtimeHours} h` },
+            { label: "Retards cumulés", value: `${line.lateMinutes} min` },
+          ],
+          columns: [
+            { header: "Rubrique", width: 2.4 },
+            { header: "Base", width: 1.2, align: "right" },
+            { header: "Taux", width: 1.2, align: "right" },
+            { header: "Montant", width: 1.3, align: "right" },
+          ],
+          rows: [
+            [
+              "Salaire de base",
+              `${line.regularHours} h`,
+              `${settings.hourlyRate} ${settings.currency}`,
+              money(line.basePay),
+            ],
+            [
+              "Heures supplémentaires",
+              `${line.overtimeHours} h`,
+              `x${settings.overtimeMultiplier}`,
+              money(line.overtimePay),
+            ],
+            ["Retenues (retards / absences)", `${line.absenceDays} j`, "—", `-${money(line.deduction)}`],
+            ["Net à payer", "—", "—", money(line.netPay)],
+          ],
+          notes: [
+            `Pause de ${settings.pauseMinutes} min déduite par journée travaillée.`,
+            "Document généré automatiquement par ArchiPoint. — à valider par la Direction avant règlement.",
+          ],
+        },
+      ],
+    });
+    toast.success("Bulletin individuel généré", { description: line.name });
+  }
+
 
   return (
     <div className="space-y-8">
@@ -228,6 +303,7 @@ function Page() {
                   <th className="px-5 py-3 font-normal">Retards</th>
                   <th className="px-5 py-3 font-normal">Retenues</th>
                   <th className="px-5 py-3 font-normal">Net à payer</th>
+                  <th className="px-5 py-3 text-right font-normal">Bulletin</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -244,6 +320,17 @@ function Page() {
                     <td className="px-5 py-3 tabular-nums text-muted-foreground">{l.lateMinutes} min</td>
                     <td className="px-5 py-3 tabular-nums text-destructive">-{money(l.deduction)}</td>
                     <td className="px-5 py-3 font-medium tabular-nums">{money(l.netPay)}</td>
+                    <td className="px-5 py-3 text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11"
+                        onClick={() => void payslip(l)}
+                        aria-label={`Bulletin de paie de ${l.name}`}
+                      >
+                        <FileText className="size-4" /> Bulletin
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

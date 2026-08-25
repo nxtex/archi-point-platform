@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
+import { Route as CongesRouteImport } from './routes/conges'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as ImportsRouteImport } from './routes/imports'
@@ -24,6 +25,7 @@ import { Route as PaieRouteImport } from './routes/paie'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as PointeuseRouteImport } from './routes/pointeuse'
 import { Route as PresencesRouteImport } from './routes/presences'
+import { Route as ProfilRouteImport } from './routes/profil'
 import { Route as ProjetsRouteImport } from './routes/projets'
 import { Route as RapportsRouteImport } from './routes/rapports'
 import { Route as TachesRouteImport } from './routes/taches'
@@ -48,6 +50,11 @@ const CalendrierRoute = CalendrierRouteImport.update({
 const ChantiersRoute = ChantiersRouteImport.update({
   id: '/chantiers',
   path: '/chantiers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CongesRoute = CongesRouteImport.update({
+  id: '/conges',
+  path: '/conges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -105,6 +112,11 @@ const PresencesRoute = PresencesRouteImport.update({
   path: '/presences',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfilRoute = ProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetsRoute = ProjetsRouteImport.update({
   id: '/projets',
   path: '/projets',
@@ -136,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
@@ -147,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
+  '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
@@ -158,6 +172,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
@@ -169,6 +184,7 @@ export interface FileRoutesByTo {
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
+  '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
@@ -181,6 +197,7 @@ export interface FileRoutesById {
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
   '/chantiers': typeof ChantiersRoute
+  '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
   '/imports': typeof ImportsRoute
@@ -192,6 +209,7 @@ export interface FileRoutesById {
   '/parametres': typeof ParametresRoute
   '/pointeuse': typeof PointeuseRoute
   '/presences': typeof PresencesRoute
+  '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
@@ -205,6 +223,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/conges'
     | '/documents'
     | '/exports'
     | '/imports'
@@ -216,6 +235,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/pointeuse'
     | '/presences'
+    | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
@@ -227,6 +247,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/conges'
     | '/documents'
     | '/exports'
     | '/imports'
@@ -238,6 +259,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/pointeuse'
     | '/presences'
+    | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
@@ -249,6 +271,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/calendrier'
     | '/chantiers'
+    | '/conges'
     | '/documents'
     | '/exports'
     | '/imports'
@@ -260,6 +283,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/pointeuse'
     | '/presences'
+    | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
@@ -272,6 +296,7 @@ export interface RootRouteChildren {
   AuditRoute: typeof AuditRoute
   CalendrierRoute: typeof CalendrierRoute
   ChantiersRoute: typeof ChantiersRoute
+  CongesRoute: typeof CongesRoute
   DocumentsRoute: typeof DocumentsRoute
   ExportsRoute: typeof ExportsRoute
   ImportsRoute: typeof ImportsRoute
@@ -283,6 +308,7 @@ export interface RootRouteChildren {
   ParametresRoute: typeof ParametresRoute
   PointeuseRoute: typeof PointeuseRoute
   PresencesRoute: typeof PresencesRoute
+  ProfilRoute: typeof ProfilRoute
   ProjetsRoute: typeof ProjetsRoute
   RapportsRoute: typeof RapportsRoute
   TachesRoute: typeof TachesRoute
@@ -318,6 +344,13 @@ declare module '@tanstack/react-router' {
       path: '/chantiers'
       fullPath: '/chantiers'
       preLoaderRoute: typeof ChantiersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conges': {
+      id: '/conges'
+      path: '/conges'
+      fullPath: '/conges'
+      preLoaderRoute: typeof CongesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -397,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PresencesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profil': {
+      id: '/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof ProfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projets': {
       id: '/projets'
       path: '/projets'
@@ -440,6 +480,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditRoute: AuditRoute,
   CalendrierRoute: CalendrierRoute,
   ChantiersRoute: ChantiersRoute,
+  CongesRoute: CongesRoute,
   DocumentsRoute: DocumentsRoute,
   ExportsRoute: ExportsRoute,
   ImportsRoute: ImportsRoute,
@@ -451,6 +492,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParametresRoute: ParametresRoute,
   PointeuseRoute: PointeuseRoute,
   PresencesRoute: PresencesRoute,
+  ProfilRoute: ProfilRoute,
   ProjetsRoute: ProjetsRoute,
   RapportsRoute: RapportsRoute,
   TachesRoute: TachesRoute,

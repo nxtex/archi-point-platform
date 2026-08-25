@@ -1,19 +1,9 @@
-import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ARCHI_IMAGES } from "@/data/demo";
@@ -56,7 +46,6 @@ export function ProjectDialog({
   project,
   open,
   onOpenChange,
-  trigger,
 }: {
   project?: Project | null;
   open: boolean;
@@ -75,8 +64,7 @@ export function ProjectDialog({
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
+  function submit() {
     if (!form.name.trim()) {
       toast.error("L'intitulé du projet est obligatoire");
       return;
@@ -96,37 +84,48 @@ export function ProjectDialog({
     );
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {trigger}
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{project ? "Modifier le projet" : "Nouveau projet"}</DialogTitle>
-          <DialogDescription>
-            Renseignez la fiche mission : code, lot, maître d'ouvrage, avancement et montants.
-          </DialogDescription>
-        </DialogHeader>
+  const money = (value: number) => `${value.toLocaleString("fr-FR")} DZD`;
 
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="p-name">Intitulé du projet</Label>
+  const steps: WizardStep[] = [
+    {
+      key: "identite",
+      label: "Identification",
+      hint: "Intitulé, code interne, lot et localisation de l'opération.",
+      content: (
+        <>
+          <Field label="Intitulé du projet" htmlFor="p-name" full>
             <Input id="p-name" value={form.name} onChange={(e) => set("name", e.target.value)} required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-code">Code</Label>
+          </Field>
+          <Field label="Code" htmlFor="p-code">
             <Input
               id="p-code"
               type="number"
               value={form.code}
               onChange={(e) => set("code", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-lot">Lot</Label>
+          </Field>
+          <Field label="Lot" htmlFor="p-lot">
             <Input id="p-lot" value={form.lot} onChange={(e) => set("lot", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>Mission</Label>
+          </Field>
+          <Field label="Localisation" htmlFor="p-loc">
+            <Input id="p-loc" value={form.location} onChange={(e) => set("location", e.target.value)} />
+          </Field>
+          <Field label="Maître d'ouvrage" htmlFor="p-owner">
+            <Input id="p-owner" value={form.owner} onChange={(e) => set("owner", e.target.value)} />
+          </Field>
+          <Field label="Chef de projet" htmlFor="p-manager" full>
+            <Input id="p-manager" value={form.manager} onChange={(e) => set("manager", e.target.value)} />
+          </Field>
+        </>
+      ),
+    },
+    {
+      key: "mission",
+      label: "Mission et phase",
+      hint: "Type de mission, phase d'avancement et priorité de production.",
+      content: (
+        <>
+          <Field label="Mission">
             <Select value={form.mission} onValueChange={(v) => set("mission", v as Project["mission"])}>
               <SelectTrigger>
                 <SelectValue />
@@ -136,9 +135,8 @@ export function ProjectDialog({
                 <SelectItem value="B">Mission B — suivi</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Phase</Label>
+          </Field>
+          <Field label="Phase">
             <Select value={form.status} onValueChange={(v) => set("status", v as Project["status"])}>
               <SelectTrigger>
                 <SelectValue />
@@ -150,9 +148,8 @@ export function ProjectDialog({
                 <SelectItem value="livré">Livré</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Priorité</Label>
+          </Field>
+          <Field label="Priorité">
             <Select value={form.priority} onValueChange={(v) => set("priority", v as Project["priority"])}>
               <SelectTrigger>
                 <SelectValue />
@@ -165,42 +162,34 @@ export function ProjectDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-loc">Localisation</Label>
-            <Input id="p-loc" value={form.location} onChange={(e) => set("location", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-owner">Maître d'ouvrage</Label>
-            <Input id="p-owner" value={form.owner} onChange={(e) => set("owner", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-manager">Chef de projet</Label>
-            <Input id="p-manager" value={form.manager} onChange={(e) => set("manager", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-ods">Date ODS</Label>
+          </Field>
+          <Field label="Date ODS" htmlFor="p-ods">
             <Input id="p-ods" type="date" value={form.odsDate} onChange={(e) => set("odsDate", e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-deposit">Prochain dépôt</Label>
-            <Input
-              id="p-deposit"
-              value={form.nextDeposit}
-              onChange={(e) => set("nextDeposit", e.target.value)}
-              placeholder="APS, APD, dossier d'exécution…"
-            />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="p-current">Mission en cours</Label>
+          </Field>
+          <Field label="Mission en cours" htmlFor="p-current" full>
             <Input
               id="p-current"
               value={form.currentMission}
               onChange={(e) => set("currentMission", e.target.value)}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-mrate">Taux mission (%)</Label>
+          </Field>
+          <Field label="Prochain dépôt" htmlFor="p-deposit" full hint="APS, APD, dossier d'exécution…">
+            <Input
+              id="p-deposit"
+              value={form.nextDeposit}
+              onChange={(e) => set("nextDeposit", e.target.value)}
+            />
+          </Field>
+        </>
+      ),
+    },
+    {
+      key: "montants",
+      label: "Montants et avancement",
+      hint: "Taux d'avancement et montants contractuels du projet.",
+      content: (
+        <>
+          <Field label="Taux mission (%)" htmlFor="p-mrate">
             <Input
               id="p-mrate"
               type="number"
@@ -210,9 +199,8 @@ export function ProjectDialog({
               value={Number((form.missionRate * 100).toFixed(1))}
               onChange={(e) => set("missionRate", Number(e.target.value) / 100)}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-grate">Taux global (%)</Label>
+          </Field>
+          <Field label="Taux global (%)" htmlFor="p-grate" hint="Détermine l'avancement affiché sur la fiche projet.">
             <Input
               id="p-grate"
               type="number"
@@ -222,9 +210,8 @@ export function ProjectDialog({
               value={Number((form.globalRate * 100).toFixed(1))}
               onChange={(e) => set("globalRate", Number(e.target.value) / 100)}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-budget">Montant du contrat HT (DZD)</Label>
+          </Field>
+          <Field label="Montant du contrat HT" htmlFor="p-budget" hint={money(form.budget)}>
             <Input
               id="p-budget"
               type="number"
@@ -232,9 +219,8 @@ export function ProjectDialog({
               value={form.budget}
               onChange={(e) => set("budget", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-month">Réalisé dans le mois (DZD)</Label>
+          </Field>
+          <Field label="Réalisé dans le mois" htmlFor="p-month" hint={money(form.monthDone)}>
             <Input
               id="p-month"
               type="number"
@@ -242,9 +228,8 @@ export function ProjectDialog({
               value={form.monthDone}
               onChange={(e) => set("monthDone", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-next">Prévisionnel mois prochain (DZD)</Label>
+          </Field>
+          <Field label="Prévisionnel mois prochain" htmlFor="p-next" hint={money(form.nextMonth)}>
             <Input
               id="p-next"
               type="number"
@@ -252,35 +237,71 @@ export function ProjectDialog({
               value={form.nextMonth}
               onChange={(e) => set("nextMonth", Number(e.target.value))}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="p-due">Échéance</Label>
-            <Input id="p-due" type="date" value={form.dueAt.slice(0, 10)} onChange={(e) => set("dueAt", e.target.value)} />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="p-obs">Observations</Label>
+          </Field>
+          <Field label="Échéance" htmlFor="p-due">
+            <Input
+              id="p-due"
+              type="date"
+              value={form.dueAt.slice(0, 10)}
+              onChange={(e) => set("dueAt", e.target.value)}
+            />
+          </Field>
+        </>
+      ),
+    },
+    {
+      key: "suivi",
+      label: "Observations et visuel",
+      hint: "Notes de suivi et image de couverture affichée sur la fiche.",
+      content: (
+        <>
+          <Field label="Observations" htmlFor="p-obs" full>
             <Textarea
               id="p-obs"
-              rows={3}
+              rows={5}
               value={form.observations}
               onChange={(e) => set("observations", e.target.value)}
             />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="p-img">Visuel (URL)</Label>
+          </Field>
+          <Field label="Visuel (URL)" htmlFor="p-img" full>
             <Input id="p-img" value={form.image} onChange={(e) => set("image", e.target.value)} />
-          </div>
+          </Field>
+          {form.image && (
+            <div className="sm:col-span-2">
+              <img
+                src={form.image}
+                alt=""
+                className="aspect-video w-full rounded-xl border border-border object-cover"
+              />
+            </div>
+          )}
+        </>
+      ),
+    },
+  ];
 
-          <DialogFooter className="sm:col-span-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Annuler
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? <Loader2 className="size-4 animate-spin" /> : "Enregistrer"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+  return (
+    <FormWizard
+      open={open}
+      onOpenChange={onOpenChange}
+      eyebrow="Production"
+      title={project ? "Modifier le projet" : "Nouveau projet"}
+      description="Fiche mission complète : identification, phase, montants contractuels et suivi."
+      steps={steps}
+      submitLabel={project ? "Enregistrer les modifications" : "Créer le projet"}
+      pending={save.isPending}
+      onSubmit={submit}
+      aside={
+        <div className="rounded-xl border border-border bg-card p-3">
+          <p className="text-xs font-medium">{form.name || "Projet sans intitulé"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {form.lot || "Lot —"} · {form.location || "Localisation —"}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Avancement global {Math.round(form.globalRate * 100)} %
+          </p>
+        </div>
+      }
+    />
   );
 }

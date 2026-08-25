@@ -157,6 +157,8 @@ export interface AppSettings {
   currency: string;
   emailAlerts: boolean;
   weeklyReport: boolean;
+  /** Quota de congés annuels par collaborateur (jours ouvrables). */
+  annualLeaveDays: number;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -171,7 +173,50 @@ export const DEFAULT_SETTINGS: AppSettings = {
   currency: "DA",
   emailAlerts: true,
   weeklyReport: false,
+  annualLeaveDays: 30,
 };
+
+export const LEAVE_TYPES = [
+  "Congé annuel",
+  "Maladie",
+  "Sans solde",
+  "Récupération",
+  "Événement familial",
+] as const;
+
+export type LeaveType = (typeof LEAVE_TYPES)[number];
+
+export type LeaveStatus = "en attente" | "approuvé" | "refusé" | "annulé";
+
+/** Demande de congé ou d'absence justifiée. */
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: Department;
+  type: LeaveType;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: LeaveStatus;
+  createdAt: string;
+  decidedBy?: string | undefined;
+  decidedAt?: string | undefined;
+  decisionNote?: string | undefined;
+}
+
+/** Solde de congés d'un collaborateur pour l'année en cours. */
+export interface LeaveBalance {
+  employeeId: string;
+  employeeName: string;
+  department: Department;
+  quota: number;
+  taken: number;
+  pending: number;
+  remaining: number;
+}
+
 
 /** Ligne de paie simplifiée calculée depuis les pointages du mois. */
 export interface PayrollLine {

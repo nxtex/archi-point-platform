@@ -60,6 +60,10 @@ interface AuthState {
   signInAccount: (account: Account) => void;
   requestReset: (email: string) => Promise<void>;
   resetPassword: (input: { password: string; confirm: string }) => Promise<void>;
+  /** Met à jour le profil de la session courante (et le compte enregistré). */
+  updateProfile: (input: { name: string; photo: string }) => Promise<void>;
+  /** Change le mot de passe du compte connecté. */
+  changePassword: (input: { current: string; password: string; confirm: string }) => Promise<void>;
 }
 
 const STORAGE_KEY = "archipoint.session";
@@ -225,6 +229,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
             resolve();
           }, 600);
+        }),
+      updateProfile: ({ name, photo }) =>
+        new Promise<void>((resolve, reject) => {
+          setTimeout(() => {
+            if (!user) {
+              reject(new Error("Aucune session active."));
+              return;
+            }
+            if (name.trim().length < 2) {
+              reject(new Error("Le nom affiché est trop court."));
+              return;
+            }
+            const account = findAccount(user.email);
+            if (account) saveAccount({ ...account, name: name.trim(), photo });
+            persist({ ...user, name: name.trim(), photo: photo || AVATAR });
+            resolve();
+          }, 480);
+        }),
+      changePassword: ({ current, password, confirm }) =>
+        new Promise<void>((resolve, reject) => {
+          setTimeout(() => {
+            if (!user) {
+              reject(new Error("Aucune session active."));
+              return;
+            }
+            if (password.length < 8) {
+              reject(new Error("Le mot de passe doit contenir au moins 8 caractères."));
+              return;
+            }
+            if (password !== confirm) {
+              reject(new Error("Les deux mots de passe ne correspondent pas."));
+              return;
+            }
+            const account = findAccount(user.email);
+            if (!account) {
+              reject(new Error("Ce compte de démonstration n'a pas de mot de passe enregistré."));
+              return;
+            }
+            if (account.secret !== hashSecret(current)) {
+              reject(new Error("Mot de passe actuel incorrect."));
+              return;
+            }
+            saveAccount({ ...account, secret: hashSecret(password) });
+            resolve();
+          }, 620);
         }),
     }),
     [user, ready, signIn, persist],
