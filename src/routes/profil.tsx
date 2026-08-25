@@ -33,7 +33,7 @@ export const Route = createFileRoute("/profil")({
 
 function Page() {
   const { user, scope, updateProfile, changePassword } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { theme, toggle } = useTheme();
   const { data: employees } = useEmployees();
   const record = (employees ?? []).find((e) => e.id === user?.employeeId) ?? null;
 
@@ -176,7 +176,9 @@ function Page() {
                   type="button"
                   variant={theme === t ? "default" : "outline"}
                   className="min-h-11"
-                  onClick={() => setTheme(t)}
+                  onClick={() => {
+                    if (theme !== t) toggle();
+                  }}
                 >
                   {t === "light" ? "Clair" : "Sombre"}
                 </Button>
