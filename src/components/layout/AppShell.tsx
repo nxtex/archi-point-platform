@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   CalendarDays,
+  CalendarOff,
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
@@ -22,6 +23,7 @@ import {
   Settings,
   Sun,
   Upload,
+  UserCog,
   Users,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -71,6 +73,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: "/employes", label: "Employés", icon: Users, module: "employes" },
       { to: "/presences", label: "Présences", icon: ClipboardList, module: "presences" },
       { to: "/imports", label: "Import pointages", icon: Upload, module: "imports", permission: "write" },
+      { to: "/conges", label: "Congés", icon: CalendarOff, module: "conges" },
       { to: "/paie", label: "Paie", icon: Coins, module: "paie", permission: "read" },
     ],
   },
@@ -299,6 +302,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <DropdownMenuSeparator />
                     </>
                   )}
+                  <DropdownMenuItem onClick={() => navigate({ to: "/profil" })}>
+                    <UserCog className="size-4" /> Mon profil
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate({ to: "/parametres" })}>
                     <Settings className="size-4" /> Paramètres
                   </DropdownMenuItem>
