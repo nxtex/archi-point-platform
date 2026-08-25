@@ -67,7 +67,7 @@ export function pinIcon(options?: { color?: string; label?: string; pulse?: bool
     iconSize: [34, 44],
     iconAnchor: [17, 42],
     popupAnchor: [0, -38],
-    html = `
+    html: `
       <div class="ap-pin${pulse ? " ap-pin-pulse" : ""}" style="--pin:${color}">
         <svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true">
           <path d="M17 43C17 43 32 26.5 32 16.2C32 7.7 25.3 1 17 1S2 7.7 2 16.2C2 26.5 17 43 17 43Z"
