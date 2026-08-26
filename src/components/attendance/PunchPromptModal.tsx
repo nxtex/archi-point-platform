@@ -9,7 +9,7 @@ import { usePunches, useSites } from "@/data/hooks";
 import type { PunchEntry } from "@/data/types";
 import { useSettings } from "@/lib/settings";
 
-const ARRIVAL_START = 7 * 60;
+const ARRIVAL_START = 6 * 60;
 const ARRIVAL_END = 9 * 60;
 const DEPARTURE_START = 16 * 60;
 const DEPARTURE_END = 18 * 60;
