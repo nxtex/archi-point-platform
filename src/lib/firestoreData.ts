@@ -1,32 +1,18 @@
-import { collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
 import type { CalendarEvent, Employee, Project, Site, Task } from "@/data/types";
-
-function clean<T extends Record<string, unknown>>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function withOrg<T extends Record<string, unknown>>(data: T, organizationId: string) {
-  return clean({ ...data, organizationId });
-}
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
   return { ...(snapshot.data() as T), id: snapshot.id };
 }
 
 export async function listCollection<T>(db: Firestore, collectionName: string, organizationId: string): Promise<Array<T & { id: string }>> {
-  const ref = collection(db, collectionName);
-  const snap = await getDocs(query(ref, where("organizationId", "==", organizationId)));
-  return snap.docs.map((d) => fromDoc<T>(d));
+  const snap = await getDocs(query(collection(db, collectionName), where("organizationId", "==", organizationId)));
+  return snap.docs.map((item) => fromDoc<T>(item));
 }
 
-export async function getOrganizationScoped<T>(db: Firestore, collectionName: string, organizationId: string, id: string): Promise<(T & { id: string }) | null> {
-  const rows = await listCollection<T>(db, collectionName, organizationId);
-  return rows.find((row) => row.id === id) ?? null;
-}
-
-export async function upsertOrganizationDoc<T extends Record<string, unknown>>(db: Firestore, collectionName: string, item: T & { id: string }, organizationId: string) {
-  const { id, ...rest } = item;
-  await setDoc(doc(db, collectionName, id), withOrg(rest, organizationId), { merge: true });
+export async function upsertOrganizationDoc<T extends { id: string }>(db: Firestore, collectionName: string, organizationId: string, item: T) {
+  const { id, ...data } = item;
+  await setDoc(doc(db, collectionName, id), { ...data, organizationId }, { merge: true });
   return item;
 }
 
@@ -34,22 +20,20 @@ export async function removeOrganizationDoc(db: Firestore, collectionName: strin
   await deleteDoc(doc(db, collectionName, id));
 }
 
-export async function listProjects(db: Firestore, organizationId: string) { return listCollection<Project>(db, "projects", organizationId); }
-export async function listSites(db: Firestore, organizationId: string) { return listCollection<Site>(db, "sites", organizationId); }
-export async function listTasks(db: Firestore, organizationId: string) { return listCollection<Task>(db, "tasks", organizationId); }
-export async function listEmployees(db: Firestore, organizationId: string) { return listCollection<Employee>(db, "employees", organizationId); }
-export async function listEvents(db: Firestore, organizationId: string) { return listCollection<CalendarEvent>(db, "events", organizationId); }
+export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
+export const listSites = (db: Firestore, organizationId: string) => listCollection<Site>(db, "sites", organizationId);
+export const listTasks = (db: Firestore, organizationId: string) => listCollection<Task>(db, "tasks", organizationId);
+export const listEmployees = (db: Firestore, organizationId: string) => listCollection<Employee>(db, "employees", organizationId);
+export const listEvents = (db: Firestore, organizationId: string) => listCollection<CalendarEvent>(db, "events", organizationId);
 
-export async function saveProject(db: Firestore, organizationId: string, project: Project) { return upsertOrganizationDoc(db, "projects", project as unknown as Project & Record<string, unknown>, organizationId); }
-export async function saveSite(db: Firestore, organizationId: string, site: Site) { return upsertOrganizationDoc(db, "sites", site as unknown as Site & Record<string, unknown>, organizationId); }
-export async function saveTask(db: Firestore, organizationId: string, task: Task) { return upsertOrganizationDoc(db, "tasks", task as unknown as Task & Record<string, unknown>, organizationId); }
-export async function saveEmployeeRemote(db: Firestore, organizationId: string, employee: Employee) { return upsertOrganizationDoc(db, "employees", employee as unknown as Employee & Record<string, unknown>, organizationId); }
-export async function saveEventRemote(db: Firestore, organizationId: string, event: CalendarEvent) { return upsertOrganizationDoc(db, "events", event as unknown as CalendarEvent & Record<string, unknown>, organizationId); }
+export const saveProject = (db: Firestore, organizationId: string, item: Project) => upsertOrganizationDoc(db, "projects", organizationId, item);
+export const saveSite = (db: Firestore, organizationId: string, item: Site) => upsertOrganizationDoc(db, "sites", organizationId, item);
+export const saveTask = (db: Firestore, organizationId: string, item: Task) => upsertOrganizationDoc(db, "tasks", organizationId, item);
+export const saveEmployeeRemote = (db: Firestore, organizationId: string, item: Employee) => upsertOrganizationDoc(db, "employees", organizationId, item);
+export const saveEventRemote = (db: Firestore, organizationId: string, item: CalendarEvent) => upsertOrganizationDoc(db, "events", organizationId, item);
 
-export async function deleteProject(db: Firestore, id: string) { return removeOrganizationDoc(db, "projects", id); }
-export async function deleteSite(db: Firestore, id: string) { return removeOrganizationDoc(db, "sites", id); }
-export async function deleteTaskRemote(db: Firestore, id: string) { return removeOrganizationDoc(db, "tasks", id); }
-export async function deleteEmployeeRemote(db: Firestore, id: string) { return removeOrganizationDoc(db, "employees", id); }
-export async function deleteEventRemote(db: Firestore, id: string) { return removeOrganizationDoc(db, "events", id); }
-
-export function docTimestamp() { return serverTimestamp(); }
+export const deleteProject = (db: Firestore, id: string) => removeOrganizationDoc(db, "projects", id);
+export const deleteSite = (db: Firestore, id: string) => removeOrganizationDoc(db, "sites", id);
+export const deleteTaskRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "tasks", id);
+export const deleteEmployeeRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "employees", id);
+export const deleteEventRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "events", id);
