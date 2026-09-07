@@ -11,8 +11,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { initials } from "@/data/demo";
-import { invitationLink, invitationStatus } from "@/data/accounts";
+import { invitationStatus } from "@/data/accounts";
 import { useEmployees, useInvitations, useRevokeInvitation, useSites } from "@/data/hooks";
+import { invitationLink } from "@/lib/firebase-invitations";
 import { DEPARTMENTS, type Employee } from "@/data/types";
 import { useAuth } from "@/lib/auth";
 import { matches } from "@/lib/search";
@@ -122,7 +123,7 @@ function EmployeesPage() {
                         size="sm"
                         onClick={() => {
                           void navigator.clipboard
-                            .writeText(invitationLink(invitation.token))
+                            .writeText(invitationLink(invitation))
                             .then(() => toast.success("Lien d'inscription copié"))
                             .catch(() => toast.error("Copie impossible"));
                         }}
