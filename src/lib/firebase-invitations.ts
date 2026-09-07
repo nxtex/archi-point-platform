@@ -110,14 +110,11 @@ export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): 
   invitationCache.set(invitation.token, { ...invitation, revokedAt: new Date() });
 }
 
-/**
- * Generates a bearer link that contains the display data needed to render the
- * public signup page. The token remains the only trusted identifier; these
- * parameters are never used as authorization data.
- */
-export function invitationLink(invitationOrToken: FirebaseInvitation | string): string {
-  const invitation = typeof invitationOrToken === "string" ? invitationCache.get(invitationOrToken) : invitationOrToken;
+/** Generates a public signup link. The token is the trusted identifier; query data only bootstraps the public UI. */
+export function invitationLink(invitationOrToken: FirebaseInvitation | Invitation | string): string {
   const token = typeof invitationOrToken === "string" ? invitationOrToken : invitationOrToken.token;
+  const cached = invitationCache.get(token);
+  const invitation = cached ?? (typeof invitationOrToken === "string" ? null : invitationOrToken);
   const url = new URL(`${publicAppOrigin()}/invitation`);
   url.searchParams.set("token", token);
   if (invitation) {
@@ -125,7 +122,8 @@ export function invitationLink(invitationOrToken: FirebaseInvitation | string): 
     url.searchParams.set("email", invitation.email);
     url.searchParams.set("role", invitation.role);
     url.searchParams.set("employeeId", invitation.employeeId);
-    url.searchParams.set("organizationId", invitation.organizationId);
+    const organizationId = "organizationId" in invitation ? invitation.organizationId : "";
+    if (organizationId) url.searchParams.set("organizationId", organizationId);
   }
   return url.toString();
 }
