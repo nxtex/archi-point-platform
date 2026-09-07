@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData, type QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData, type Firestore, type QueryDocumentSnapshot } from "firebase/firestore";
 import { requireFirebase } from "@/lib/firebase";
 import type { Invitation } from "@/data/accounts";
 import type { Role } from "@/lib/auth";
@@ -36,6 +36,17 @@ function toInvitation(snapshot: QueryDocumentSnapshot<DocumentData>): FirebaseIn
   };
 }
 
+function publicAppOrigin(): string {
+  const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  if (configuredOrigin) return configuredOrigin;
+  if (typeof window === "undefined") return "";
+  const browserOrigin = window.location.origin;
+  if (/^https:\/\/archipoint-platform-(?!nxtexs-projects\.vercel\.app$).+\.vercel\.app$/i.test(browserOrigin)) {
+    return "https://archipoint-platform.vercel.app";
+  }
+  return browserOrigin;
+}
+
 export function invitationStatus(invitation: FirebaseInvitation): InvitationStatus {
   if (invitation.revokedAt) return "révoquée";
   if (invitation.acceptedAt) return "acceptée";
@@ -64,8 +75,12 @@ export async function createFirebaseInvitation(input: { employeeId: string; empl
   return toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
 }
 
-export async function listFirebaseInvitations(organizationId: string): Promise<FirebaseInvitation[]> {
-  const { db } = requireFirebase();
+export async function listFirebaseInvitations(organizationId: string): Promise<FirebaseInvitation[]>;
+export async function listFirebaseInvitations(db: Firestore, organizationId: string): Promise<FirebaseInvitation[]>;
+export async function listFirebaseInvitations(first: string | Firestore, second?: string): Promise<FirebaseInvitation[]> {
+  const db = typeof first === "string" ? requireFirebase().db : first;
+  const organizationId = typeof first === "string" ? first : second;
+  if (!organizationId) return [];
   const snapshot = await getDocs(query(collection(db, "invitations"), where("organizationId", "==", organizationId)));
   return snapshot.docs.map((item) => toInvitation(item)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
@@ -89,15 +104,11 @@ export async function acceptFirebaseInvitation(token: string, uid: string): Prom
 }
 
 export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): Promise<void> {
-  const { db } = requireFirebase();
-  await updateDoc(doc(db, "invitations", invitation.token), { revokedAt: serverTimestamp() });
+  await updateDoc(doc(requireFirebase().db, "invitations", invitation.token), { revokedAt: serverTimestamp() });
 }
 
 export function invitationLink(token: string): string {
-  const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
-  const browserOrigin = typeof window === "undefined" ? "" : window.location.origin;
-  const origin = configuredOrigin || browserOrigin;
-  return `${origin}/invitation?token=${encodeURIComponent(token)}`;
+  return `${publicAppOrigin()}/invitation?token=${encodeURIComponent(token)}`;
 }
 
 export function toLegacyInvitation(invitation: FirebaseInvitation): Invitation {

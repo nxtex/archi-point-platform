@@ -126,9 +126,19 @@ export function createInvitation(input: NewInvitation): Invitation {
   return invitation;
 }
 
+function publicAppOrigin(): string {
+  const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  if (configuredOrigin) return configuredOrigin;
+  if (typeof window === "undefined") return "";
+  const browserOrigin = window.location.origin;
+  if (/^https:\/\/archipoint-platform-(?!nxtexs-projects\.vercel\.app$).+\.vercel\.app$/i.test(browserOrigin)) {
+    return "https://archipoint-platform.vercel.app";
+  }
+  return browserOrigin;
+}
+
 export function invitationLink(token: string): string {
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  return `${origin}/invitation?token=${token}`;
+  return `${publicAppOrigin()}/invitation?token=${encodeURIComponent(token)}`;
 }
 
 export function invitationStatus(invitation: Invitation): "acceptée" | "expirée" | "en attente" {
