@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +23,6 @@ function InvitationPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -76,8 +75,11 @@ function InvitationPage() {
         role: accepted.role === "Direction" ? "admin" : accepted.role === "Employé" || accepted.role === "Consultation" ? "employee" : "manager",
         phone: phone.trim(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
+
       toast.success("Compte créé", { description: `Bienvenue ${name}.` });
-      await navigate({ to: "/", replace: true });
+      // Force a full app reload so the persisted Firebase session is picked up
+      // by the authenticated app shell immediately after signup.
+      window.location.replace("/");
     } catch (error) {
       const code = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
       const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "Cette invitation ne peut plus être utilisée. Vérifiez qu'elle est encore valide." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
