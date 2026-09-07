@@ -94,7 +94,9 @@ export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): 
 }
 
 export function invitationLink(token: string): string {
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  const browserOrigin = typeof window === "undefined" ? "" : window.location.origin;
+  const origin = configuredOrigin || browserOrigin;
   return `${origin}/invitation?token=${encodeURIComponent(token)}`;
 }
 
