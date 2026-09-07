@@ -110,16 +110,20 @@ export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): 
   invitationCache.set(invitation.token, { ...invitation, revokedAt: new Date() });
 }
 
-export function invitationLink(token: string): string {
+/** Generates a public signup link. The token is the trusted identifier; query data only bootstraps the public UI. */
+export function invitationLink(invitationOrToken: FirebaseInvitation | Invitation | string): string {
+  const token = typeof invitationOrToken === "string" ? invitationOrToken : invitationOrToken.token;
+  const cached = invitationCache.get(token);
+  const invitation = cached ?? (typeof invitationOrToken === "string" ? null : invitationOrToken);
   const url = new URL(`${publicAppOrigin()}/invitation`);
   url.searchParams.set("token", token);
-  const invitation = invitationCache.get(token);
   if (invitation) {
     url.searchParams.set("name", invitation.employeeName);
     url.searchParams.set("email", invitation.email);
     url.searchParams.set("role", invitation.role);
     url.searchParams.set("employeeId", invitation.employeeId);
-    url.searchParams.set("organizationId", invitation.organizationId);
+    const organizationId = "organizationId" in invitation ? invitation.organizationId : "";
+    if (organizationId) url.searchParams.set("organizationId", organizationId);
   }
   return url.toString();
 }
@@ -131,7 +135,10 @@ export function invitationFromLink(params: URLSearchParams): FirebaseInvitation 
   const role = params.get("role") as Role | null;
   const employeeId = params.get("employeeId")?.trim() ?? "";
   const organizationId = params.get("organizationId")?.trim() ?? "";
-  if (!token || !employeeName || !email || !role || !employeeId || !organizationId) return null;
+  // organizationId is intentionally optional here: it is not needed to render
+  // the public signup page and must never be trusted from the URL. The real
+  // Firestore invitation supplies it after Firebase Authentication succeeds.
+  if (!token || !employeeName || !email || !role || !employeeId) return null;
   return { token, employeeId, employeeName, email, role, organizationId, invitedBy: "", createdAt: new Date(), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), acceptedAt: null, revokedAt: null };
 }
 

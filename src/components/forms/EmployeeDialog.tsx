@@ -55,7 +55,7 @@ export function EmployeeDialog({ employee, open, onOpenChange }: { employee?: Em
       if (!wantsInvite) { toast.success(employee ? "Collaborateur mis à jour" : "Collaborateur créé", { description: `${form.firstName} ${form.lastName}` }); onOpenChange(false); return; }
       invite.mutate({ employee: form, role: accountRole, user: user?.name }, {
         onSuccess: (invitation) => {
-          const url = invitationLink(invitation.token);
+          const url = invitationLink(invitation);
           setLink(url);
           setSendingEmail(true);
           void sendInvitationEmail({ to: form.email, employeeName: `${form.firstName} ${form.lastName}`, inviterName: user?.name || "L'équipe ArchiPoint", role: accountRole, invitationUrl: url })
