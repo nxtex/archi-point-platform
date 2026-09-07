@@ -1,0 +1,1 @@
+Invitation links include non-authoritative display data so the public signup screen can render without an authenticated Firestore read. The token remains the trusted identifier and is validated against the Firestore invitation after authentication.
