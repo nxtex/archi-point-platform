@@ -110,10 +110,16 @@ export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): 
   invitationCache.set(invitation.token, { ...invitation, revokedAt: new Date() });
 }
 
-export function invitationLink(token: string): string {
+/**
+ * Generates a bearer link that contains the display data needed to render the
+ * public signup page. The token remains the only trusted identifier; these
+ * parameters are never used as authorization data.
+ */
+export function invitationLink(invitationOrToken: FirebaseInvitation | string): string {
+  const invitation = typeof invitationOrToken === "string" ? invitationCache.get(invitationOrToken) : invitationOrToken;
+  const token = typeof invitationOrToken === "string" ? invitationOrToken : invitationOrToken.token;
   const url = new URL(`${publicAppOrigin()}/invitation`);
   url.searchParams.set("token", token);
-  const invitation = invitationCache.get(token);
   if (invitation) {
     url.searchParams.set("name", invitation.employeeName);
     url.searchParams.set("email", invitation.email);
