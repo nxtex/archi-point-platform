@@ -135,7 +135,10 @@ export function invitationFromLink(params: URLSearchParams): FirebaseInvitation 
   const role = params.get("role") as Role | null;
   const employeeId = params.get("employeeId")?.trim() ?? "";
   const organizationId = params.get("organizationId")?.trim() ?? "";
-  if (!token || !employeeName || !email || !role || !employeeId || !organizationId) return null;
+  // organizationId is intentionally optional here: it is not needed to render
+  // the public signup page and must never be trusted from the URL. The real
+  // Firestore invitation supplies it after Firebase Authentication succeeds.
+  if (!token || !employeeName || !email || !role || !employeeId) return null;
   return { token, employeeId, employeeName, email, role, organizationId, invitedBy: "", createdAt: new Date(), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), acceptedAt: null, revokedAt: null };
 }
 
