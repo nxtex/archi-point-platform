@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getFirebaseInvitation, acceptFirebaseInvitation, invitationStatus, type FirebaseInvitation } from "@/lib/firebase-invitations";
+import { getFirebaseInvitation, acceptFirebaseInvitation, invitationFromLink, invitationStatus, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase } from "@/lib/firebase";
 
 export const Route = createFileRoute("/invitation")({ component: InvitationPage });
@@ -27,17 +27,26 @@ function InvitationPage() {
 
   useEffect(() => {
     let active = true;
-    const token = new URLSearchParams(window.location.search).get("token") ?? "";
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token") ?? "";
     if (!token) { setChecked(true); return; }
+
+    const fallback = invitationFromLink(params);
+    if (fallback) {
+      setInvitation(fallback);
+      setDisplayName(fallback.employeeName);
+    }
+
     void getFirebaseInvitation(token)
       .then((found) => {
         if (!active) return;
-        setInvitation(found);
-        if (found) setDisplayName(found.employeeName);
+        if (found) {
+          setInvitation(found);
+          setDisplayName(found.employeeName);
+        }
       })
       .catch((error) => {
-        console.error("[Invitation] load failed", error);
-        if (active) toast.error("Impossible de charger cette invitation.");
+        console.warn("[Invitation] Firestore read unavailable; using public invitation payload", error);
       })
       .finally(() => { if (active) setChecked(true); });
     return () => { active = false; };
@@ -57,18 +66,21 @@ function InvitationPage() {
       const name = displayName.trim() || invitation.employeeName;
       const photoURL = photo.trim() || null;
       await updateProfile(credential.user, { displayName: name, photoURL });
+
+      // Validate and accept the real Firestore invitation after authentication.
+      // This is the trusted source for organization, employee and role data.
+      const accepted = await acceptFirebaseInvitation(invitation.token, credential.user.uid);
       await setDoc(doc(db, "users", credential.user.uid), {
-        uid: credential.user.uid, email: invitation.email, displayName: name, photoURL,
-        organizationId: invitation.organizationId, employeeId: invitation.employeeId || null,
-        role: invitation.role === "Direction" ? "admin" : invitation.role === "Employé" || invitation.role === "Consultation" ? "employee" : "manager",
+        uid: credential.user.uid, email: accepted.email, displayName: name, photoURL,
+        organizationId: accepted.organizationId, employeeId: accepted.employeeId || null,
+        role: accepted.role === "Direction" ? "admin" : accepted.role === "Employé" || accepted.role === "Consultation" ? "employee" : "manager",
         phone: phone.trim(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
-      await acceptFirebaseInvitation(invitation.token, credential.user.uid);
       toast.success("Compte créé", { description: `Bienvenue ${name}.` });
       await navigate({ to: "/", replace: true });
     } catch (error) {
       const code = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
-      const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "Cette invitation ne peut plus être utilisée." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
+      const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "Cette invitation ne peut plus être utilisée. Vérifiez qu'elle est encore valide." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
       toast.error(message);
     } finally { setBusy(false); }
   }
