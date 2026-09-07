@@ -19,6 +19,8 @@ export interface FirebaseInvitation {
   revokedAt: Date | null;
 }
 
+const invitationCache = new Map<string, FirebaseInvitation>();
+
 function toInvitation(snapshot: QueryDocumentSnapshot<DocumentData>): FirebaseInvitation {
   const data = snapshot.data();
   return {
@@ -41,9 +43,7 @@ function publicAppOrigin(): string {
   if (configuredOrigin) return configuredOrigin;
   if (typeof window === "undefined") return "";
   const browserOrigin = window.location.origin;
-  if (/^https:\/\/archipoint-platform-(?!nxtexs-projects\.vercel\.app$).+\.vercel\.app$/i.test(browserOrigin)) {
-    return "https://archipoint-platform.vercel.app";
-  }
+  if (browserOrigin.endsWith(".vercel.app") && browserOrigin !== "https://archipoint-platform.vercel.app") return "https://archipoint-platform.vercel.app";
   return browserOrigin;
 }
 
@@ -58,21 +58,16 @@ export async function createFirebaseInvitation(input: { employeeId: string; empl
   const { db } = requireFirebase();
   const ref = doc(collection(db, "invitations"));
   await setDoc(ref, {
-    token: ref.id,
-    employeeId: input.employeeId,
-    employeeName: input.employeeName,
-    email: input.email.trim().toLowerCase(),
-    role: input.role,
-    organizationId: input.organizationId,
-    invitedBy: input.invitedBy,
-    createdAt: serverTimestamp(),
-    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    acceptedAt: null,
-    revokedAt: null,
+    token: ref.id, employeeId: input.employeeId, employeeName: input.employeeName,
+    email: input.email.trim().toLowerCase(), role: input.role, organizationId: input.organizationId,
+    invitedBy: input.invitedBy, createdAt: serverTimestamp(), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    acceptedAt: null, revokedAt: null,
   });
   const snapshot = await getDoc(ref);
   if (!snapshot.exists()) throw new Error("L'invitation n'a pas pu être créée.");
-  return toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
+  const invitation = toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
+  invitationCache.set(invitation.token, invitation);
+  return invitation;
 }
 
 export async function listFirebaseInvitations(organizationId: string): Promise<FirebaseInvitation[]>;
@@ -82,14 +77,19 @@ export async function listFirebaseInvitations(first: string | Firestore, second?
   const organizationId = typeof first === "string" ? first : second;
   if (!organizationId) return [];
   const snapshot = await getDocs(query(collection(db, "invitations"), where("organizationId", "==", organizationId)));
-  return snapshot.docs.map((item) => toInvitation(item)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const invitations = snapshot.docs.map((item) => toInvitation(item)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  invitations.forEach((invitation) => invitationCache.set(invitation.token, invitation));
+  return invitations;
 }
 
 export async function getFirebaseInvitation(token: string): Promise<FirebaseInvitation | null> {
   if (!token) return null;
   const { db } = requireFirebase();
   const snapshot = await getDoc(doc(db, "invitations", token));
-  return snapshot.exists() ? toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>) : null;
+  if (!snapshot.exists()) return null;
+  const invitation = toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
+  invitationCache.set(invitation.token, invitation);
+  return invitation;
 }
 
 export async function acceptFirebaseInvitation(token: string, uid: string): Promise<FirebaseInvitation> {
@@ -100,27 +100,41 @@ export async function acceptFirebaseInvitation(token: string, uid: string): Prom
   const invitation = toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
   if (invitationStatus(invitation) !== "en attente") throw new Error("Cette invitation n'est plus utilisable.");
   await updateDoc(ref, { acceptedAt: serverTimestamp(), acceptedUid: uid });
-  return { ...invitation, acceptedAt: new Date() };
+  const accepted = { ...invitation, acceptedAt: new Date() };
+  invitationCache.set(token, accepted);
+  return accepted;
 }
 
 export async function revokeFirebaseInvitation(invitation: FirebaseInvitation): Promise<void> {
   await updateDoc(doc(requireFirebase().db, "invitations", invitation.token), { revokedAt: serverTimestamp() });
+  invitationCache.set(invitation.token, { ...invitation, revokedAt: new Date() });
 }
 
 export function invitationLink(token: string): string {
-  return `${publicAppOrigin()}/invitation?token=${encodeURIComponent(token)}`;
+  const url = new URL(`${publicAppOrigin()}/invitation`);
+  url.searchParams.set("token", token);
+  const invitation = invitationCache.get(token);
+  if (invitation) {
+    url.searchParams.set("name", invitation.employeeName);
+    url.searchParams.set("email", invitation.email);
+    url.searchParams.set("role", invitation.role);
+    url.searchParams.set("employeeId", invitation.employeeId);
+    url.searchParams.set("organizationId", invitation.organizationId);
+  }
+  return url.toString();
+}
+
+export function invitationFromLink(params: URLSearchParams): FirebaseInvitation | null {
+  const token = params.get("token")?.trim() ?? "";
+  const employeeName = params.get("name")?.trim() ?? "";
+  const email = params.get("email")?.trim().toLowerCase() ?? "";
+  const role = params.get("role") as Role | null;
+  const employeeId = params.get("employeeId")?.trim() ?? "";
+  const organizationId = params.get("organizationId")?.trim() ?? "";
+  if (!token || !employeeName || !email || !role || !employeeId || !organizationId) return null;
+  return { token, employeeId, employeeName, email, role, organizationId, invitedBy: "", createdAt: new Date(), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), acceptedAt: null, revokedAt: null };
 }
 
 export function toLegacyInvitation(invitation: FirebaseInvitation): Invitation {
-  return {
-    token: invitation.token,
-    employeeId: invitation.employeeId,
-    employeeName: invitation.employeeName,
-    email: invitation.email,
-    role: invitation.role,
-    createdAt: invitation.createdAt.toISOString(),
-    expiresAt: invitation.expiresAt.toISOString(),
-    acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
-    invitedBy: invitation.invitedBy,
-  };
+  return { token: invitation.token, employeeId: invitation.employeeId, employeeName: invitation.employeeName, email: invitation.email, role: invitation.role, createdAt: invitation.createdAt.toISOString(), expiresAt: invitation.expiresAt.toISOString(), acceptedAt: invitation.acceptedAt?.toISOString() ?? null, invitedBy: invitation.invitedBy };
 }
