@@ -21,7 +21,6 @@ interface AuthState {
   signOut: () => Promise<void>;
   can: (permission: string) => boolean; canSee: (module: ModuleKey) => boolean; canManageAccounts: boolean;
   requestReset: (email: string) => Promise<void>;
-  resetPassword: (input: { password: string; confirm: string }) => Promise<void>;
   updateProfile: (input: { name: string; photo: string; phone?: string }) => Promise<void>;
   changePassword: (input: { current: string; password: string; confirm: string }) => Promise<void>;
 }
@@ -38,7 +37,7 @@ function errorMessage(error: unknown): string {
     "auth/too-many-requests": "Trop de tentatives. Réessayez plus tard.",
     "auth/email-already-in-use": "Cette adresse e-mail est déjà utilisée.",
     "auth/weak-password": "Le mot de passe choisi est trop faible.",
-    "auth/user-disabled": "Ce compte est désactivé. Contactez un administrateur.",
+    "auth/user-disabled": "Ce compte est désactivé. Contactez la Direction.",
     "auth/network-request-failed": "Impossible de joindre le service d'authentification. Vérifiez votre connexion.",
     "auth/requires-recent-login": "Pour cette action, reconnectez-vous puis réessayez.",
   };
@@ -70,10 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async ({ email, password }: { email: string; password: string }) => { if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré sur cet environnement."); try { const credential = await signInWithEmailAndPassword(requireFirebase().auth, email.trim(), password); const next = await profileFor(credential.user); currentSession = next; setUser(next); } catch (error) { throw new Error(errorMessage(error)); } }, []);
   const signOut = useCallback(async () => { try { if (firebaseConfigured) await firebaseSignOut(requireFirebase().auth); } finally { currentSession = null; setUser(null); } }, []);
   const requestReset = useCallback(async (email: string) => { if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré sur cet environnement."); try { await sendPasswordResetEmail(requireFirebase().auth, email.trim()); } catch (error) { if (errorCode(error) === "auth/invalid-email") throw new Error("Adresse e-mail invalide."); throw new Error("Impossible d'envoyer l'e-mail de réinitialisation."); } }, []);
-  const resetPassword = useCallback(async ({ password, confirm }: { password: string; confirm: string }) => { if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré sur cet environnement."); if (password.length < 8 || password !== confirm) throw new Error("Le mot de passe doit contenir au moins 8 caractères et les deux champs doivent correspondre."); const current = requireFirebase().auth.currentUser; if (!current) throw new Error("Aucune session active."); try { await updatePassword(current, password); } catch (error) { throw new Error(errorMessage(error)); } }, []);
   const updateProfile = useCallback(async ({ name, photo, phone }: { name: string; photo: string; phone?: string }) => { if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré sur cet environnement."); if (name.trim().length < 2) throw new Error("Le nom affiché est trop court."); const current = requireFirebase().auth.currentUser; if (!current) throw new Error("Aucune session active."); const { db } = requireFirebase(); const nextName = name.trim(); const nextPhoto = photo.trim() || null; await firebaseUpdateProfile(current, { displayName: nextName, photoURL: nextPhoto }); await updateDoc(doc(db, "users", current.uid), { displayName: nextName, photoURL: nextPhoto, ...(phone !== undefined ? { phone: phone.trim() } : {}), updatedAt: serverTimestamp() }); if (currentSession) { const next = { ...currentSession, name: nextName, photo: nextPhoto || AVATAR }; currentSession = next; setUser(next); } }, []);
   const changePassword = useCallback(async ({ current, password, confirm }: { current: string; password: string; confirm: string }) => { if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré sur cet environnement."); if (password.length < 8 || password !== confirm) throw new Error("Le mot de passe choisi doit contenir au moins 8 caractères et les deux champs doivent correspondre."); const firebaseUser = requireFirebase().auth.currentUser; if (!firebaseUser?.email) throw new Error("Aucune session active."); try { await reauthenticateWithCredential(firebaseUser, EmailAuthProvider.credential(firebaseUser.email, current)); await updatePassword(firebaseUser, password); } catch (error) { throw new Error(errorMessage(error)); } }, []);
-  const value = useMemo<AuthState>(() => ({ user, ready, firebaseConfigured, scope: dataScope(user?.role), signIn, signOut, can: (permission) => !!user && (PERMISSIONS[user.role] ?? []).includes(permission), canSee: (module) => canAccess(user?.role, module), canManageAccounts: canInvite(user?.role), requestReset, resetPassword, updateProfile, changePassword }), [user, ready, signIn, signOut, requestReset, resetPassword, updateProfile, changePassword]);
+  const value = useMemo<AuthState>(() => ({ user, ready, firebaseConfigured, scope: dataScope(user?.role), signIn, signOut, can: (permission) => !!user && (PERMISSIONS[user.role] ?? []).includes(permission), canSee: (module) => canAccess(user?.role, module), canManageAccounts: canInvite(user?.role), requestReset, updateProfile, changePassword }), [user, ready, signIn, signOut, requestReset, updateProfile, changePassword]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 export function useAuth() { const ctx = useContext(AuthContext); if (!ctx) throw new Error("useAuth doit être utilisé dans <AuthProvider>"); return ctx; }
