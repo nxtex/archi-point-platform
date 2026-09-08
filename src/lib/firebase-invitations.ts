@@ -77,7 +77,10 @@ export async function listFirebaseInvitations(first: string | Firestore, second?
   const organizationId = typeof first === "string" ? first : second;
   if (!organizationId) return [];
   const snapshot = await getDocs(query(collection(db, "invitations"), where("organizationId", "==", organizationId)));
-  const invitations = snapshot.docs.map((item) => toInvitation(item)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const invitations = snapshot.docs
+    .map((item) => toInvitation(item))
+    .filter((invitation) => invitationStatus(invitation) === "en attente")
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   invitations.forEach((invitation) => invitationCache.set(invitation.token, invitation));
   return invitations;
 }
