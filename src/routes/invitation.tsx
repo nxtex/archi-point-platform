@@ -29,24 +29,11 @@ function InvitationPage() {
     const params = new URLSearchParams(window.location.search);
     const token = params.get("token") ?? "";
     if (!token) { setChecked(true); return; }
-
     const fallback = invitationFromLink(params);
-    if (fallback) {
-      setInvitation(fallback);
-      setDisplayName(fallback.employeeName);
-    }
-
+    if (fallback) { setInvitation(fallback); setDisplayName(fallback.employeeName); }
     void getFirebaseInvitation(token)
-      .then((found) => {
-        if (!active) return;
-        if (found) {
-          setInvitation(found);
-          setDisplayName(found.employeeName);
-        }
-      })
-      .catch((error) => {
-        console.warn("[Invitation] Firestore read unavailable; using public invitation payload", error);
-      })
+      .then((found) => { if (!active) return; if (found) { setInvitation(found); setDisplayName(found.employeeName); } })
+      .catch((error) => { console.warn("[Invitation] Firestore read unavailable; using public invitation payload", error); })
       .finally(() => { if (active) setChecked(true); });
     return () => { active = false; };
   }, []);
@@ -65,20 +52,14 @@ function InvitationPage() {
       const name = displayName.trim() || invitation.employeeName;
       const photoURL = photo.trim() || null;
       await updateProfile(credential.user, { displayName: name, photoURL });
-
-      // Validate and accept the real Firestore invitation after authentication.
-      // This is the trusted source for organization, employee and role data.
       const accepted = await acceptFirebaseInvitation(invitation.token, credential.user.uid);
       await setDoc(doc(db, "users", credential.user.uid), {
         uid: credential.user.uid, email: accepted.email, displayName: name, photoURL,
         organizationId: accepted.organizationId, employeeId: accepted.employeeId || null,
-        role: accepted.role === "Direction" ? "admin" : accepted.role === "Employé" || accepted.role === "Consultation" ? "employee" : "manager",
+        role: accepted.role, invitationId: accepted.token,
         phone: phone.trim(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
-
       toast.success("Compte créé", { description: `Bienvenue ${name}.` });
-      // Force a full app reload so the persisted Firebase session is picked up
-      // by the authenticated app shell immediately after signup.
       window.location.replace("/");
     } catch (error) {
       const code = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
