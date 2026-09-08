@@ -16,7 +16,15 @@ service cloud.firestore {
         && request.resource.data.organizationId is string
         && request.resource.data.organizationId != ''
         && request.resource.data.role is string
-        && request.resource.data.role in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation'];
+        && request.resource.data.role in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation']
+        && request.resource.data.invitationId is string
+        && request.resource.data.invitationId != ''
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).exists()
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedUid == request.auth.uid
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedAt != null
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.organizationId == request.resource.data.organizationId
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role;
       allow update: if signedIn() && uid == request.auth.uid
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.role == resource.data.role;
