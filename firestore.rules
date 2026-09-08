@@ -25,18 +25,24 @@ service cloud.firestore {
     }
 
     match /invitations/{invitationId} {
-      // Invitation links are bearer links: possession of the token grants read access
-      // to the invitation so a new (anonymous) user can load the signup page.
       allow read: if true;
-      allow create: if manager() && request.resource.data.organizationId == organizationId()
+      allow create:
+        if manager()
+        && request.resource.data.organizationId == organizationId()
         && request.resource.data.invitedBy == request.auth.uid;
-      allow update: if (signedIn() && resource.data.organizationId == organizationId()
-          && request.resource.data.organizationId == resource.data.organizationId)
-        || (signedIn() && resource.data.email == request.auth.token.email
+      allow update:
+        if (
+          manager()
+          && resource.data.organizationId == organizationId()
+          && request.resource.data.organizationId == resource.data.organizationId
+        ) || (
+          signedIn()
+          && resource.data.email == request.auth.token.email
           && resource.data.acceptedAt == null
           && request.resource.data.acceptedAt != null
           && request.resource.data.acceptedUid == request.auth.uid
-          && request.resource.data.organizationId == resource.data.organizationId);
+          && request.resource.data.organizationId == resource.data.organizationId
+        );
       allow delete: if admin() && sameOrg(resource.data);
     }
 
