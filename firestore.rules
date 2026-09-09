@@ -7,6 +7,7 @@ service cloud.firestore {
     function role() { return userDoc().data.role; }
     function organizationId() { return userDoc().data.organizationId; }
     function sameOrg(resourceData) { return hasUserProfile() && resourceData.organizationId == organizationId(); }
+    function validRole(value) { return value is string && value in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation']; }
     function manager() { return hasUserProfile() && role() in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux']; }
     function admin() { return hasUserProfile() && role() == 'Direction'; }
 
@@ -15,8 +16,7 @@ service cloud.firestore {
       allow create: if signedIn() && uid == request.auth.uid
         && request.resource.data.organizationId is string
         && request.resource.data.organizationId != ''
-        && request.resource.data.role is string
-        && request.resource.data.role in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation']
+        && validRole(request.resource.data.role)
         && request.resource.data.invitationId is string
         && request.resource.data.invitationId != ''
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).exists()
@@ -31,34 +31,59 @@ service cloud.firestore {
       allow update: if admin()
         && resource.data.organizationId == organizationId()
         && request.resource.data.organizationId == resource.data.organizationId
-        && request.resource.data.role in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation'];
+        && validRole(request.resource.data.role);
       allow delete: if admin() && sameOrg(resource.data);
     }
 
     match /organizations/{orgId} {
       allow read: if signedIn() && orgId == organizationId();
-      allow create: if signedIn() && orgId == request.resource.id;
+      // Organization provisioning must happen outside the client rules path.
+      allow create: if false;
       allow update: if signedIn() && orgId == organizationId() && manager();
       allow delete: if false;
     }
 
     match /invitations/{invitationId} {
+      // Public read is required by the invitation landing page. The token is the document id;
+      // all sensitive account creation checks are enforced again after authentication.
       allow read: if true;
       allow create: if manager()
         && request.resource.data.organizationId == organizationId()
-        && request.resource.data.invitedBy == request.auth.uid;
-      allow update: if (
-          manager()
-          && resource.data.organizationId == organizationId()
-          && request.resource.data.organizationId == resource.data.organizationId
-        ) || (
-          signedIn()
-          && resource.data.email == request.auth.token.email
-          && resource.data.acceptedAt == null
-          && request.resource.data.acceptedAt != null
-          && request.resource.data.acceptedUid == request.auth.uid
-          && request.resource.data.organizationId == resource.data.organizationId
-        );
+        && request.resource.data.invitedBy == request.auth.uid
+        && validRole(request.resource.data.role)
+        && request.resource.data.email is string
+        && request.resource.data.email != ''
+        && request.resource.data.employeeId is string
+        && request.resource.data.employeeId != '';
+      // Managers can only mutate invitation lifecycle fields; identity, organization and role
+      // remain immutable so an accepted invitation cannot be repurposed.
+      allow update: if manager()
+        && resource.data.organizationId == organizationId()
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.employeeId == resource.data.employeeId
+        && request.resource.data.employeeName == resource.data.employeeName
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.invitedBy == resource.data.invitedBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.acceptedAt == resource.data.acceptedAt
+        && request.resource.data.acceptedUid == resource.data.acceptedUid;
+      // A recipient may consume only their own pending invitation and may only add acceptance data.
+      allow update: if signedIn()
+        && resource.data.email == request.auth.token.email
+        && resource.data.acceptedAt == null
+        && resource.data.revokedAt == null
+        && request.resource.data.acceptedAt != null
+        && request.resource.data.acceptedUid == request.auth.uid
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.employeeId == resource.data.employeeId
+        && request.resource.data.employeeName == resource.data.employeeName
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.invitedBy == resource.data.invitedBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && request.resource.data.revokedAt == resource.data.revokedAt;
       allow delete: if admin() && sameOrg(resource.data);
     }
 
