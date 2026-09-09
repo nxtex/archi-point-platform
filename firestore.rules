@@ -37,15 +37,12 @@ service cloud.firestore {
 
     match /organizations/{orgId} {
       allow read: if signedIn() && orgId == organizationId();
-      // Organization provisioning must happen outside the client rules path.
       allow create: if false;
       allow update: if signedIn() && orgId == organizationId() && manager();
       allow delete: if false;
     }
 
     match /invitations/{invitationId} {
-      // Public read is required by the invitation landing page. The token is the document id;
-      // all sensitive account creation checks are enforced again after authentication.
       allow read: if true;
       allow create: if manager()
         && request.resource.data.organizationId == organizationId()
@@ -55,19 +52,11 @@ service cloud.firestore {
         && request.resource.data.email != ''
         && request.resource.data.employeeId is string
         && request.resource.data.employeeId != '';
-      // Managers can only mutate invitation lifecycle fields; identity, organization and role
-      // remain immutable so an accepted invitation cannot be repurposed.
+      // Management can only revoke/change lifecycle state; identity, role and organization are immutable.
       allow update: if manager()
         && resource.data.organizationId == organizationId()
-        && request.resource.data.organizationId == resource.data.organizationId
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.employeeId == resource.data.employeeId
-        && request.resource.data.employeeName == resource.data.employeeName
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.invitedBy == resource.data.invitedBy
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.acceptedAt == resource.data.acceptedAt
-        && request.resource.data.acceptedUid == resource.data.acceptedUid;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+        && request.resource.data.revokedAt != null;
       // A recipient may consume only their own pending invitation and may only add acceptance data.
       allow update: if signedIn()
         && resource.data.email == request.auth.token.email
