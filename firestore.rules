@@ -9,6 +9,7 @@ service cloud.firestore {
     function sameOrg(resourceData) { return hasUserProfile() && resourceData.organizationId == organizationId(); }
     function validRole(value) { return value is string && value in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation']; }
     function manager() { return hasUserProfile() && role() in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux']; }
+    function hrManager() { return hasUserProfile() && role() in ['Direction', 'RH']; }
     function admin() { return hasUserProfile() && role() == 'Direction'; }
 
     match /users/{uid} {
@@ -52,12 +53,10 @@ service cloud.firestore {
         && request.resource.data.email != ''
         && request.resource.data.employeeId is string
         && request.resource.data.employeeId != '';
-      // Management can only revoke/change lifecycle state; identity, role and organization are immutable.
       allow update: if manager()
         && resource.data.organizationId == organizationId()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
         && request.resource.data.revokedAt != null;
-      // A recipient may consume only their own pending invitation and may only add acceptance data.
       allow update: if signedIn()
         && resource.data.email == request.auth.token.email
         && resource.data.acceptedAt == null
@@ -83,12 +82,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // RH domain: only Direction/RH may create, edit or remove employee records.
+    // Read remains organization-scoped; the application data-scope layer limits
+    // non-RH roles to their own employee record.
     match /employees/{id} {
       allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data)
+      allow create: if hrManager() && request.resource.data.organizationId == organizationId();
+      allow update: if hrManager() && sameOrg(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
+      allow delete: if hrManager() && sameOrg(resource.data);
     }
 
     match /projects/{id} {
