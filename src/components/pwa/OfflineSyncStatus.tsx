@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Cloud, CloudOff, RefreshCw } from "lucide-react";
+import { CloudOff, RefreshCw } from "lucide-react";
 import { waitForPendingWrites } from "firebase/firestore";
 import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
 
 type SyncState = "online" | "offline" | "syncing";
 
 export function OfflineSyncStatus() {
-  const [state, setState] = useState<SyncState>(() => (typeof navigator !== "undefined" && navigator.onLine ? "online" : "offline"));
+  const [state, setState] = useState<SyncState>(() =>
+    typeof navigator !== "undefined" && navigator.onLine ? "online" : "offline",
+  );
 
   useEffect(() => {
     if (!firebaseConfigured) return;
@@ -44,35 +46,27 @@ export function OfflineSyncStatus() {
     };
   }, []);
 
-  if (!firebaseConfigured) return null;
+  if (!firebaseConfigured || state === "online") return null;
 
-  const content = {
-    offline: {
-      icon: CloudOff,
-      label: "Hors ligne · modifications enregistrées",
-      className: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    },
-    syncing: {
-      icon: RefreshCw,
-      label: "Synchronisation avec Firebase…",
-      className: "border-primary/30 bg-primary/10 text-primary",
-    },
-    online: {
-      icon: Cloud,
-      label: "Synchronisé avec Firebase",
-      className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    },
-  }[state];
-
-  const Icon = content.icon;
+  if (state === "offline") {
+    return (
+      <div
+        aria-live="polite"
+        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-50 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-700 shadow-sm backdrop-blur-md dark:text-amber-300"
+      >
+        <CloudOff className="size-3.5" aria-hidden="true" />
+        <span>Hors ligne · les données seront synchronisées</span>
+      </div>
+    );
+  }
 
   return (
     <div
       aria-live="polite"
-      className={`fixed bottom-3 left-3 z-50 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md ${content.className}`}
+      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-50 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary shadow-sm backdrop-blur-md"
     >
-      <Icon className={`h-3.5 w-3.5 ${state === "syncing" ? "animate-spin" : ""}`} aria-hidden="true" />
-      <span>{content.label}</span>
+      <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
+      <span>Synchronisation en cours…</span>
     </div>
   );
 }
