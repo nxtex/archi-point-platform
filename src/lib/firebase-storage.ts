@@ -20,12 +20,12 @@ export function validateImage(file: File) {
   }
 }
 
-export async function uploadImage(file: File, path: string): Promise<string> {
+export async function uploadImage(file: File, path: string, organizationId?: string): Promise<string> {
   validateImage(file);
   if (!firebaseConfigured) throw new Error("Firebase Storage n'est pas configuré sur cet environnement.");
-  const session = readSession();
-  if (!session?.organizationId) throw new Error("Aucune organisation active pour enregistrer cette image.");
-  if (!path.startsWith(`organizations/${session.organizationId}/`)) throw new Error("Chemin Storage non autorisé.");
+  const orgId = organizationId?.trim() || readSession()?.organizationId;
+  if (!orgId) throw new Error("Aucune organisation active pour enregistrer cette image.");
+  if (!path.startsWith(`organizations/${orgId}/`)) throw new Error("Chemin Storage non autorisé.");
 
   const storage = requireFirebase().storage;
   const objectPath = `${path}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
@@ -33,7 +33,7 @@ export async function uploadImage(file: File, path: string): Promise<string> {
   await uploadBytes(objectRef, file, {
     contentType: file.type,
     cacheControl: "public,max-age=31536000,immutable",
-    customMetadata: { organizationId: session.organizationId },
+    customMetadata: { organizationId: orgId },
   });
   return getDownloadURL(objectRef);
 }
