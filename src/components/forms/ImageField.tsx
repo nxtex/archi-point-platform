@@ -13,6 +13,7 @@ export function ImageField({
   preview = "wide",
   hint,
   storagePath,
+  organizationId,
 }: {
   label: string;
   value: string;
@@ -20,6 +21,7 @@ export function ImageField({
   preview?: "wide" | "avatar";
   hint?: string;
   storagePath: string;
+  organizationId?: string | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -29,7 +31,7 @@ export function ImageField({
     if (!file) return;
     setUploading(true);
     try {
-      const url = await uploadImage(file, storagePath);
+      const url = await uploadImage(file, storagePath, organizationId ?? undefined);
       onChange(url);
       toast.success("Photo enregistrée", { description: "La photo est maintenant stockée dans Firebase." });
     } catch (error) {
@@ -60,9 +62,7 @@ export function ImageField({
           </Button>
         )}
       </div>
-      {value && (
-        <img src={value} alt="" className={cn("border border-border object-cover", preview === "avatar" ? "size-20 rounded-full" : "aspect-video w-full rounded-xl")} />
-      )}
+      {value && <img src={value} alt="" className={cn("border border-border object-cover", preview === "avatar" ? "size-20 rounded-full" : "aspect-video w-full rounded-xl")} />}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
