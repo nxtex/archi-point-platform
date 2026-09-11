@@ -26,7 +26,7 @@ export function OfflineSyncStatus() {
         const { db } = requireFirebase();
         await waitForPendingWrites(db);
       } catch {
-        // Network/auth errors are surfaced by the normal Firebase data hooks.
+        // Les erreurs réseau sont gérées par les flux de données habituels.
       } finally {
         if (!cancelled) setState(navigator.onLine ? "online" : "offline");
       }

@@ -271,3 +271,8 @@
   font-family: var(--font-sans);
 }
 
+/* Safe areas iPhone/iPad : les actions et fermetures restent accessibles. */
+.mobile-safe-dialog > button {
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+}

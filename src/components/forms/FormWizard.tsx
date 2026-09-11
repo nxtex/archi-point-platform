@@ -2,7 +2,7 @@ import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogTitle, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 export interface WizardStep {
@@ -53,16 +53,15 @@ export function FormWizard({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[92vh] sm:max-w-5xl sm:rounded-2xl sm:border"
+        className="mobile-safe-dialog flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[92vh] sm:max-w-5xl sm:rounded-2xl sm:border"
       >
-        <header className="flex shrink-0 items-start gap-3 border-b border-border px-4 py-4 pr-12 sm:px-6 sm:pr-14">
+        <header className="flex shrink-0 items-start gap-3 border-b border-border px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] pr-12 sm:px-6 sm:pb-4 sm:pt-4 sm:pr-14">
           <div className="min-w-0 flex-1">
             <p className="text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">{eyebrow}</p>
             <DialogTitle className="text-display mt-1 truncate text-xl sm:text-2xl">{title}</DialogTitle>
             <DialogDescription className="mt-1 line-clamp-2 text-xs sm:text-sm">{description}</DialogDescription>
           </div>
         </header>
-
 
         <form
           onSubmit={(event) => {
@@ -123,7 +122,7 @@ export function FormWizard({
               {aside && <div className="mt-4 hidden md:block">{aside}</div>}
             </nav>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-5">
               <div className="mx-auto max-w-2xl">
                 <h3 className="text-display text-lg">{step?.label}</h3>
                 {step?.hint && <p className="mt-1 text-sm text-muted-foreground">{step.hint}</p>}
@@ -132,7 +131,7 @@ export function FormWizard({
             </div>
           </div>
 
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-3 sm:px-6">
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-3">
             <p className="text-xs text-muted-foreground">
               Étape {index + 1} / {steps.length}
             </p>
