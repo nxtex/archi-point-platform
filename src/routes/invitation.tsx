@@ -1,16 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, BadgeCheck, ImagePlus, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { serverTimestamp, doc, setDoc } from "firebase/firestore";
 import { Logo } from "@/components/brand/Logo";
-import { ImageField } from "@/components/forms/ImageField";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getFirebaseInvitation, acceptFirebaseInvitation, invitationFromLink, invitationStatus, type FirebaseInvitation } from "@/lib/firebase-invitations";
+import { uploadImage } from "@/lib/firebase-storage";
 import { requireFirebase } from "@/lib/firebase";
 
 export const Route = createFileRoute("/invitation")({ component: InvitationPage });
@@ -21,9 +21,11 @@ function InvitationPage() {
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
   const [photo, setPhoto] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -39,6 +41,14 @@ function InvitationPage() {
   const status = invitation ? invitationStatus(invitation) : null;
   const usable = status === "en attente";
 
+  function selectPhoto(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Choisissez un fichier image"); return; }
+    if (file.size > 8 * 1024 * 1024) { toast.error("Image trop lourde", { description: "8 Mo maximum." }); return; }
+    setPhotoFile(file);
+    setPhoto(URL.createObjectURL(file));
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!invitation || !usable) return;
@@ -48,7 +58,8 @@ function InvitationPage() {
       const { auth, db } = requireFirebase();
       const credential = await createUserWithEmailAndPassword(auth, invitation.email, password);
       const name = displayName.trim() || invitation.employeeName;
-      const photoURL = photo.trim() || null;
+      let photoURL: string | null = null;
+      if (photoFile) photoURL = await uploadImage(photoFile, `organizations/${invitation.organizationId}/profiles/${credential.user.uid}`, invitation.organizationId);
       await updateProfile(credential.user, { displayName: name, photoURL });
       const accepted = await acceptFirebaseInvitation(invitation.token, credential.user.uid);
       await setDoc(doc(db, "users", credential.user.uid), { uid: credential.user.uid, email: accepted.email, displayName: name, photoURL, organizationId: accepted.organizationId, employeeId: accepted.employeeId || null, role: accepted.role, invitationId: accepted.token, phone: phone.trim(), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -61,5 +72,5 @@ function InvitationPage() {
     } finally { setBusy(false); }
   }
 
-  return <main className="flex min-h-screen items-center justify-center bg-background px-4 py-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]"><div className="w-full max-w-lg"><div className="mb-8 flex justify-center"><Logo /></div><div className="surface-panel rule-grid p-7">{!checked ? <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></div> : !invitation || !usable ? <div className="py-4 text-center"><h1 className="text-display text-2xl">Invitation indisponible</h1><p className="mt-3 text-sm text-muted-foreground">{!invitation ? "Ce lien est invalide ou introuvable." : status === "acceptée" ? "Ce lien a déjà servi à créer un compte." : status === "révoquée" ? "Cette invitation a été révoquée." : "Ce lien a expiré."}</p><Button asChild className="mt-6"><Link to="/login">Aller à la connexion</Link></Button></div> : <><p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">Invitation ArchiPoint.</p><h1 className="mt-2 text-display text-2xl">Bienvenue, {invitation.employeeName}</h1><p className="mt-2 text-sm text-muted-foreground">Définissez votre mot de passe et complétez votre profil. Accès : {invitation.role}.</p><div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-surface p-3"><Avatar className="size-11"><AvatarImage src={photo} alt="" /><AvatarFallback>{invitation.employeeName.split(" ").map((p) => p.charAt(0)).join("").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><p className="truncate text-sm font-medium">{invitation.email}</p><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck className="size-3.5 text-primary" /> Invité par admin</p></div></div><form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2"><div className="space-y-2 sm:col-span-2"><Label htmlFor="i-name">Nom affiché</Label><Input id="i-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-phone">Téléphone</Label><Input id="i-phone" value={phone} onChange={(e) => setPhone(e.target.value)} /></div><ImageField label="Photo de profil" value={photo} onChange={setPhoto} preview="avatar" organizationId={invitation.organizationId} storagePath={`organizations/${invitation.organizationId}/profiles/${invitation.employeeId || "pending"}`} hint="Choisissez une photo ou prenez-la directement avec l'appareil." /><div className="space-y-2"><Label htmlFor="i-pass">Mot de passe</Label><Input id="i-pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-confirm">Confirmation</Label><Input id="i-confirm" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div><Button type="submit" className="w-full sm:col-span-2" disabled={busy}><KeyRound className="size-4" />{busy ? "Création…" : "Créer mon compte"}<ArrowRight className="size-4" /></Button></form><p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 text-primary" />Mot de passe protégé et géré de manière sécurisée.</p></>}</div><p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><UserRoundPlus className="size-3.5" /> Déjà inscrit ? <Link to="/login" className="text-primary underline-offset-4 hover:underline">Se connecter</Link></p></div></main>;
+  return <main className="flex min-h-screen items-center justify-center bg-background px-4 py-[max(3rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))]"><div className="w-full max-w-lg"><div className="mb-8 flex justify-center"><Logo /></div><div className="surface-panel rule-grid p-7">{!checked ? <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></div> : !invitation || !usable ? <div className="py-4 text-center"><h1 className="text-display text-2xl">Invitation indisponible</h1><p className="mt-3 text-sm text-muted-foreground">{!invitation ? "Ce lien est invalide ou introuvable." : status === "acceptée" ? "Ce lien a déjà servi à créer un compte." : status === "révoquée" ? "Cette invitation a été révoquée." : "Ce lien a expiré."}</p><Button asChild className="mt-6"><Link to="/login">Aller à la connexion</Link></Button></div> : <><p className="text-[0.66rem] uppercase tracking-[0.24em] text-muted-foreground">Invitation ArchiPoint.</p><h1 className="mt-2 text-display text-2xl">Bienvenue, {invitation.employeeName}</h1><p className="mt-2 text-sm text-muted-foreground">Définissez votre mot de passe et complétez votre profil. Accès : {invitation.role}.</p><div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-surface p-3"><Avatar className="size-11"><AvatarImage src={photo} alt="" /><AvatarFallback>{invitation.employeeName.split(" ").map((p) => p.charAt(0)).join("").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar><div className="min-w-0"><p className="truncate text-sm font-medium">{invitation.email}</p><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck className="size-3.5 text-primary" /> Invité par admin</p></div></div><form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2"><div className="space-y-2 sm:col-span-2"><Label htmlFor="i-name">Nom affiché</Label><Input id="i-name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-phone">Téléphone</Label><Input id="i-phone" value={phone} onChange={(e) => setPhone(e.target.value)} /></div><div className="space-y-2"><Label>Photo de profil</Label><div className="flex items-center gap-3"><input ref={photoInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => selectPhoto(e.target.files?.[0])} /><Button type="button" variant="outline" className="min-h-11" onClick={() => photoInputRef.current?.click()}><ImagePlus className="size-4" /> {photoFile ? "Changer la photo" : "Choisir une photo"}</Button>{photoFile && <span className="truncate text-xs text-muted-foreground">{photoFile.name}</span>}</div></div><div className="space-y-2"><Label htmlFor="i-pass">Mot de passe</Label><Input id="i-pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-confirm">Confirmation</Label><Input id="i-confirm" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div><Button type="submit" className="w-full sm:col-span-2" disabled={busy}><KeyRound className="size-4" />{busy ? "Création…" : "Créer mon compte"}<ArrowRight className="size-4" /></Button></form><p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5 text-primary" />Mot de passe protégé et géré de manière sécurisée.</p></>}</div><p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><UserRoundPlus className="size-3.5" /> Déjà inscrit ? <Link to="/login" className="text-primary underline-offset-4 hover:underline">Se connecter</Link></p></div></main>;
 }
