@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ImageField } from "@/components/forms/ImageField";
 import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,13 +14,7 @@ import type { Project } from "@/data/types";
 import { useAuth } from "@/lib/auth";
 
 function blank(): Project {
-  return {
-    id: newId("prj"), code: 0, mission: "A", lot: "", location: "", owner: "",
-    odsDate: new Date().toISOString().slice(0, 10), currentMission: "", missionRate: 0, globalRate: 0,
-    nextDeposit: "", monthDone: 0, nextMonth: 0, observations: "", name: "", client: "", budget: 0,
-    spent: 0, status: "cadrage", priority: "normale", manager: "", progress: 0, taskIds: [],
-    dueAt: new Date().toISOString().slice(0, 10), image: ARCHI_IMAGES.plans,
-  };
+  return { id: newId("prj"), code: 0, mission: "A", lot: "", location: "", owner: "", odsDate: new Date().toISOString().slice(0, 10), currentMission: "", missionRate: 0, globalRate: 0, nextDeposit: "", monthDone: 0, nextMonth: 0, observations: "", name: "", client: "", budget: 0, spent: 0, status: "cadrage", priority: "normale", manager: "", progress: 0, taskIds: [], dueAt: new Date().toISOString().slice(0, 10), image: ARCHI_IMAGES.plans };
 }
 
 export function ProjectDialog({ project, open, onOpenChange }: { project?: Project | null; open: boolean; onOpenChange: (open: boolean) => void; trigger?: ReactNode }) {
@@ -30,10 +25,7 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
   function set<K extends keyof Project>(key: K, value: Project[K]) { setForm((prev) => ({ ...prev, [key]: value })); }
   function submit() {
     if (!form.name.trim()) { toast.error("L'intitulé du projet est obligatoire"); return; }
-    save.mutate({ ...form, client: form.client || form.owner, progress: Math.round(form.globalRate * 100) }, {
-      onSuccess: () => { toast.success(project ? "Projet mis à jour" : "Projet créé", { description: form.name }); onOpenChange(false); },
-      onError: (error) => toast.error(error instanceof Error ? error.message : "Impossible d'enregistrer le projet"),
-    });
+    save.mutate({ ...form, client: form.client || form.owner, progress: Math.round(form.globalRate * 100) }, { onSuccess: () => { toast.success(project ? "Projet mis à jour" : "Projet créé", { description: form.name }); onOpenChange(false); }, onError: (error) => toast.error(error instanceof Error ? error.message : "Impossible d'enregistrer le projet") });
   }
   const money = (value: number) => `${value.toLocaleString("fr-FR")} DZD`;
   const steps: WizardStep[] = [
@@ -63,8 +55,7 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
     </> },
     { key: "suivi", label: "Observations et visuel", hint: "Notes de suivi et image de couverture affichée sur la fiche.", content: <>
       <Field label="Observations" full><Textarea rows={5} value={form.observations} onChange={(e) => set("observations", e.target.value)} /></Field>
-      <Field label="Visuel (URL)" full><Input value={form.image} onChange={(e) => set("image", e.target.value)} /></Field>
-      {form.image && <div className="sm:col-span-2"><img src={form.image} alt="" className="aspect-video w-full rounded-xl border border-border object-cover" /></div>}
+      <ImageField label="Visuel du projet" value={form.image} onChange={(v) => set("image", v)} storagePath={`organizations/${user?.organizationId ?? "unknown"}/projects/${form.id}`} hint="La photo est envoyée directement dans Firebase Storage." />
     </> },
   ];
   return <FormWizard open={open} onOpenChange={onOpenChange} eyebrow="Production" title={project ? "Modifier le projet" : "Nouveau projet"} description="Fiche mission complète : identification, phase, montants contractuels et suivi." steps={steps} submitLabel={project ? "Enregistrer les modifications" : "Créer le projet"} pending={save.isPending} onSubmit={submit} aside={<div className="rounded-xl border border-border bg-card p-3"><p className="text-xs font-medium">{form.name || "Projet sans intitulé"}</p><p className="mt-1 text-xs text-muted-foreground">{form.lot || "Lot —"} · {form.location || "Localisation —"}</p><p className="mt-2 text-xs text-muted-foreground">Avancement global {Math.round(form.globalRate*100)} %</p></div>} />;
