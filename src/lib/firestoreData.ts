@@ -10,14 +10,23 @@ export async function listCollection<T>(db: Firestore, collectionName: string, o
   return snap.docs.map((item) => fromDoc<T>(item));
 }
 
-export async function upsertOrganizationDoc<T extends { id: string }>(db: Firestore, collectionName: string, organizationId: string, item: T) {
+function queueFirestoreWrite(operation: Promise<void>, action: string) {
+  // Firestore applies writes to its local persistent cache immediately. Do not await the
+  // remote acknowledgement here: while offline, that promise intentionally waits for the
+  // network to return and would otherwise leave React Query mutations stuck in "pending".
+  void operation.catch((error) => {
+    console.error(`ArchiPoint Firestore ${action} failed after local write:`, error);
+  });
+}
+
+export function upsertOrganizationDoc<T extends { id: string }>(db: Firestore, collectionName: string, organizationId: string, item: T) {
   const { id, ...data } = item;
-  await setDoc(doc(db, collectionName, id), { ...data, organizationId }, { merge: true });
+  queueFirestoreWrite(setDoc(doc(db, collectionName, id), { ...data, organizationId }, { merge: true }), `upsert ${collectionName}/${id}`);
   return item;
 }
 
-export async function removeOrganizationDoc(db: Firestore, collectionName: string, id: string) {
-  await deleteDoc(doc(db, collectionName, id));
+export function removeOrganizationDoc(db: Firestore, collectionName: string, id: string) {
+  queueFirestoreWrite(deleteDoc(doc(db, collectionName, id)), `delete ${collectionName}/${id}`);
 }
 
 export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
