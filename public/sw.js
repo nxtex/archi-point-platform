@@ -1,5 +1,5 @@
-const CACHE_NAME = "archipoint-pwa-v2";
-const LEGACY_CACHES = ["archipoint-pwa-v1"];
+const CACHE_NAME = "archipoint-pwa-v3";
+const LEGACY_CACHES = ["archipoint-pwa-v1", "archipoint-pwa-v2"];
 const APP_SHELL = ["/", "/manifest.webmanifest", "/favicon.png"];
 
 self.addEventListener("install", (event) => {
@@ -29,6 +29,12 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never answer connectivity probes from the PWA cache.
+  if (url.searchParams.has("__connectivity")) {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   if (request.mode === "navigate") {
     event.respondWith(
