@@ -1,14 +1,26 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { requireFirebase } from "@/lib/firebase";
+import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
 import { readSession } from "@/lib/auth";
-import { deleteSite } from "@/lib/firestoreData";
-import { removeSite, logChange } from "./store";
-import { firebaseConfigured } from "@/lib/firebase";
+import { deleteSite, listSites } from "@/lib/firestoreData";
+import { getDataset } from "./demo";
+import { getOverrides, overlay, removeSite, logChange } from "./store";
 import type { Site } from "./types";
 
 function organizationId() {
   return readSession()?.organizationId ?? null;
+}
+
+export function useManagedSites() {
+  const orgId = organizationId();
+  return useQuery({
+    queryKey: ["sites", orgId, "managed"],
+    queryFn: async () => {
+      if (firebaseConfigured && orgId) return listSites(requireFirebase().db, orgId);
+      const overrides = getOverrides();
+      return overlay(getDataset().sites, overrides.sites).filter((site) => !overrides.removedSites.includes(site.id));
+    },
+  });
 }
 
 export function useDeleteSite() {
