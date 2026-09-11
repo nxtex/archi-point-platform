@@ -48,6 +48,7 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
@@ -174,7 +175,7 @@
   --sidebar-primary: oklch(0.5301 0.1285 10.45);
   --sidebar-primary-foreground: oklch(0.9711 0.0074 80.72);
   --sidebar-accent: oklch(0.2619 0.0127 1.2);
-  --sidebar-accent-foreground: oklch(0.9711 0.0074 80.72);
+  --sidebar-accent-foreground: oklch(0.5301 0.1285 10.45);
   --sidebar-border: oklch(1 0 89.88 / 10%);
   --sidebar-ring: oklch(0.5301 0.1285 10.45);
 }
@@ -275,4 +276,9 @@
 .mobile-safe-dialog > button {
   top: max(1rem, env(safe-area-inset-top));
   right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Sonner : laisse une vraie marge sous la notch / Dynamic Island. */
+[data-sonner-toaster][data-position^="top"] {
+  top: max(1.5rem, calc(env(safe-area-inset-top) + 0.75rem)) !important;
 }
