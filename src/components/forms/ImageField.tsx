@@ -1,108 +1,51 @@
-import { ImagePlus, Link2, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { uploadImage } from "@/lib/firebase-storage";
+import { readSession } from "@/lib/auth";
 
-/**
- * Champ image universel : coller un lien ou choisir un fichier depuis
- * l'appareil (galerie, appareil photo, Fichiers). Le fichier est converti en
- * data URL, ce qui permet de fonctionner sans serveur.
- */
-export function ImageField({
-  label,
-  value,
-  onChange,
-  preview = "wide",
-  hint,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  preview?: "wide" | "avatar";
-  hint?: string;
+export function ImageField({ label, value, onChange, preview = "wide", hint, storagePath, organizationId }: {
+  label: string; value: string; onChange: (value: string) => void; preview?: "wide" | "avatar"; hint?: string;
+  storagePath?: string; organizationId?: string | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState<"file" | "url">("file");
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
 
-  function handleFile(file: File | undefined) {
+  async function handleFile(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Choisissez un fichier image");
-      return;
+    setUploading(true);
+    try {
+      const orgId = organizationId ?? readSession()?.organizationId;
+      const path = storagePath ?? (orgId ? `organizations/${orgId}/images` : "");
+      const url = await uploadImage(file, path, organizationId ?? undefined);
+      onChange(url);
+      toast.success("Photo enregistrée", { description: "La photo est maintenant stockée dans Firebase." });
+    } catch (error) {
+      toast.error("Envoi de la photo impossible", { description: error instanceof Error ? error.message : "Réessayez." });
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+      if (cameraRef.current) cameraRef.current.value = "";
     }
-    if (file.size > 4 * 1024 * 1024) {
-      toast.error("Image trop lourde", { description: "4 Mo maximum pour rester fluide sur mobile." });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => onChange(String(reader.result));
-    reader.onerror = () => toast.error("Lecture du fichier impossible");
-    reader.readAsDataURL(file);
   }
 
   return (
     <div className="space-y-2 sm:col-span-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
-        <div className="flex items-center gap-1 rounded-lg border border-border p-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "file" ? "secondary" : "ghost"}
-            onClick={() => setMode("file")}
-          >
-            <ImagePlus className="size-4" /> Appareil
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "url" ? "secondary" : "ghost"}
-            onClick={() => setMode("url")}
-          >
-            <Link2 className="size-4" /> Lien
-          </Button>
-        </div>
+      <span className="text-sm font-medium">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
+        <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => inputRef.current?.click()}>
+          {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{uploading ? "Envoi…" : "Choisir une photo"}
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => cameraRef.current?.click()}><Camera className="size-4" /> Prendre une photo</Button>
+        {value && <Button type="button" variant="ghost" className="min-h-11" disabled={uploading} onClick={() => onChange("")}><Trash2 className="size-4" /> Retirer</Button>}
       </div>
-
-      {mode === "url" ? (
-        <Input
-          value={value.startsWith("data:") ? "" : value}
-          placeholder="https://…"
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => handleFile(e.target.files?.[0])}
-          />
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => inputRef.current?.click()}>
-            <ImagePlus className="size-4" /> Choisir une photo
-          </Button>
-          {value && (
-            <Button type="button" variant="ghost" className="min-h-11" onClick={() => onChange("")}>
-              <Trash2 className="size-4" /> Retirer
-            </Button>
-          )}
-        </div>
-      )}
-
-      {value && (
-        <img
-          src={value}
-          alt=""
-          className={cn(
-            "border border-border object-cover",
-            preview === "avatar" ? "size-20 rounded-full" : "aspect-video w-full rounded-xl",
-          )}
-        />
-      )}
+      {value && <img src={value} alt="" className={cn("border border-border object-cover", preview === "avatar" ? "size-20 rounded-full" : "aspect-video w-full rounded-xl")} />}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
