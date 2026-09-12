@@ -25,6 +25,7 @@ function blank(): Project {
 
 const clampPercent = (value: number) => Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
 const normalizeRate = (value: number) => clampPercent(value * 100) / 100;
+const normalizePercentInput = (value: number) => clampPercent(value) / 100;
 
 export function ProjectDialog({ project, open, onOpenChange }: { project?: Project | null; open: boolean; onOpenChange: (open: boolean) => void; trigger?: ReactNode }) {
   const save = useSaveFirestoreProject();
@@ -87,8 +88,8 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
       <Field label="Prochain dépôt" htmlFor="p-deposit" full><Input id="p-deposit" value={form.nextDeposit} onChange={(e) => set("nextDeposit", e.target.value)} /></Field>
     </> },
     { key: "montants", label: "Montants et avancement", hint: "Taux d'avancement et montants contractuels du projet.", content: <>
-      <Field label="Taux mission (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.missionRate*100).toFixed(1))} onChange={(e) => set("missionRate", normalizeRate(Number(e.target.value)))} /></Field>
-      <Field label="Taux global (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.globalRate*100).toFixed(1))} onChange={(e) => set("globalRate", normalizeRate(Number(e.target.value)))} /></Field>
+      <Field label="Taux mission (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.missionRate*100).toFixed(1))} onChange={(e) => set("missionRate", normalizePercentInput(Number(e.target.value)))} /></Field>
+      <Field label="Taux global (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.globalRate*100).toFixed(1))} onChange={(e) => set("globalRate", normalizePercentInput(Number(e.target.value)))} /></Field>
       <Field label="Montant du contrat HT" hint={money(form.budget)}><Input type="number" min={0} value={form.budget} onChange={(e) => set("budget", Math.max(0, Number(e.target.value)))} /></Field>
       <Field label="Réalisé dans le mois" hint={money(form.monthDone)}><Input type="number" min={0} value={form.monthDone} onChange={(e) => set("monthDone", Math.max(0, Number(e.target.value)))} /></Field>
       <Field label="Prévisionnel mois prochain" hint={money(form.nextMonth)}><Input type="number" min={0} value={form.nextMonth} onChange={(e) => set("nextMonth", Math.max(0, Number(e.target.value)))} /></Field>
