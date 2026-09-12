@@ -7,6 +7,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
+import { getStorage, type FirebaseStorage } from "firebase/storage";
 
 const config: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -27,39 +28,24 @@ export const app: FirebaseApp | null = firebaseConfigured
 
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
+let storageInstance: FirebaseStorage | null = null;
 
-/**
- * Firestore offline persistence is deliberately configured at initialization time.
- * The persistent cache stores actively used Firestore data in IndexedDB, queues local
- * writes while offline, and synchronizes them with Firebase when the network returns.
- * Multi-tab persistence keeps the local cache coherent when ArchiPoint is open twice.
- */
 function createFirestore(appInstance: FirebaseApp): Firestore {
-  if (typeof window === "undefined") {
-    return getFirestore(appInstance);
-  }
-
+  if (typeof window === "undefined") return getFirestore(appInstance);
   try {
     return initializeFirestore(appInstance, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     });
   } catch (error) {
-    // Keep the application usable on browsers where IndexedDB persistence is unavailable.
-    // In supported browsers, this path is not used and full offline synchronization remains enabled.
     console.warn("ArchiPoint: Firestore persistent offline cache unavailable.", error);
     return getFirestore(appInstance);
   }
 }
 
-export function requireFirebase(): { auth: Auth; db: Firestore } {
-  if (!app || !firebaseConfigured) {
-    throw new Error("Firebase n'est pas configuré. Vérifiez les variables VITE_FIREBASE_*.");
-  }
-
-  // Firebase Auth/Firestore are initialized lazily so SSR does not touch browser-only persistence APIs.
+export function requireFirebase(): { auth: Auth; db: Firestore; storage: FirebaseStorage } {
+  if (!app || !firebaseConfigured) throw new Error("Firebase n'est pas configuré. Vérifiez les variables VITE_FIREBASE_*.");
   authInstance ??= getAuth(app);
   dbInstance ??= createFirestore(app);
-  return { auth: authInstance, db: dbInstance };
+  storageInstance ??= getStorage(app);
+  return { auth: authInstance, db: dbInstance, storage: storageInstance };
 }
