@@ -13,14 +13,19 @@ import type { Project } from "@/data/types";
 import { useAuth } from "@/lib/auth";
 
 function blank(): Project {
+  const today = new Date().toISOString().slice(0, 10);
   return {
     id: newId("prj"), code: 0, mission: "A", lot: "", location: "", owner: "",
-    odsDate: new Date().toISOString().slice(0, 10), currentMission: "", missionRate: 0, globalRate: 0,
+    odsDate: today, currentMission: "", missionRate: 0, globalRate: 0,
     nextDeposit: "", monthDone: 0, nextMonth: 0, observations: "", name: "", client: "", budget: 0,
     spent: 0, status: "cadrage", priority: "normale", manager: "", progress: 0, taskIds: [],
-    dueAt: new Date().toISOString().slice(0, 10), image: ARCHI_IMAGES.plans,
+    dueAt: today, image: ARCHI_IMAGES.plans,
   };
 }
+
+const clampPercent = (value: number) => Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
+const normalizeRate = (value: number) => clampPercent(value * 100) / 100;
+const normalizePercentInput = (value: number) => clampPercent(value) / 100;
 
 export function ProjectDialog({ project, open, onOpenChange }: { project?: Project | null; open: boolean; onOpenChange: (open: boolean) => void; trigger?: ReactNode }) {
   const save = useSaveFirestoreProject();
@@ -29,9 +34,38 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
   useEffect(() => { if (open) setForm(project ? { ...project } : blank()); }, [open, project]);
   function set<K extends keyof Project>(key: K, value: Project[K]) { setForm((prev) => ({ ...prev, [key]: value })); }
   function submit() {
-    if (!form.name.trim()) { toast.error("L'intitulé du projet est obligatoire"); return; }
-    save.mutate({ ...form, client: form.client || form.owner, progress: Math.round(form.globalRate * 100) }, {
-      onSuccess: () => { toast.success(project ? "Projet mis à jour" : "Projet créé", { description: form.name }); onOpenChange(false); },
+    const name = form.name.trim();
+    const location = form.location.trim();
+    const owner = form.owner.trim();
+    const manager = form.manager.trim();
+    const missionRate = normalizeRate(form.missionRate);
+    const globalRate = normalizeRate(form.globalRate);
+    const budget = Math.max(0, Number.isFinite(form.budget) ? form.budget : 0);
+    const monthDone = Math.max(0, Number.isFinite(form.monthDone) ? form.monthDone : 0);
+    const nextMonth = Math.max(0, Number.isFinite(form.nextMonth) ? form.nextMonth : 0);
+    const dueAt = form.dueAt.slice(0, 10);
+
+    if (!name) { toast.error("L'intitulé du projet est obligatoire"); return; }
+    if (!location) { toast.error("La localisation du projet est obligatoire"); return; }
+    if (!owner) { toast.error("Le maître d'ouvrage est obligatoire"); return; }
+    if (!manager) { toast.error("Le chef de projet est obligatoire"); return; }
+    if (form.status !== "livré" && dueAt && form.odsDate && dueAt < form.odsDate) {
+      toast.error("L'échéance ne peut pas précéder la date ODS"); return;
+    }
+    if (monthDone > budget && budget > 0) { toast.error("Le réalisé du mois dépasse le montant du contrat"); return; }
+
+    const next: Project = {
+      ...form,
+      name, location, owner, manager,
+      client: form.client.trim() || owner,
+      missionRate, globalRate,
+      progress: Math.round(globalRate * 100),
+      budget, monthDone, nextMonth, dueAt,
+      spent: Math.max(0, Number.isFinite(form.spent) ? form.spent : 0),
+    };
+
+    save.mutate(next, {
+      onSuccess: () => { toast.success(project ? "Projet mis à jour" : "Projet créé", { description: name }); onOpenChange(false); },
       onError: (error) => toast.error(error instanceof Error ? error.message : "Impossible d'enregistrer le projet"),
     });
   }
@@ -39,11 +73,11 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
   const steps: WizardStep[] = [
     { key: "identite", label: "Identification", hint: "Intitulé, code interne, lot et localisation de l'opération.", content: <>
       <Field label="Intitulé du projet" htmlFor="p-name" full><Input id="p-name" value={form.name} onChange={(e) => set("name", e.target.value)} required /></Field>
-      <Field label="Code" htmlFor="p-code"><Input id="p-code" type="number" value={form.code} onChange={(e) => set("code", Number(e.target.value))} /></Field>
+      <Field label="Code" htmlFor="p-code"><Input id="p-code" type="number" min={0} value={form.code} onChange={(e) => set("code", Math.max(0, Number(e.target.value)))} /></Field>
       <Field label="Lot" htmlFor="p-lot"><Input id="p-lot" value={form.lot} onChange={(e) => set("lot", e.target.value)} /></Field>
-      <Field label="Localisation" htmlFor="p-loc"><Input id="p-loc" value={form.location} onChange={(e) => set("location", e.target.value)} /></Field>
-      <Field label="Maître d'ouvrage" htmlFor="p-owner"><Input id="p-owner" value={form.owner} onChange={(e) => set("owner", e.target.value)} /></Field>
-      <Field label="Chef de projet" htmlFor="p-manager" full><Input id="p-manager" value={form.manager} onChange={(e) => set("manager", e.target.value)} /></Field>
+      <Field label="Localisation" htmlFor="p-loc"><Input id="p-loc" value={form.location} onChange={(e) => set("location", e.target.value)} required /></Field>
+      <Field label="Maître d'ouvrage" htmlFor="p-owner"><Input id="p-owner" value={form.owner} onChange={(e) => set("owner", e.target.value)} required /></Field>
+      <Field label="Chef de projet" htmlFor="p-manager" full><Input id="p-manager" value={form.manager} onChange={(e) => set("manager", e.target.value)} required /></Field>
     </> },
     { key: "mission", label: "Mission et phase", hint: "Type de mission, phase d'avancement et priorité de production.", content: <>
       <Field label="Mission"><Select value={form.mission} onValueChange={(v) => set("mission", v as Project["mission"])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="A">Mission A — étude</SelectItem><SelectItem value="B">Mission B — suivi</SelectItem></SelectContent></Select></Field>
@@ -54,18 +88,18 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
       <Field label="Prochain dépôt" htmlFor="p-deposit" full><Input id="p-deposit" value={form.nextDeposit} onChange={(e) => set("nextDeposit", e.target.value)} /></Field>
     </> },
     { key: "montants", label: "Montants et avancement", hint: "Taux d'avancement et montants contractuels du projet.", content: <>
-      <Field label="Taux mission (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.missionRate*100).toFixed(1))} onChange={(e) => set("missionRate", Number(e.target.value)/100)} /></Field>
-      <Field label="Taux global (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.globalRate*100).toFixed(1))} onChange={(e) => set("globalRate", Number(e.target.value)/100)} /></Field>
-      <Field label="Montant du contrat HT" hint={money(form.budget)}><Input type="number" min={0} value={form.budget} onChange={(e) => set("budget", Number(e.target.value))} /></Field>
-      <Field label="Réalisé dans le mois" hint={money(form.monthDone)}><Input type="number" min={0} value={form.monthDone} onChange={(e) => set("monthDone", Number(e.target.value))} /></Field>
-      <Field label="Prévisionnel mois prochain" hint={money(form.nextMonth)}><Input type="number" min={0} value={form.nextMonth} onChange={(e) => set("nextMonth", Number(e.target.value))} /></Field>
+      <Field label="Taux mission (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.missionRate*100).toFixed(1))} onChange={(e) => set("missionRate", normalizePercentInput(Number(e.target.value)))} /></Field>
+      <Field label="Taux global (%)"><Input type="number" min={0} max={100} step={0.1} value={Number((form.globalRate*100).toFixed(1))} onChange={(e) => set("globalRate", normalizePercentInput(Number(e.target.value)))} /></Field>
+      <Field label="Montant du contrat HT" hint={money(form.budget)}><Input type="number" min={0} value={form.budget} onChange={(e) => set("budget", Math.max(0, Number(e.target.value)))} /></Field>
+      <Field label="Réalisé dans le mois" hint={money(form.monthDone)}><Input type="number" min={0} value={form.monthDone} onChange={(e) => set("monthDone", Math.max(0, Number(e.target.value)))} /></Field>
+      <Field label="Prévisionnel mois prochain" hint={money(form.nextMonth)}><Input type="number" min={0} value={form.nextMonth} onChange={(e) => set("nextMonth", Math.max(0, Number(e.target.value)))} /></Field>
       <Field label="Échéance"><Input type="date" value={form.dueAt.slice(0,10)} onChange={(e) => set("dueAt", e.target.value)} /></Field>
     </> },
     { key: "suivi", label: "Observations et visuel", hint: "Notes de suivi et image de couverture affichée sur la fiche.", content: <>
       <Field label="Observations" full><Textarea rows={5} value={form.observations} onChange={(e) => set("observations", e.target.value)} /></Field>
       <Field label="Visuel (URL)" full><Input value={form.image} onChange={(e) => set("image", e.target.value)} /></Field>
-      {form.image && <div className="sm:col-span-2"><img src={form.image} alt="" className="aspect-video w-full rounded-xl border border-border object-cover" /></div>}
+      {form.image && <div className="sm:col-span-2"><img src={form.image} alt="Aperçu du projet" className="aspect-video w-full rounded-xl border border-border object-cover" /></div>}
     </> },
   ];
-  return <FormWizard open={open} onOpenChange={onOpenChange} eyebrow="Production" title={project ? "Modifier le projet" : "Nouveau projet"} description="Fiche mission complète : identification, phase, montants contractuels et suivi." steps={steps} submitLabel={project ? "Enregistrer les modifications" : "Créer le projet"} pending={save.isPending} onSubmit={submit} aside={<div className="rounded-xl border border-border bg-card p-3"><p className="text-xs font-medium">{form.name || "Projet sans intitulé"}</p><p className="mt-1 text-xs text-muted-foreground">{form.lot || "Lot —"} · {form.location || "Localisation —"}</p><p className="mt-2 text-xs text-muted-foreground">Avancement global {Math.round(form.globalRate*100)} %</p></div>} />;
+  return <FormWizard open={open} onOpenChange={onOpenChange} eyebrow="Production" title={project ? "Modifier le projet" : "Nouveau projet"} description="Fiche mission complète : identification, phase, montants contractuels et suivi." steps={steps} submitLabel={project ? "Enregistrer les modifications" : "Créer le projet"} pending={save.isPending} onSubmit={submit} aside={<div className="rounded-xl border border-border bg-card p-3"><p className="text-xs font-medium">{form.name || "Projet sans intitulé"}</p><p className="mt-1 text-xs text-muted-foreground">{form.lot || "Lot —"} · {form.location || "Localisation —"}</p><p className="mt-2 text-xs text-muted-foreground">Avancement global {Math.round(form.globalRate*100)} % · {money(form.budget)}</p></div>} />;
 }
