@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)); }
+    function sameOrganization(orgId) { return signedIn() && userDoc().data.organizationId == orgId; }
+    function canWrite(orgId) {
+      return sameOrganization(orgId)
+        && userDoc().data.role in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé'];
+    }
+    match /organizations/{orgId}/uploads/{uploaderId}/{fileName} {
+      allow read: if sameOrganization(orgId);
+      allow write: if canWrite(orgId) && request.auth.uid == uploaderId
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+    }
+    match /organizations/{orgId}/profiles/{userId}/{fileName} {
+      allow read: if sameOrganization(orgId);
+      allow write: if canWrite(orgId)
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+    }
+    match /organizations/{orgId}/projects/{projectId}/{fileName} {
+      allow read: if sameOrganization(orgId);
+      allow write: if canWrite(orgId)
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+    }
+    match /organizations/{orgId}/sites/{siteId}/{fileName} {
+      allow read: if sameOrganization(orgId);
+      allow write: if canWrite(orgId)
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

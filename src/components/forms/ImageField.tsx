@@ -40,9 +40,12 @@ export function ImageField({ label, value, onChange, preview = "wide", hint, sto
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
         <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => inputRef.current?.click()}>
-          {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}{uploading ? "Envoi…" : "Choisir une photo"}
+          {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+          {uploading ? "Envoi…" : "Choisir une photo"}
         </Button>
-        <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => cameraRef.current?.click()}><Camera className="size-4" /> Prendre une photo</Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => cameraRef.current?.click()}>
+          <Camera className="size-4" /> Prendre une photo
+        </Button>
         {value && <Button type="button" variant="ghost" className="min-h-11" disabled={uploading} onClick={() => onChange("")}><Trash2 className="size-4" /> Retirer</Button>}
       </div>
       {value && <img src={value} alt="" className={cn("border border-border object-cover", preview === "avatar" ? "size-20 rounded-full" : "aspect-video w-full rounded-xl")} />}

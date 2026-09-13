@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ImageField } from "@/components/forms/ImageField";
 import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,13 +15,7 @@ import { useAuth } from "@/lib/auth";
 
 function blank(): Project {
   const today = new Date().toISOString().slice(0, 10);
-  return {
-    id: newId("prj"), code: 0, mission: "A", lot: "", location: "", owner: "",
-    odsDate: today, currentMission: "", missionRate: 0, globalRate: 0,
-    nextDeposit: "", monthDone: 0, nextMonth: 0, observations: "", name: "", client: "", budget: 0,
-    spent: 0, status: "cadrage", priority: "normale", manager: "", progress: 0, taskIds: [],
-    dueAt: today, image: ARCHI_IMAGES.plans,
-  };
+  return { id: newId("prj"), code: 0, mission: "A", lot: "", location: "", owner: "", odsDate: today, currentMission: "", missionRate: 0, globalRate: 0, nextDeposit: "", monthDone: 0, nextMonth: 0, observations: "", name: "", client: "", budget: 0, spent: 0, status: "cadrage", priority: "normale", manager: "", progress: 0, taskIds: [], dueAt: today, image: ARCHI_IMAGES.plans };
 }
 
 const clampPercent = (value: number) => Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
@@ -34,40 +29,17 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
   useEffect(() => { if (open) setForm(project ? { ...project } : blank()); }, [open, project]);
   function set<K extends keyof Project>(key: K, value: Project[K]) { setForm((prev) => ({ ...prev, [key]: value })); }
   function submit() {
-    const name = form.name.trim();
-    const location = form.location.trim();
-    const owner = form.owner.trim();
-    const manager = form.manager.trim();
-    const missionRate = normalizeRate(form.missionRate);
-    const globalRate = normalizeRate(form.globalRate);
-    const budget = Math.max(0, Number.isFinite(form.budget) ? form.budget : 0);
-    const monthDone = Math.max(0, Number.isFinite(form.monthDone) ? form.monthDone : 0);
-    const nextMonth = Math.max(0, Number.isFinite(form.nextMonth) ? form.nextMonth : 0);
-    const dueAt = form.dueAt.slice(0, 10);
-
+    const name = form.name.trim(), location = form.location.trim(), owner = form.owner.trim(), manager = form.manager.trim();
+    const missionRate = normalizeRate(form.missionRate), globalRate = normalizeRate(form.globalRate);
+    const budget = Math.max(0, Number.isFinite(form.budget) ? form.budget : 0), monthDone = Math.max(0, Number.isFinite(form.monthDone) ? form.monthDone : 0), nextMonth = Math.max(0, Number.isFinite(form.nextMonth) ? form.nextMonth : 0), dueAt = form.dueAt.slice(0, 10);
     if (!name) { toast.error("L'intitulé du projet est obligatoire"); return; }
     if (!location) { toast.error("La localisation du projet est obligatoire"); return; }
     if (!owner) { toast.error("Le maître d'ouvrage est obligatoire"); return; }
     if (!manager) { toast.error("Le chef de projet est obligatoire"); return; }
-    if (form.status !== "livré" && dueAt && form.odsDate && dueAt < form.odsDate) {
-      toast.error("L'échéance ne peut pas précéder la date ODS"); return;
-    }
+    if (form.status !== "livré" && dueAt && form.odsDate && dueAt < form.odsDate) { toast.error("L'échéance ne peut pas précéder la date ODS"); return; }
     if (monthDone > budget && budget > 0) { toast.error("Le réalisé du mois dépasse le montant du contrat"); return; }
-
-    const next: Project = {
-      ...form,
-      name, location, owner, manager,
-      client: form.client.trim() || owner,
-      missionRate, globalRate,
-      progress: Math.round(globalRate * 100),
-      budget, monthDone, nextMonth, dueAt,
-      spent: Math.max(0, Number.isFinite(form.spent) ? form.spent : 0),
-    };
-
-    save.mutate(next, {
-      onSuccess: () => { toast.success(project ? "Projet mis à jour" : "Projet créé", { description: name }); onOpenChange(false); },
-      onError: (error) => toast.error(error instanceof Error ? error.message : "Impossible d'enregistrer le projet"),
-    });
+    const next: Project = { ...form, name, location, owner, manager, client: form.client.trim() || owner, missionRate, globalRate, progress: Math.round(globalRate * 100), budget, monthDone, nextMonth, dueAt, spent: Math.max(0, Number.isFinite(form.spent) ? form.spent : 0) };
+    save.mutate(next, { onSuccess: () => { toast.success(project ? "Projet mis à jour" : "Projet créé", { description: name }); onOpenChange(false); }, onError: (error) => toast.error(error instanceof Error ? error.message : "Impossible d'enregistrer le projet") });
   }
   const money = (value: number) => `${value.toLocaleString("fr-FR")} DZD`;
   const steps: WizardStep[] = [
@@ -97,8 +69,7 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
     </> },
     { key: "suivi", label: "Observations et visuel", hint: "Notes de suivi et image de couverture affichée sur la fiche.", content: <>
       <Field label="Observations" full><Textarea rows={5} value={form.observations} onChange={(e) => set("observations", e.target.value)} /></Field>
-      <Field label="Visuel (URL)" full><Input value={form.image} onChange={(e) => set("image", e.target.value)} /></Field>
-      {form.image && <div className="sm:col-span-2"><img src={form.image} alt="Aperçu du projet" className="aspect-video w-full rounded-xl border border-border object-cover" /></div>}
+      <ImageField label="Visuel du projet" value={form.image} onChange={(v) => set("image", v)} storagePath={`organizations/${user?.organizationId ?? "unknown"}/projects/${form.id}`} hint="La photo est envoyée directement dans Firebase Storage." />
     </> },
   ];
   return <FormWizard open={open} onOpenChange={onOpenChange} eyebrow="Production" title={project ? "Modifier le projet" : "Nouveau projet"} description="Fiche mission complète : identification, phase, montants contractuels et suivi." steps={steps} submitLabel={project ? "Enregistrer les modifications" : "Créer le projet"} pending={save.isPending} onSubmit={submit} aside={<div className="rounded-xl border border-border bg-card p-3"><p className="text-xs font-medium">{form.name || "Projet sans intitulé"}</p><p className="mt-1 text-xs text-muted-foreground">{form.lot || "Lot —"} · {form.location || "Localisation —"}</p><p className="mt-2 text-xs text-muted-foreground">Avancement global {Math.round(form.globalRate*100)} % · {money(form.budget)}</p></div>} />;

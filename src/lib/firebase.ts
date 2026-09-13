@@ -43,7 +43,9 @@ function createFirestore(appInstance: FirebaseApp): Firestore {
 }
 
 export function requireFirebase(): { auth: Auth; db: Firestore; storage: FirebaseStorage } {
-  if (!app || !firebaseConfigured) throw new Error("Firebase n'est pas configuré. Vérifiez les variables VITE_FIREBASE_*.");
+  if (!app || !firebaseConfigured) {
+    throw new Error("Firebase n'est pas configuré. Vérifiez les variables VITE_FIREBASE_*.");
+  }
   authInstance ??= getAuth(app);
   dbInstance ??= createFirestore(app);
   storageInstance ??= getStorage(app);
