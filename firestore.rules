@@ -77,7 +77,7 @@ service cloud.firestore {
         && validRole(request.resource.data.role)
         && request.resource.data.invitationId is string
         && request.resource.data.invitationId != ''
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).exists()
+        && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId))
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedUid == request.auth.uid
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedAt != null
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email
