@@ -109,6 +109,14 @@ service cloud.firestore {
       allow delete: if admin() && sameOrg(resource.data);
     }
 
+    match /events/{id} {
+      allow read: if sameOrg(resource.data);
+      allow create: if manager() && request.resource.data.organizationId == organizationId();
+      allow update: if manager() && sameOrg(resource.data)
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if admin() && sameOrg(resource.data);
+    }
+
     match /attendances/{id} {
       allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
       allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
