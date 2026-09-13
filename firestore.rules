@@ -1,20 +1,77 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function hasUserProfile() { return signedIn() && userDoc().exists(); }
-    function role() { return userDoc().data.role; }
-    function organizationId() { return userDoc().data.organizationId; }
-    function sameOrg(resourceData) { return hasUserProfile() && resourceData.organizationId == organizationId(); }
-    function validRole(value) { return value is string && value in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation']; }
-    function manager() { return hasUserProfile() && role() in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux']; }
-    function hrManager() { return hasUserProfile() && role() in ['Direction', 'RH']; }
-    function admin() { return hasUserProfile() && role() == 'Direction'; }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasUserProfile() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function role() {
+      return userDoc().data.role;
+    }
+
+    function organizationId() {
+      return userDoc().data.organizationId;
+    }
+
+    function sameOrg(resourceData) {
+      return hasUserProfile()
+        && resourceData.organizationId == organizationId();
+    }
+
+    function validRole(value) {
+      return value is string
+        && value in [
+          'Direction',
+          'RH',
+          'Chef de projet',
+          'Conducteur de travaux',
+          'Employé',
+          'Consultation'
+        ];
+    }
+
+    function manager() {
+      return hasUserProfile()
+        && role() in [
+          'Direction',
+          'RH',
+          'Chef de projet',
+          'Conducteur de travaux'
+        ];
+    }
+
+    function hrManager() {
+      return hasUserProfile()
+        && role() in ['Direction', 'RH'];
+    }
+
+    function admin() {
+      return hasUserProfile()
+        && role() == 'Direction';
+    }
 
     match /users/{uid} {
-      allow read: if signedIn() && (uid == request.auth.uid || (hasUserProfile() && role() in ['Direction', 'RH'] && resource.data.organizationId == organizationId()));
-      allow create: if signedIn() && uid == request.auth.uid
+      allow read: if signedIn()
+        && (
+          uid == request.auth.uid
+          || (
+            hasUserProfile()
+            && role() in ['Direction', 'RH']
+            && resource.data.organizationId == organizationId()
+          )
+        );
+
+      allow create: if signedIn()
+        && uid == request.auth.uid
         && request.resource.data.organizationId is string
         && request.resource.data.organizationId != ''
         && validRole(request.resource.data.role)
@@ -26,25 +83,34 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.organizationId == request.resource.data.organizationId
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role;
-      allow update: if signedIn() && uid == request.auth.uid
+
+      allow update: if signedIn()
+        && uid == request.auth.uid
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.role == resource.data.role;
+
       allow update: if admin()
         && resource.data.organizationId == organizationId()
         && request.resource.data.organizationId == resource.data.organizationId
         && validRole(request.resource.data.role);
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /organizations/{orgId} {
-      allow read: if signedIn() && orgId == organizationId();
+      allow read: if signedIn()
+        && orgId == organizationId();
       allow create: if false;
-      allow update: if signedIn() && orgId == organizationId() && manager();
+      allow update: if signedIn()
+        && orgId == organizationId()
+        && manager();
       allow delete: if false;
     }
 
     match /invitations/{invitationId} {
       allow read: if true;
+
       allow create: if manager()
         && request.resource.data.organizationId == organizationId()
         && request.resource.data.invitedBy == request.auth.uid
@@ -53,10 +119,12 @@ service cloud.firestore {
         && request.resource.data.email != ''
         && request.resource.data.employeeId is string
         && request.resource.data.employeeId != '';
+
       allow update: if manager()
         && resource.data.organizationId == organizationId()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
         && request.resource.data.revokedAt != null;
+
       allow update: if signedIn()
         && resource.data.email == request.auth.token.email
         && resource.data.acceptedAt == null
@@ -72,74 +140,132 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.expiresAt == resource.data.expiresAt
         && request.resource.data.revokedAt == resource.data.revokedAt;
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /auditLogs/{logId} {
-      allow read: if admin() && resource.data.organizationId == organizationId();
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
+      allow read: if admin()
+        && resource.data.organizationId == organizationId();
+
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
         && request.resource.data.actorUid == request.auth.uid;
+
       allow update, delete: if false;
     }
 
-    // RH domain: only Direction/RH may create, edit or remove employee records.
-    // Read remains organization-scoped; the application data-scope layer limits
-    // non-RH roles to their own employee record.
     match /employees/{id} {
       allow read: if sameOrg(resource.data);
-      allow create: if hrManager() && request.resource.data.organizationId == organizationId();
-      allow update: if hrManager() && sameOrg(resource.data)
+
+      allow create: if hrManager()
+        && request.resource.data.organizationId == organizationId();
+
+      allow update: if hrManager()
+        && sameOrg(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if hrManager() && sameOrg(resource.data);
+
+      allow delete: if hrManager()
+        && sameOrg(resource.data);
     }
 
     match /projects/{id} {
       allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data)
+
+      allow create: if manager()
+        && request.resource.data.organizationId == organizationId();
+
+      allow update: if manager()
+        && sameOrg(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /tasks/{id} {
       allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data)
+
+      allow create: if manager()
+        && request.resource.data.organizationId == organizationId();
+
+      allow update: if manager()
+        && sameOrg(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /events/{id} {
       allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data)
+
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId();
+
+      allow update: if manager()
+        && sameOrg(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /attendances/{id} {
-      allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
-        && (manager() || request.resource.data.userId == request.auth.uid);
-      allow update: if manager() && sameOrg(resource.data);
-      allow delete: if admin() && sameOrg(resource.data);
+      allow read: if sameOrg(resource.data)
+        && (
+          manager()
+          || resource.data.userId == request.auth.uid
+        );
+
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
+        && (
+          manager()
+          || request.resource.data.userId == request.auth.uid
+        );
+
+      allow update: if manager()
+        && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /leaveRequests/{id} {
-      allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
+      allow read: if sameOrg(resource.data)
+        && (
+          manager()
+          || resource.data.userId == request.auth.uid
+        );
+
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
         && request.resource.data.userId == request.auth.uid;
-      allow update: if manager() && sameOrg(resource.data);
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow update: if manager()
+        && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
     match /documents/{id} {
       allow read: if sameOrg(resource.data);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data);
-      allow delete: if admin() && sameOrg(resource.data);
+
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId();
+
+      allow update: if manager()
+        && sameOrg(resource.data);
+
+      allow delete: if admin()
+        && sameOrg(resource.data);
     }
 
-    match /{document=**} { allow read, write: if false; }
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }
