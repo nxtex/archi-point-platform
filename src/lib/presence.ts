@@ -26,6 +26,7 @@ export interface PresenceRecord {
   organizationId: string;
   employeeId: string;
   userId: string;
+  createdByUid: string;
   date: string;
   checkIn: string | null;
   checkOut: string | null;
@@ -97,16 +98,16 @@ export async function savePresenceRecord(db: Firestore, record: PresenceRecord):
   return record;
 }
 
-export async function listPresenceLeaveBlocks(db: Firestore, organizationId: string, employeeId: string, canManage: boolean): Promise<PresenceLeaveBlock[]> {
+export async function listPresenceLeaveBlocks(db: Firestore, organizationId: string, userId: string, canManage: boolean): Promise<PresenceLeaveBlock[]> {
   const ref = collection(db, "leaveRequests");
   const snap = canManage
     ? await getDocs(query(ref, where("organizationId", "==", organizationId), where("status", "==", "approuvé")))
-    : await getDocs(query(ref, where("organizationId", "==", organizationId), where("userId", "==", employeeId), where("status", "==", "approuvé")));
+    : await getDocs(query(ref, where("organizationId", "==", organizationId), where("userId", "==", userId), where("status", "==", "approuvé")));
   return snap.docs.map((item) => {
     const data = item.data() as Record<string, unknown>;
     return {
       id: item.id,
-      employeeId: String(data.employeeId ?? data.userId ?? ""),
+      employeeId: String(data.employeeId ?? ""),
       startDate: String(data.startDate ?? ""),
       endDate: String(data.endDate ?? ""),
       status: String(data.status ?? ""),
@@ -169,7 +170,7 @@ export function decidePunch(
       ? { allowed: true, mode: input.mode, authorization: "individual", reason: null, site, distanceMeters: null }
       : { allowed: false, mode: input.mode, authorization: "none", reason: "Le pointage sans géolocalisation n'est pas autorisé pour ce collaborateur.", site, distanceMeters: null };
   }
-  if (input.mode === "mobile" && current.workMode !== "mobile") return { allowed: false, mode: input.mode, authorization: "none", reason: "Ce collaborateur n'est pas configuré comme mobile.", site, distanceMeters: null };
+  if (input.mode === "mobile" && (current.workMode !== "mobile" || !current.allowMobileSiteSelection)) return { allowed: false, mode: input.mode, authorization: "none", reason: "Ce collaborateur n'est pas autorisé à sélectionner un chantier en mode mobile.", site, distanceMeters: null };
   if (input.mode === "site" && current.workMode === "mobile" && !current.fixedSiteId) return { allowed: false, mode: input.mode, authorization: "none", reason: "Ce collaborateur est mobile et doit sélectionner un chantier.", site, distanceMeters: null };
   if (!site) return { allowed: false, mode: input.mode, authorization: "none", reason: "Aucun chantier de pointage n'est configuré.", site: null, distanceMeters: null };
   if (!hasGps) return { allowed: false, mode: input.mode, authorization: "none", reason: "La géolocalisation est obligatoire pour ce mode de pointage.", site, distanceMeters: null };
