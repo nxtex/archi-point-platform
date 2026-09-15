@@ -24,8 +24,6 @@ service cloud.firestore {
     function admin() { return hasUserProfile() && role() == 'Direction'; }
 
     match /users/{uid} {
-      // Member selection needs only names and roles from same-organisation profiles.
-      // The organizationId constraint on the client query is required by this rule.
       allow read: if signedIn() && (
         uid == request.auth.uid
         || (hasUserProfile() && resource.data.organizationId == organizationId())
@@ -161,8 +159,6 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      // Non-managers must query one visibility path at a time:
-      // public; createdByUid == auth.uid; or selected + participantIds array-contains auth.uid.
       allow read: if canReadEvent(resource.data);
       allow create: if hasUserProfile()
         && validEvent(eventId)
@@ -176,13 +172,75 @@ service cloud.firestore {
       allow delete: if eventOwnerOrManager(resource.data);
     }
 
+    function validPresenceMode(value) {
+      return value is string && value in ['site', 'mobile', 'no_geolocation', 'telework'];
+    }
+    function validPresenceState(value) {
+      return value is string && value in ['present', 'absent', 'leave', 'refused'];
+    }
+    function validPresenceRecord() {
+      return request.resource.data.keys().hasAll([
+          'organizationId', 'employeeId', 'userId', 'createdByUid', 'date',
+          'checkIn', 'checkOut', 'mode', 'state', 'siteId', 'siteName',
+          'latitude', 'longitude', 'accuracy', 'distanceMeters', 'geolocationUsed',
+          'authorization', 'refusalReason', 'comment', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && validPresenceMode(request.resource.data.mode)
+        && validPresenceState(request.resource.data.state)
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.employeeId is string
+        && request.resource.data.userId is string
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.checkIn is string || request.resource.data.checkIn == null
+        && request.resource.data.checkOut is string || request.resource.data.checkOut == null
+        && request.resource.data.siteName is string
+        && request.resource.data.geolocationUsed is bool
+        && request.resource.data.comment is string;
+    }
+
+    match /presencePolicies/{policyId} {
+      allow read: if sameOrg(resource.data)
+        && (manager() || resource.data.employeeId == request.auth.uid || resource.data.employeeId == userDoc().data.employeeId);
+      allow create, update: if manager()
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.employeeId is string
+        && request.resource.data.workMode in ['fixed_site', 'mobile']
+        && request.resource.data.allowNoGeolocation is bool
+        && request.resource.data.allowTelework is bool
+        && request.resource.data.allowMobileSiteSelection is bool;
+      allow delete: if manager() && sameOrg(resource.data);
+    }
+
     match /attendances/{id} {
       allow read: if sameOrg(resource.data)
         && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if hasUserProfile()
-        && request.resource.data.organizationId == organizationId()
-        && (manager() || request.resource.data.userId == request.auth.uid);
-      allow update: if manager() && sameOrg(resource.data);
+      allow create: if validPresenceRecord()
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && (
+          manager()
+          || (
+            request.resource.data.state == 'present'
+            && (
+              (request.resource.data.mode == 'telework'
+                && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowTelework == true)
+              || (request.resource.data.mode == 'no_geolocation'
+                && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowNoGeolocation == true)
+              || (request.resource.data.mode == 'mobile'
+                && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.workMode == 'mobile'
+                && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowMobileSiteSelection == true
+                && request.resource.data.geolocationUsed == true)
+              || (request.resource.data.mode == 'site'
+                && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.workMode == 'fixed_site'
+                && request.resource.data.geolocationUsed == true)
+            )
+          )
+        );
+      allow update: if manager() && sameOrg(resource.data)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.employeeId == resource.data.employeeId
+        && request.resource.data.userId == resource.data.userId;
       allow delete: if admin() && sameOrg(resource.data);
     }
 
