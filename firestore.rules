@@ -14,161 +14,56 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signedIn() && (uid == request.auth.uid || (hasUserProfile() && resource.data.organizationId == organizationId()));
-      allow create: if signedIn() && uid == request.auth.uid
-        && request.resource.data.organizationId is string && request.resource.data.organizationId != ''
-        && validRole(request.resource.data.role)
-        && request.resource.data.invitationId is string && request.resource.data.invitationId != ''
-        && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId))
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedUid == request.auth.uid
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedAt != null
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.organizationId == request.resource.data.organizationId
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role;
-      allow update: if signedIn() && uid == request.auth.uid
-        && request.resource.data.organizationId == resource.data.organizationId
-        && request.resource.data.role == resource.data.role;
-      allow update: if admin() && resource.data.organizationId == organizationId()
-        && request.resource.data.organizationId == resource.data.organizationId && validRole(request.resource.data.role);
+      allow create: if signedIn() && uid == request.auth.uid && request.resource.data.organizationId is string && request.resource.data.organizationId != '' && validRole(request.resource.data.role) && request.resource.data.invitationId is string && request.resource.data.invitationId != '' && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)) && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedUid == request.auth.uid && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedAt != null && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.organizationId == request.resource.data.organizationId && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role;
+      allow update: if signedIn() && uid == request.auth.uid && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.role == resource.data.role;
+      allow update: if admin() && resource.data.organizationId == organizationId() && request.resource.data.organizationId == resource.data.organizationId && validRole(request.resource.data.role);
       allow delete: if admin() && sameOrg(resource.data);
     }
-
-    match /organizations/{orgId} {
-      allow read: if signedIn() && hasUserProfile() && orgId == organizationId();
-      allow create: if false;
-      allow update: if signedIn() && hasUserProfile() && orgId == organizationId() && manager();
-      allow delete: if false;
-    }
-
+    match /organizations/{orgId} { allow read: if signedIn() && hasUserProfile() && orgId == organizationId(); allow create: if false; allow update: if signedIn() && hasUserProfile() && orgId == organizationId() && manager(); allow delete: if false; }
     match /invitations/{invitationId} {
       allow read: if true;
-      allow create: if manager() && request.resource.data.organizationId == organizationId() && request.resource.data.invitedBy == request.auth.uid
-        && validRole(request.resource.data.role) && request.resource.data.email is string && request.resource.data.email != ''
-        && request.resource.data.employeeId is string && request.resource.data.employeeId != '';
-      allow update: if manager() && resource.data.organizationId == organizationId()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt']) && request.resource.data.revokedAt != null;
-      allow update: if signedIn() && resource.data.email == request.auth.token.email
-        && resource.data.acceptedAt == null && resource.data.revokedAt == null
-        && request.resource.data.acceptedAt != null && request.resource.data.acceptedUid == request.auth.uid
-        && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.email == resource.data.email
-        && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.employeeName == resource.data.employeeName
-        && request.resource.data.role == resource.data.role && request.resource.data.invitedBy == resource.data.invitedBy
-        && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.expiresAt == resource.data.expiresAt
-        && request.resource.data.revokedAt == resource.data.revokedAt;
+      allow create: if manager() && request.resource.data.organizationId == organizationId() && request.resource.data.invitedBy == request.auth.uid && validRole(request.resource.data.role) && request.resource.data.email is string && request.resource.data.email != '' && request.resource.data.employeeId is string && request.resource.data.employeeId != '';
+      allow update: if manager() && resource.data.organizationId == organizationId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt']) && request.resource.data.revokedAt != null;
+      allow update: if signedIn() && resource.data.email == request.auth.token.email && resource.data.acceptedAt == null && resource.data.revokedAt == null && request.resource.data.acceptedAt != null && request.resource.data.acceptedUid == request.auth.uid && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.email == resource.data.email && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.employeeName == resource.data.employeeName && request.resource.data.role == resource.data.role && request.resource.data.invitedBy == resource.data.invitedBy && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.expiresAt == resource.data.expiresAt && request.resource.data.revokedAt == resource.data.revokedAt;
       allow delete: if admin() && sameOrg(resource.data);
     }
-
-    match /auditLogs/{logId} {
-      allow read: if admin() && resource.data.organizationId == organizationId();
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.actorUid == request.auth.uid;
-      allow update, delete: if false;
-    }
-
-    match /employees/{id} {
-      allow read: if sameOrg(resource.data);
-      allow create: if hrManager() && request.resource.data.organizationId == organizationId();
-      allow update: if hrManager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if hrManager() && sameOrg(resource.data);
-    }
-
-    match /projects/{id} {
-      allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
-    }
-
-    match /tasks/{id} {
-      allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
-    }
+    match /auditLogs/{logId} { allow read: if admin() && resource.data.organizationId == organizationId(); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.actorUid == request.auth.uid; allow update, delete: if false; }
+    match /employees/{id} { allow read: if sameOrg(resource.data); allow create: if hrManager() && request.resource.data.organizationId == organizationId(); allow update: if hrManager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId; allow delete: if hrManager() && sameOrg(resource.data); }
+    match /projects/{id} { allow read: if sameOrg(resource.data); allow create: if manager() && request.resource.data.organizationId == organizationId(); allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId; allow delete: if admin() && sameOrg(resource.data); }
+    match /tasks/{id} { allow read: if sameOrg(resource.data); allow create: if manager() && request.resource.data.organizationId == organizationId(); allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId; allow delete: if admin() && sameOrg(resource.data); }
 
     function validEventVisibility(value) { return value is string && value in ['public', 'private', 'selected']; }
-    function validEvent(eventId) {
-      return request.resource.data.keys().hasAll(['eventId', 'organizationId', 'createdByUid', 'visibility', 'participantIds', 'title', 'date', 'kind', 'detail'])
-        && request.resource.data.keys().hasOnly(['eventId', 'organizationId', 'createdByUid', 'visibility', 'participantIds', 'title', 'date', 'kind', 'detail', 'createdAt', 'updatedAt'])
-        && request.resource.data.eventId == eventId && request.resource.data.organizationId is string && request.resource.data.organizationId != ''
-        && request.resource.data.createdByUid is string && request.resource.data.createdByUid != '' && validEventVisibility(request.resource.data.visibility)
-        && request.resource.data.participantIds is list && request.resource.data.participantIds.size() <= 100
-        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.date is string && request.resource.data.date.size() == 10
-        && request.resource.data.kind is string && request.resource.data.kind in ['pointage', 'congé', 'échéance', 'réunion'] && request.resource.data.detail is string;
-    }
+    function validEvent(eventId) { return request.resource.data.keys().hasAll(['eventId', 'organizationId', 'createdByUid', 'visibility', 'participantIds', 'title', 'date', 'kind', 'detail']) && request.resource.data.keys().hasOnly(['eventId', 'organizationId', 'createdByUid', 'visibility', 'participantIds', 'title', 'date', 'kind', 'detail', 'createdAt', 'updatedAt']) && request.resource.data.eventId == eventId && request.resource.data.organizationId is string && request.resource.data.organizationId != '' && request.resource.data.createdByUid is string && request.resource.data.createdByUid != '' && validEventVisibility(request.resource.data.visibility) && request.resource.data.participantIds is list && request.resource.data.participantIds.size() <= 100 && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.date is string && request.resource.data.date.size() == 10 && request.resource.data.kind is string && request.resource.data.kind in ['pointage', 'congé', 'échéance', 'réunion'] && request.resource.data.detail is string; }
     function canReadEvent(event) { return sameOrg(event) && (manager() || event.visibility == 'public' || event.createdByUid == request.auth.uid || (event.visibility == 'selected' && request.auth.uid in event.participantIds)); }
     function eventOwnerOrManager(event) { return sameOrg(event) && (manager() || event.createdByUid == request.auth.uid); }
-
-    match /events/{eventId} {
-      allow read: if canReadEvent(resource.data);
-      allow create: if hasUserProfile() && validEvent(eventId) && request.resource.data.organizationId == organizationId() && request.resource.data.createdByUid == request.auth.uid;
-      allow update: if eventOwnerOrManager(resource.data) && validEvent(eventId)
-        && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.eventId == resource.data.eventId && request.resource.data.createdByUid == resource.data.createdByUid;
-      allow delete: if eventOwnerOrManager(resource.data);
-    }
+    match /events/{eventId} { allow read: if canReadEvent(resource.data); allow create: if hasUserProfile() && validEvent(eventId) && request.resource.data.organizationId == organizationId() && request.resource.data.createdByUid == request.auth.uid; allow update: if eventOwnerOrManager(resource.data) && validEvent(eventId) && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.eventId == resource.data.eventId && request.resource.data.createdByUid == resource.data.createdByUid; allow delete: if eventOwnerOrManager(resource.data); }
 
     function validPresenceMode(value) { return value is string && value in ['site', 'mobile', 'no_geolocation', 'telework']; }
     function validPresenceState(value) { return value is string && value in ['present', 'absent', 'leave', 'refused']; }
     function validPresenceAuthorization(value) { return value is string && value in ['standard', 'individual', 'telework', 'none']; }
-    function validPresenceRecord() {
-      return request.resource.data.keys().hasAll(['organizationId', 'employeeId', 'userId', 'createdByUid', 'date', 'checkIn', 'checkOut', 'mode', 'state', 'siteId', 'siteName', 'latitude', 'longitude', 'accuracy', 'distanceMeters', 'geolocationUsed', 'authorization', 'refusalReason', 'comment', 'createdAt', 'updatedAt', 'updatedBy'])
-        && validPresenceMode(request.resource.data.mode) && validPresenceState(request.resource.data.state) && validPresenceAuthorization(request.resource.data.authorization)
-        && request.resource.data.organizationId == organizationId() && request.resource.data.employeeId is string && request.resource.data.userId is string
-        && request.resource.data.createdByUid is string && request.resource.data.date is string && request.resource.data.date.size() == 10
-        && (request.resource.data.checkIn == null || request.resource.data.checkIn is string)
-        && (request.resource.data.checkOut == null || request.resource.data.checkOut is string)
-        && (request.resource.data.siteId == null || request.resource.data.siteId is string)
-        && request.resource.data.siteName is string
-        && (request.resource.data.latitude == null || request.resource.data.latitude is number)
-        && (request.resource.data.longitude == null || request.resource.data.longitude is number)
-        && (request.resource.data.accuracy == null || request.resource.data.accuracy is number)
-        && (request.resource.data.distanceMeters == null || request.resource.data.distanceMeters is number)
-        && request.resource.data.geolocationUsed is bool && request.resource.data.comment is string && request.resource.data.updatedBy is string;
-    }
+    function validPresenceRecord() { return request.resource.data.keys().hasAll(['organizationId', 'employeeId', 'userId', 'createdByUid', 'date', 'checkIn', 'checkOut', 'mode', 'state', 'siteId', 'siteName', 'latitude', 'longitude', 'accuracy', 'distanceMeters', 'geolocationUsed', 'authorization', 'refusalReason', 'comment', 'createdAt', 'updatedAt', 'updatedBy']) && validPresenceMode(request.resource.data.mode) && validPresenceState(request.resource.data.state) && validPresenceAuthorization(request.resource.data.authorization) && request.resource.data.organizationId == organizationId() && request.resource.data.employeeId is string && request.resource.data.userId is string && request.resource.data.createdByUid is string && request.resource.data.date is string && request.resource.data.date.size() == 10 && (request.resource.data.checkIn == null || request.resource.data.checkIn is string) && (request.resource.data.checkOut == null || request.resource.data.checkOut is string) && (request.resource.data.siteId == null || request.resource.data.siteId is string) && request.resource.data.siteName is string && (request.resource.data.latitude == null || request.resource.data.latitude is number) && (request.resource.data.longitude == null || request.resource.data.longitude is number) && (request.resource.data.accuracy == null || request.resource.data.accuracy is number) && (request.resource.data.distanceMeters == null || request.resource.data.distanceMeters is number) && request.resource.data.geolocationUsed is bool && request.resource.data.comment is string && request.resource.data.updatedBy is string; }
 
     match /presencePolicies/{policyId} {
       allow read: if sameOrg(resource.data) && (manager() || resource.data.employeeId == userDoc().data.employeeId);
-      allow create, update: if manager() && request.resource.data.organizationId == organizationId()
-        && request.resource.data.employeeId is string && request.resource.data.workMode in ['fixed_site', 'mobile']
-        && request.resource.data.allowNoGeolocation is bool && request.resource.data.allowTelework is bool && request.resource.data.allowMobileSiteSelection is bool;
+      allow create, update: if manager() && request.resource.data.organizationId == organizationId() && request.resource.data.employeeId is string && request.resource.data.workMode in ['fixed_site', 'mobile'] && request.resource.data.allowNoGeolocation is bool && request.resource.data.allowTelework is bool && request.resource.data.allowMobileSiteSelection is bool;
       allow delete: if manager() && sameOrg(resource.data);
     }
 
     match /attendances/{id} {
       allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if validPresenceRecord() && request.resource.data.createdByUid == request.auth.uid && request.resource.data.userId == request.auth.uid
-        && request.resource.data.employeeId == userDoc().data.employeeId
-        && (manager()
-          || (request.resource.data.state == 'present' && (
-            (request.resource.data.mode == 'telework' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowTelework == true)
-            || (request.resource.data.mode == 'no_geolocation' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowNoGeolocation == true)
-            || (request.resource.data.mode == 'mobile' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.workMode == 'mobile' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowMobileSiteSelection == true && request.resource.data.geolocationUsed == true)
-            || (request.resource.data.mode == 'site' && request.resource.data.geolocationUsed == true
-              && ((get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.workMode == 'fixed_site')
-                || (get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.site == request.resource.data.siteName)))
-          )));
-      allow update: if manager() && sameOrg(resource.data)
-        && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.userId == resource.data.userId;
-      allow update: if hasUserProfile() && sameOrg(resource.data) && resource.data.userId == request.auth.uid && resource.data.createdByUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut', 'updatedAt', 'updatedBy'])
-        && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.userId == resource.data.userId
-        && request.resource.data.createdByUid == resource.data.createdByUid && request.resource.data.updatedBy == request.auth.uid
-        && resource.data.checkIn is string && request.resource.data.checkOut is string;
+      allow create: if validPresenceRecord() && request.resource.data.createdByUid == request.auth.uid && (manager() || (request.resource.data.userId == request.auth.uid && request.resource.data.employeeId == userDoc().data.employeeId && request.resource.data.state == 'present' && (
+        (request.resource.data.mode == 'telework' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowTelework == true)
+        || (request.resource.data.mode == 'no_geolocation' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowNoGeolocation == true)
+        || (request.resource.data.mode == 'mobile' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.workMode == 'mobile' && get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.allowMobileSiteSelection == true && request.resource.data.geolocationUsed == true)
+        || (request.resource.data.mode == 'site' && request.resource.data.geolocationUsed == true && (get(/databases/$(database)/documents/presencePolicies/$(request.resource.data.employeeId)).data.workMode == 'fixed_site' || get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.site == request.resource.data.siteName))
+      )));
+      allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.userId == resource.data.userId;
+      allow update: if hasUserProfile() && sameOrg(resource.data) && resource.data.userId == request.auth.uid && resource.data.createdByUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut', 'updatedAt', 'updatedBy']) && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.userId == resource.data.userId && request.resource.data.createdByUid == resource.data.createdByUid && request.resource.data.updatedBy == request.auth.uid && resource.data.checkIn is string && request.resource.data.checkOut is string;
       allow delete: if admin() && sameOrg(resource.data);
     }
 
-    match /leaveRequests/{id} {
-      allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.userId == request.auth.uid;
-      allow update: if manager() && sameOrg(resource.data);
-      allow delete: if admin() && sameOrg(resource.data);
-    }
-
-    match /documents/{id} {
-      allow read: if sameOrg(resource.data);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data);
-      allow delete: if admin() && sameOrg(resource.data);
-    }
-
+    match /leaveRequests/{id} { allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.userId == request.auth.uid; allow update: if manager() && sameOrg(resource.data); allow delete: if admin() && sameOrg(resource.data); }
+    match /documents/{id} { allow read: if sameOrg(resource.data); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId(); allow update: if manager() && sameOrg(resource.data); allow delete: if admin() && sameOrg(resource.data); }
     match /{document=**} { allow read, write: if false; }
   }
 }
