@@ -22,7 +22,9 @@ export function useFirestoreTasks() {
   return useQuery({ queryKey: ["firestore-tasks", organizationId()], enabled: enabled(), queryFn: async () => listTasks(requireFirebase().db, organizationId()!) });
 }
 export function useFirestoreEvents() {
-  return useQuery({ queryKey: ["firestore-events", organizationId()], enabled: enabled(), queryFn: async () => listEvents(requireFirebase().db, organizationId()!) });
+  const session = readSession();
+  const canManage = !!session && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role);
+  return useQuery({ queryKey: ["firestore-events", organizationId(), session?.uid], enabled: enabled(), queryFn: async () => listEvents(requireFirebase().db, organizationId()!, session?.uid ?? "", canManage) });
 }
 
 export function useSaveFirestoreProject() { const qc = useQueryClient(); return useMutation({ mutationFn: (project: Project) => saveProject(requireFirebase().db, organizationId()!, project), onSuccess: () => qc.invalidateQueries({ queryKey: ["firestore-projects"] }) }); }

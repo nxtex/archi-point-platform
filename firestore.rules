@@ -3,24 +3,40 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function hasUserProfile() { return signedIn() && userDoc().exists(); }
+    function hasUserProfile() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
     function role() { return userDoc().data.role; }
     function organizationId() { return userDoc().data.organizationId; }
-    function sameOrg(resourceData) { return hasUserProfile() && resourceData.organizationId == organizationId(); }
-    function validRole(value) { return value is string && value in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation']; }
-    function manager() { return hasUserProfile() && role() in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux']; }
+    function sameOrg(resourceData) {
+      return hasUserProfile() && resourceData.organizationId == organizationId();
+    }
+    function validRole(value) {
+      return value is string
+        && value in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé', 'Consultation'];
+    }
+    function manager() {
+      return hasUserProfile()
+        && role() in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux'];
+    }
     function hrManager() { return hasUserProfile() && role() in ['Direction', 'RH']; }
     function admin() { return hasUserProfile() && role() == 'Direction'; }
 
     match /users/{uid} {
-      allow read: if signedIn() && (uid == request.auth.uid || (hasUserProfile() && role() in ['Direction', 'RH'] && resource.data.organizationId == organizationId()));
+      // Member selection needs only names and roles from same-organisation profiles.
+      // The organizationId constraint on the client query is required by this rule.
+      allow read: if signedIn() && (
+        uid == request.auth.uid
+        || (hasUserProfile() && resource.data.organizationId == organizationId())
+      );
       allow create: if signedIn() && uid == request.auth.uid
         && request.resource.data.organizationId is string
         && request.resource.data.organizationId != ''
         && validRole(request.resource.data.role)
         && request.resource.data.invitationId is string
         && request.resource.data.invitationId != ''
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).exists()
+        && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId))
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedUid == request.auth.uid
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedAt != null
         && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email == request.auth.token.email
@@ -37,9 +53,9 @@ service cloud.firestore {
     }
 
     match /organizations/{orgId} {
-      allow read: if signedIn() && orgId == organizationId();
+      allow read: if signedIn() && hasUserProfile() && orgId == organizationId();
       allow create: if false;
-      allow update: if signedIn() && orgId == organizationId() && manager();
+      allow update: if signedIn() && hasUserProfile() && orgId == organizationId() && manager();
       allow delete: if false;
     }
 
@@ -49,18 +65,15 @@ service cloud.firestore {
         && request.resource.data.organizationId == organizationId()
         && request.resource.data.invitedBy == request.auth.uid
         && validRole(request.resource.data.role)
-        && request.resource.data.email is string
-        && request.resource.data.email != ''
-        && request.resource.data.employeeId is string
-        && request.resource.data.employeeId != '';
+        && request.resource.data.email is string && request.resource.data.email != ''
+        && request.resource.data.employeeId is string && request.resource.data.employeeId != '';
       allow update: if manager()
         && resource.data.organizationId == organizationId()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
         && request.resource.data.revokedAt != null;
       allow update: if signedIn()
         && resource.data.email == request.auth.token.email
-        && resource.data.acceptedAt == null
-        && resource.data.revokedAt == null
+        && resource.data.acceptedAt == null && resource.data.revokedAt == null
         && request.resource.data.acceptedAt != null
         && request.resource.data.acceptedUid == request.auth.uid
         && request.resource.data.organizationId == resource.data.organizationId
@@ -77,14 +90,12 @@ service cloud.firestore {
 
     match /auditLogs/{logId} {
       allow read: if admin() && resource.data.organizationId == organizationId();
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
         && request.resource.data.actorUid == request.auth.uid;
       allow update, delete: if false;
     }
 
-    // RH domain: only Direction/RH may create, edit or remove employee records.
-    // Read remains organization-scoped; the application data-scope layer limits
-    // non-RH roles to their own employee record.
     match /employees/{id} {
       allow read: if sameOrg(resource.data);
       allow create: if hrManager() && request.resource.data.organizationId == organizationId();
@@ -109,25 +120,77 @@ service cloud.firestore {
       allow delete: if admin() && sameOrg(resource.data);
     }
 
-    match /events/{id} {
-      allow read: if sameOrg(resource.data);
-      allow create: if manager() && request.resource.data.organizationId == organizationId();
-      allow update: if manager() && sameOrg(resource.data)
-        && request.resource.data.organizationId == resource.data.organizationId;
-      allow delete: if admin() && sameOrg(resource.data);
+    function validEventVisibility(value) {
+      return value is string && value in ['public', 'private', 'selected'];
+    }
+    function validEvent(eventId) {
+      return request.resource.data.keys().hasAll([
+          'eventId', 'organizationId', 'createdByUid', 'visibility',
+          'participantIds', 'title', 'date', 'kind', 'detail'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'eventId', 'organizationId', 'createdByUid', 'visibility',
+          'participantIds', 'title', 'date', 'kind', 'detail', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.eventId == eventId
+        && request.resource.data.organizationId is string
+        && request.resource.data.organizationId != ''
+        && request.resource.data.createdByUid is string
+        && request.resource.data.createdByUid != ''
+        && validEventVisibility(request.resource.data.visibility)
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() <= 100
+        && request.resource.data.title is string && request.resource.data.title.size() > 0
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.kind is string
+        && request.resource.data.kind in ['pointage', 'congé', 'échéance', 'réunion']
+        && request.resource.data.detail is string;
+    }
+    function canReadEvent(event) {
+      return sameOrg(event)
+        && (
+          manager()
+          || event.visibility == 'public'
+          || event.createdByUid == request.auth.uid
+          || (event.visibility == 'selected' && request.auth.uid in event.participantIds)
+        );
+    }
+    function eventOwnerOrManager(event) {
+      return sameOrg(event)
+        && (manager() || event.createdByUid == request.auth.uid);
+    }
+
+    match /events/{eventId} {
+      // Non-managers must query one visibility path at a time:
+      // public; createdByUid == auth.uid; or selected + participantIds array-contains auth.uid.
+      allow read: if canReadEvent(resource.data);
+      allow create: if hasUserProfile()
+        && validEvent(eventId)
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.createdByUid == request.auth.uid;
+      allow update: if eventOwnerOrManager(resource.data)
+        && validEvent(eventId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.eventId == resource.data.eventId
+        && request.resource.data.createdByUid == resource.data.createdByUid;
+      allow delete: if eventOwnerOrManager(resource.data);
     }
 
     match /attendances/{id} {
-      allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
+      allow read: if sameOrg(resource.data)
+        && (manager() || resource.data.userId == request.auth.uid);
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
         && (manager() || request.resource.data.userId == request.auth.uid);
       allow update: if manager() && sameOrg(resource.data);
       allow delete: if admin() && sameOrg(resource.data);
     }
 
     match /leaveRequests/{id} {
-      allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
-      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId()
+      allow read: if sameOrg(resource.data)
+        && (manager() || resource.data.userId == request.auth.uid);
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
         && request.resource.data.userId == request.auth.uid;
       allow update: if manager() && sameOrg(resource.data);
       allow delete: if admin() && sameOrg(resource.data);
