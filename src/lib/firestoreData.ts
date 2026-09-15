@@ -1,5 +1,5 @@
 import { collection, deleteDoc, doc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
-import type { CalendarEvent, Employee, Project, Site, Task } from "@/data/types";
+import type { CalendarEvent, Employee, OrganizationUser, Project, Site, Task } from "@/data/types";
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
   return { ...(snapshot.data() as T), id: snapshot.id };
@@ -33,13 +33,41 @@ export const listProjects = (db: Firestore, organizationId: string) => listColle
 export const listSites = (db: Firestore, organizationId: string) => listCollection<Site>(db, "sites", organizationId);
 export const listTasks = (db: Firestore, organizationId: string) => listCollection<Task>(db, "tasks", organizationId);
 export const listEmployees = (db: Firestore, organizationId: string) => listCollection<Employee>(db, "employees", organizationId);
-export const listEvents = (db: Firestore, organizationId: string) => listCollection<CalendarEvent>(db, "events", organizationId);
+export const listOrganizationUsers = (db: Firestore, organizationId: string) => listCollection<OrganizationUser>(db, "users", organizationId);
+
+/**
+ * Firestore rules evaluate a query as a whole, not document-by-document. A regular
+ * member must therefore issue only queries whose constraints prove visibility:
+ * public events, events they created, and selected events containing their uid.
+ */
+export async function listEvents(db: Firestore, organizationId: string, uid: string, canManage: boolean): Promise<CalendarEvent[]> {
+  const events = collection(db, "events");
+  if (canManage) return listCollection<CalendarEvent>(db, "events", organizationId);
+
+  const [publicEvents, ownEvents, selectedEvents] = await Promise.all([
+    getDocs(query(events, where("organizationId", "==", organizationId), where("visibility", "==", "public"))),
+    getDocs(query(events, where("organizationId", "==", organizationId), where("createdByUid", "==", uid))),
+    getDocs(query(events, where("organizationId", "==", organizationId), where("visibility", "==", "selected"), where("participantIds", "array-contains", uid))),
+  ]);
+
+  const unique = new Map<string, CalendarEvent>();
+  for (const snapshot of [publicEvents, ownEvents, selectedEvents]) {
+    snapshot.docs.forEach((item) => unique.set(item.id, fromDoc<CalendarEvent>(item)));
+  }
+  return [...unique.values()];
+}
 
 export const saveProject = (db: Firestore, organizationId: string, item: Project) => upsertOrganizationDoc(db, "projects", organizationId, item);
 export const saveSite = (db: Firestore, organizationId: string, item: Site) => upsertOrganizationDoc(db, "sites", organizationId, item);
 export const saveTask = (db: Firestore, organizationId: string, item: Task) => upsertOrganizationDoc(db, "tasks", organizationId, item);
 export const saveEmployeeRemote = (db: Firestore, organizationId: string, item: Employee) => upsertOrganizationDoc(db, "employees", organizationId, item);
-export const saveEventRemote = (db: Firestore, organizationId: string, item: CalendarEvent) => upsertOrganizationDoc(db, "events", organizationId, item);
+
+export function saveEventRemote(db: Firestore, organizationId: string, item: CalendarEvent) {
+  const { id, organizationId: _itemOrganizationId, ...data } = item;
+  const event = { ...data, eventId: id, organizationId };
+  queueFirestoreWrite(setDoc(doc(db, "events", id), event, { merge: true }), `upsert events/${id}`);
+  return { ...item, ...event };
+}
 
 export const deleteProject = (db: Firestore, id: string) => removeOrganizationDoc(db, "projects", id);
 export const deleteSite = (db: Firestore, id: string) => removeOrganizationDoc(db, "sites", id);
