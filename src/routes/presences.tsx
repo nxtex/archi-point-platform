@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, CircleSlash2, MapPin, ShieldCheck, WifiOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleSlash2, MapPin, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { KpiCard, PageHeader, Panel, StatusBadge, TableSkeleton } from "@/components/kit";
@@ -41,9 +41,7 @@ function AttendancePage() {
     if (!user) return;
     if (manager) {
       if (!assignableEmployees.some((employee) => employee.id === employeeId)) setEmployeeId(assignableEmployees[0]?.id ?? "");
-    } else if (user.employeeId) {
-      setEmployeeId(user.employeeId);
-    }
+    } else if (user.employeeId) setEmployeeId(user.employeeId);
   }, [user, manager, assignableEmployees, employeeId]);
 
   const employee = employees?.find((item) => item.id === employeeId);
@@ -97,7 +95,7 @@ function AttendancePage() {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><KpiCard label="Présences aujourd’hui" value={stats.present} icon={CheckCircle2} loading={loadingRecords} /><KpiCard label="Absences" value={stats.absent} icon={CircleSlash2} loading={loadingRecords} /><KpiCard label="Congés" value={stats.leave} icon={ShieldCheck} loading={loadingRecords} /><KpiCard label="Refus" value={stats.refused} icon={AlertTriangle} loading={loadingRecords} /></div>
 
     {manager && <Panel title="Collaborateurs" description="Choisissez une personne pour consulter ou modifier sa configuration de présence.">
-      {loadingEmployees ? <TableSkeleton rows={5} cols={4} /> : assignableEmployees.length === 0 ? <p className="text-sm text-muted-foreground">Aucun collaborateur à configurer.</p> : <div className="divide-y divide-border">{assignableEmployees.map((item) => { const itemPolicy = policies.find((policyItem) => policyItem.employeeId === item.id); const itemSite = itemPolicy?.fixedSiteName ?? item.site || "Aucun chantier"; const configured = !!itemPolicy || !!item.site; return <div key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{item.firstName} {item.lastName}</p><p className="text-xs text-muted-foreground">{item.role} · {itemSite}</p></div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${configured ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{configured ? "Configuré" : "À configurer"}</span><Button variant="outline" size="sm" onClick={() => { setEmployeeId(item.id); editPolicy(itemPolicy ?? ({ id: item.id, organizationId: org, employeeId: item.id, ...DEFAULT_PRESENCE_POLICY, fixedSiteId: sites.find((site) => site.name === item.site)?.id ?? null, fixedSiteName: item.site || null, updatedAt: "", updatedBy: "" } as PresencePolicy)); }}>Configurer</Button></div></div>; })}</div>}
+      {loadingEmployees ? <TableSkeleton rows={5} cols={4} /> : assignableEmployees.length === 0 ? <p className="text-sm text-muted-foreground">Aucun collaborateur à configurer.</p> : <div className="divide-y divide-border">{assignableEmployees.map((item) => { const itemPolicy = policies.find((policyItem) => policyItem.employeeId === item.id); const itemSite = (itemPolicy?.fixedSiteName ?? item.site) || "Aucun chantier"; const configured = !!itemPolicy || !!item.site; return <div key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{item.firstName} {item.lastName}</p><p className="text-xs text-muted-foreground">{item.role} · {itemSite}</p></div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${configured ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{configured ? "Configuré" : "À configurer"}</span><Button variant="outline" size="sm" onClick={() => { setEmployeeId(item.id); editPolicy(itemPolicy ?? ({ id: item.id, organizationId: org, employeeId: item.id, ...DEFAULT_PRESENCE_POLICY, fixedSiteId: sites.find((site) => site.name === item.site)?.id ?? null, fixedSiteName: item.site || null, updatedAt: "", updatedBy: "" } as PresencePolicy)); }}>Configurer</Button></div></div>; })}</div>}
     </Panel>}
 
     {!exempt && <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
@@ -124,7 +122,7 @@ function AttendancePage() {
       <div className="space-y-2"><Label>Mode de travail</Label><Select value={draft.workMode} onValueChange={(value) => setDraft({ ...draft, workMode: value as PresencePolicy["workMode"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed_site">Chantier fixe</SelectItem><SelectItem value="mobile">Mobile</SelectItem></SelectContent></Select></div>
       <div className="space-y-2"><Label>Chantier fixe</Label><Select value={draft.fixedSiteId ?? "none"} onValueChange={(value) => setDraft({ ...draft, fixedSiteId: value === "none" ? null : value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Aucun</SelectItem>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><Label>Pointage sans géolocalisation</Label><Select value={draft.allowNoGeolocation ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowNoGeolocation: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></SelectContent></Select></div>
-      <div className="space-y-2"><Label>Télétravail</Label><Select value={draft.allowTelework ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowTelework: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></SelectContent></Select></div>
+      <div className="space-y-2"><Label>Télétravail</Label><Select value={draft.allowTelework ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowTelework: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></Select></div>
       <div className="space-y-2"><Label>Sélection d’un chantier en mobile</Label><Select value={draft.allowMobileSiteSelection ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowMobileSiteSelection: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisée</SelectItem><SelectItem value="no">Non autorisée</SelectItem></SelectContent></Select></div>
       <div className="space-y-2"><Label>Valable du</Label><Input type="date" value={draft.validFrom ?? ""} onChange={(event) => setDraft({ ...draft, validFrom: event.target.value || null })} /></div>
       <div className="space-y-2"><Label>Valable jusqu’au</Label><Input type="date" value={draft.validUntil ?? ""} onChange={(event) => setDraft({ ...draft, validUntil: event.target.value || null })} /></div>
