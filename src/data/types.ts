@@ -127,12 +127,28 @@ export interface AuditEntry {
   ip: string;
 }
 
+export type CalendarEventVisibility = "public" | "private" | "selected";
+
 export interface CalendarEvent {
+  /** Firestore document id; eventId mirrors it in the stored document. */
   id: string;
+  eventId: string;
+  organizationId?: string;
+  createdByUid: string;
+  visibility: CalendarEventVisibility;
+  /** Firebase user ids explicitly invited when visibility is "selected". */
+  participantIds: string[];
   title: string;
   date: string;
   kind: "pointage" | "congé" | "échéance" | "réunion";
   detail: string;
+}
+
+export interface OrganizationUser {
+  id: string;
+  displayName: string;
+  role: Role;
+  organizationId: string;
 }
 
 export interface PunchEntry {
