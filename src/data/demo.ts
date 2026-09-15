@@ -578,13 +578,20 @@ function buildEvents(): CalendarEvent[] {
     [7, "Congés — H. Delcourt", "congé", "2 jours"],
     [-12, "Remise DCE lot façade", "échéance", "Résidence Palissade"],
   ];
-  return defs.map(([offset, title, kind, detail], i) => ({
-    id: `ev-${i + 1}`,
-    title,
-    date: dateKey(offset),
-    kind,
-    detail,
-  }));
+  return defs.map(([offset, title, kind, detail], i) => {
+    const id = `ev-${i + 1}`;
+    return {
+      id,
+      eventId: id,
+      createdByUid: "demo-owner",
+      visibility: "public" as const,
+      participantIds: [],
+      title,
+      date: dateKey(offset),
+      kind,
+      detail,
+    };
+  });
 }
 
 function buildPunches(): PunchEntry[] {
