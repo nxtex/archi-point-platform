@@ -22,6 +22,7 @@ type PromptKind = "arrivée" | "départ";
 function minutesNow() { const now = new Date(); return now.getHours() * 60 + now.getMinutes(); }
 function dayKey() { return new Date().toISOString().slice(0, 10); }
 function currentWindow(): PromptKind | null { const now = minutesNow(); if (now >= ARRIVAL_START && now < ARRIVAL_END) return "arrivée"; if (now >= DEPARTURE_START && now < DEPARTURE_END) return "départ"; return null; }
+function isPolicyActive(policy: PresencePolicy, date: string) { return (!policy.validFrom || date >= policy.validFrom) && (!policy.validUntil || date <= policy.validUntil); }
 function toMode(policy: PresencePolicy): PresenceMode | null { if (policy.workMode === "mobile" && policy.allowMobileSiteSelection) return "mobile"; if (policy.workMode === "fixed_site" && policy.fixedSiteId) return "site"; if (policy.allowNoGeolocation) return "no_geolocation"; if (policy.allowTelework) return "telework"; return null; }
 
 export function PunchPromptModal({ enabled = true }: { enabled?: boolean }) {
@@ -44,15 +45,15 @@ export function PunchPromptModal({ enabled = true }: { enabled?: boolean }) {
   const { data: leaves = [] } = useQuery({ queryKey: ["presence-prompt-leaves", org, user?.uid], queryFn: () => firebaseConfigured && org && user ? listPresenceLeaveBlocks(requireFirebase().db, org, user.uid, false) : Promise.resolve([]), enabled: ready && eligible && !!org });
 
   const policy = policies.find((item) => item.employeeId === employee?.id);
-  const effective = useMemo<PresencePolicy | null>(() => {
-    if (!employee || !org) return null;
-    return policy ?? { id: employee.id, organizationId: org, employeeId: employee.id, ...DEFAULT_PRESENCE_POLICY, fixedSiteId: sites.find((site) => site.name === employee.site)?.id ?? null, fixedSiteName: employee.site || null, updatedAt: "", updatedBy: "" };
-  }, [employee, org, policy, sites]);
+  const effective = useMemo<PresencePolicy | null>(() => policy ?? null, [policy]);
   const current = records.find((record) => record.employeeId === employee?.id && record.date === dayKey());
   const leave = employee ? isOnApprovedLeave(dayKey(), leaves.filter((item) => item.employeeId === employee.id)) : null;
-  const mode = effective ? toMode(effective) : null;
+  const date = dayKey();
+  const policyActive = !!effective && isPolicyActive(effective, date);
+  const mode = policyActive && effective ? toMode(effective) : null;
   const activeSite = useMemo(() => { if (!mode) return null; if (mode === "mobile") return sites.find((site) => site.id === mobileSiteId) ?? null; if (mode === "site") return sites.find((site) => site.id === effective?.fixedSiteId) ?? null; return null; }, [effective, mobileSiteId, mode, sites]);
-  const shouldPrompt = ready && enabled && eligible && !!effective && !!mode && !leave && !!firebaseConfigured;
+  const siteReady = mode === "site" ? !!activeSite : mode === "mobile" ? sites.length > 0 : true;
+  const shouldPrompt = ready && enabled && eligible && !!effective && policyActive && !!mode && siteReady && !leave && !!firebaseConfigured;
 
   useEffect(() => {
     if (!shouldPrompt || !user || !employee || !effective || !mode) return;
@@ -60,12 +61,12 @@ export function PunchPromptModal({ enabled = true }: { enabled?: boolean }) {
     if (!windowKind) return;
     if (windowKind === "arrivée" && current?.checkIn) return;
     if (windowKind === "départ" && (!current?.checkIn || current.checkOut)) return;
-    setKind(windowKind); setPosition(null); setMobileSiteId(effective.fixedSiteId ?? sites[0]?.id ?? ""); setOpen(true);
+    setKind(windowKind); setPosition(null); setMobileSiteId(effective.fixedSiteId ?? ""); setOpen(true);
   }, [current, effective, employee, mode, shouldPrompt, sites, user]);
 
   useEffect(() => { if (!open) return; const timer = window.setInterval(() => { if (!currentWindow()) setOpen(false); }, 30000); return () => window.clearInterval(timer); }, [open]);
 
-  if (!ready || !user || user.role === EXCLUDED_ROLE || !employee || !eligible || !mode || leave || !firebaseConfigured) return null;
+  if (!ready || !user || user.role === EXCLUDED_ROLE || !employee || !eligible || !effective || !policyActive || !mode || !siteReady || leave || !firebaseConfigured) return null;
 
   function locate() {
     if (!navigator.geolocation) { toast.error("La géolocalisation est indisponible sur cet appareil."); return; }
@@ -77,7 +78,7 @@ export function PunchPromptModal({ enabled = true }: { enabled?: boolean }) {
     if (!kind || !effective || !user || !employee || !mode) return;
     if (kind === "départ" && !current?.checkIn) return;
     if (kind === "arrivée" && current?.checkIn) return;
-    if (mode === "mobile" && !activeSite) { toast.error("Sélectionnez un chantier."); return; }
+    if ((mode === "mobile" || mode === "site") && !activeSite) { toast.error("Aucun chantier autorisé n’est configuré pour ce pointage."); return; }
     if (mode !== "telework" && mode !== "no_geolocation" && !position) { toast.error("Détectez votre position avant de pointer."); return; }
     setSaving(true);
     try {
