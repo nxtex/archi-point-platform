@@ -69,7 +69,7 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
     </> },
     { key: "suivi", label: "Observations et visuel", hint: "Notes de suivi et image de couverture affichée sur la fiche.", content: <>
       <Field label="Observations" full><Textarea rows={5} value={form.observations} onChange={(e) => set("observations", e.target.value)} /></Field>
-      <ImageField label="Visuel du projet" value={form.image} onChange={(v) => set("image", v)} storagePath={`organizations/${user?.organizationId ?? "unknown"}/projects/${form.id}`} hint="La photo est envoyée directement dans Firebase Storage." />
+      <ImageField label="Visuel du projet" value={form.image} onChange={(v) => set("image", v)} storagePath={`organizations/${user?.organizationId ?? "unknown"}/projects/${form.id}`} hint="La photo sera enregistrée avec le projet." />
     </> },
   ];
   return <FormWizard open={open} onOpenChange={onOpenChange} eyebrow="Production" title={project ? "Modifier le projet" : "Nouveau projet"} description="Fiche mission complète : identification, phase, montants contractuels et suivi." steps={steps} submitLabel={project ? "Enregistrer les modifications" : "Créer le projet"} pending={save.isPending} onSubmit={submit} aside={<div className="rounded-xl border border-border bg-card p-3"><p className="text-xs font-medium">{form.name || "Projet sans intitulé"}</p><p className="mt-1 text-xs text-muted-foreground">{form.lot || "Lot —"} · {form.location || "Localisation —"}</p><p className="mt-2 text-xs text-muted-foreground">Avancement global {Math.round(form.globalRate*100)} % · {money(form.budget)}</p></div>} />;
