@@ -30,9 +30,47 @@ export function removeOrganizationDoc(db: Firestore, collectionName: string, id:
 }
 
 export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
-export const listSites = (db: Firestore, organizationId: string) => listCollection<Site>(db, "sites", organizationId);
+export async function listSites(db: Firestore, organizationId: string): Promise<Site[]> {
+  const [siteSnap, employeeSnap] = await Promise.all([
+    getDocs(query(collection(db, "sites"), where("organizationId", "==", organizationId))),
+    getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
+  ]);
+  const employees = new Map(employeeSnap.docs.map((item) => [item.id, item.data() as Record<string, unknown>]));
+  return siteSnap.docs.map((item) => {
+    const data = item.data() as Record<string, unknown>;
+    const managerId = typeof data.managerId === "string" ? data.managerId : "";
+    const managerData = managerId ? employees.get(managerId) : undefined;
+    const manager =
+      typeof data.manager === "string"
+        ? data.manager
+        : managerData
+          ? `${String(managerData.firstName ?? "")} ${String(managerData.lastName ?? "")}`.trim()
+          : "";
+    return {
+      id: item.id,
+      ...(data as Omit<Site, "id" | "manager" | "team">),
+      manager,
+      team: Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [],
+    };
+  });
+}
 export const listTasks = (db: Firestore, organizationId: string) => listCollection<Task>(db, "tasks", organizationId);
-export const listEmployees = (db: Firestore, organizationId: string) => listCollection<Employee>(db, "employees", organizationId);
+export async function listEmployees(db: Firestore, organizationId: string): Promise<Employee[]> {
+  const [employeeSnap, siteSnap] = await Promise.all([
+    getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
+    getDocs(query(collection(db, "sites"), where("organizationId", "==", organizationId))),
+  ]);
+  const sites = new Map(siteSnap.docs.map((item) => [item.id, String(item.data().name ?? "")]));
+  return employeeSnap.docs.map((item) => {
+    const data = item.data() as Record<string, unknown>;
+    const siteId = typeof data.siteId === "string" ? data.siteId : "";
+    return {
+      id: item.id,
+      ...(data as Omit<Employee, "id" | "site">),
+      site: typeof data.site === "string" ? data.site : (sites.get(siteId) ?? ""),
+    };
+  });
+}
 export const listOrganizationUsers = (db: Firestore, organizationId: string) => listCollection<OrganizationUser>(db, "users", organizationId);
 
 /**
@@ -58,9 +96,40 @@ export async function listEvents(db: Firestore, organizationId: string, uid: str
 }
 
 export const saveProject = (db: Firestore, organizationId: string, item: Project) => upsertOrganizationDoc(db, "projects", organizationId, item);
-export const saveSite = (db: Firestore, organizationId: string, item: Site) => upsertOrganizationDoc(db, "sites", organizationId, item);
+export async function saveSite(db: Firestore, organizationId: string, item: Site): Promise<Site> {
+  const { id, manager, team, ...data } = item;
+  const employeeSnap = await getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId)));
+  const managerEntry = employeeSnap.docs.find((entry) => {
+    const value = entry.data() as Record<string, unknown>;
+    return `${String(value.firstName ?? "")} ${String(value.lastName ?? "")}`.trim() === manager.trim();
+  });
+  const payload = {
+    ...data,
+    organizationId,
+    manager,
+    managerId: managerEntry?.id ?? null,
+    teamEmployeeIds: team,
+  };
+  await setDoc(doc(db, "sites", id), payload, { merge: true });
+  return item;
+}
 export const saveTask = (db: Firestore, organizationId: string, item: Task) => upsertOrganizationDoc(db, "tasks", organizationId, item);
-export const saveEmployeeRemote = (db: Firestore, organizationId: string, item: Employee) => upsertOrganizationDoc(db, "employees", organizationId, item);
+export async function saveEmployeeRemote(db: Firestore, organizationId: string, item: Employee): Promise<Employee> {
+  const { id, site, ...data } = item;
+  let siteId: string | null = null;
+  if (site.trim()) {
+    const siteSnap = await getDocs(
+      query(
+        collection(db, "sites"),
+        where("organizationId", "==", organizationId),
+        where("name", "==", site.trim()),
+      ),
+    );
+    siteId = siteSnap.docs[0]?.id ?? null;
+  }
+  await setDoc(doc(db, "employees", id), { ...data, site, siteId, organizationId }, { merge: true });
+  return item;
+}
 
 export function saveEventRemote(db: Firestore, organizationId: string, item: CalendarEvent) {
   const { id, organizationId: _itemOrganizationId, ...data } = item;
@@ -70,7 +139,7 @@ export function saveEventRemote(db: Firestore, organizationId: string, item: Cal
 }
 
 export const deleteProject = (db: Firestore, id: string) => removeOrganizationDoc(db, "projects", id);
-export const deleteSite = (db: Firestore, id: string) => removeOrganizationDoc(db, "sites", id);
+export const deleteSite = (db: Firestore, id: string) => deleteDoc(doc(db, "sites", id));
 export const deleteTaskRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "tasks", id);
 export const deleteEmployeeRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "employees", id);
 export const deleteEventRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "events", id);
