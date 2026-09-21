@@ -1,5 +1,5 @@
 import { collection, deleteDoc, doc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
-import type { CalendarEvent, Employee, OrganizationUser, Project, Site, Task } from "@/data/types";
+import type { CalendarEvent, Employee, LeaveRequest, OrganizationUser, Project, Site, Task } from "@/data/types";
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
   return { ...(snapshot.data() as T), id: snapshot.id };
@@ -28,6 +28,45 @@ export function upsertOrganizationDoc<T extends { id: string }>(db: Firestore, c
 export function removeOrganizationDoc(db: Firestore, collectionName: string, id: string) {
   queueFirestoreWrite(deleteDoc(doc(db, collectionName, id)), `delete ${collectionName}/${id}`);
 }
+
+export async function listLeaves(db: Firestore, organizationId: string, uid: string, canManage: boolean): Promise<LeaveRequest[]> {
+  const leaves = collection(db, "leaveRequests");
+  const snap = canManage
+    ? await getDocs(query(leaves, where("organizationId", "==", organizationId)))
+    : await getDocs(query(leaves, where("organizationId", "==", organizationId), where("userId", "==", uid)));
+  return snap.docs.map((item) => fromDoc<LeaveRequest>(item));
+}
+
+export async function saveLeaveRemote(
+  db: Firestore,
+  organizationId: string,
+  leave: LeaveRequest,
+  actorUid: string,
+): Promise<LeaveRequest> {
+  const users = await getDocs(
+    query(
+      collection(db, "users"),
+      where("organizationId", "==", organizationId),
+      where("employeeId", "==", leave.employeeId),
+    ),
+  );
+  const employeeUid = users.docs[0]?.id ?? actorUid;
+  const payload = {
+    ...leave,
+    eventId: undefined,
+    organizationId,
+    userId: employeeUid,
+    createdAt: leave.createdAt,
+    decidedBy: leave.decidedBy ?? null,
+    decidedAt: leave.decidedAt ?? null,
+    decisionNote: leave.decisionNote ?? null,
+  };
+  delete (payload as Record<string, unknown>).eventId;
+  queueFirestoreWrite(setDoc(doc(db, "leaveRequests", leave.id), payload, { merge: true }), `upsert leaveRequests/${leave.id}`);
+  return leave;
+}
+
+export const deleteLeaveRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "leaveRequests", id);
 
 export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
 export async function listSites(db: Firestore, organizationId: string): Promise<Site[]> {
