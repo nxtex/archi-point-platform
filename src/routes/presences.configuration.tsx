@@ -26,8 +26,7 @@ function PresenceConfigurationPage() {
   const org = user?.organizationId ?? "";
   const canManage = !!user && MANAGER_ROLES.has(user.role);
   const collaborators = useMemo(() => employees.filter((employee) => !EXCLUDED_ROLES.has((employee as { role?: string }).role ?? "")), [employees]);
-  const initialEmployeeId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("employee") ?? "" : "";
-  const [selectedId, setSelectedId] = useState(initialEmployeeId);
+  const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const qc = useQueryClient();
 
@@ -52,8 +51,6 @@ function PresenceConfigurationPage() {
     setSelectedId(employeeId);
     setDraft(existing ?? { id: employeeId, organizationId: org, employeeId, ...DEFAULT_PRESENCE_POLICY, fixedSiteId: sites.find((site) => site.name === employee.site)?.id ?? null, fixedSiteName: employee.site || null, updatedAt: "", updatedBy: "" });
   }
-
-  useState(() => { if (initialEmployeeId) return null; return null; });
 
   function updateDraft(patch: Partial<PresencePolicy>) { setDraft((current) => current ? { ...current, ...patch } : current); }
   function saveDraft() {
