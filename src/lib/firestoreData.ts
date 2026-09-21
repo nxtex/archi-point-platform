@@ -53,7 +53,6 @@ export async function saveLeaveRemote(
   const employeeUid = users.docs[0]?.id ?? actorUid;
   const payload = {
     ...leave,
-    eventId: undefined,
     organizationId,
     userId: employeeUid,
     createdAt: leave.createdAt,
@@ -61,7 +60,6 @@ export async function saveLeaveRemote(
     decidedAt: leave.decidedAt ?? null,
     decisionNote: leave.decisionNote ?? null,
   };
-  delete (payload as Record<string, unknown>).eventId;
   queueFirestoreWrite(setDoc(doc(db, "leaveRequests", leave.id), payload, { merge: true }), `upsert leaveRequests/${leave.id}`);
   return leave;
 }
