@@ -14,19 +14,20 @@ import { useAuth } from "@/lib/auth";
 import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
 import { DEFAULT_PRESENCE_POLICY, listPresencePolicies, savePresencePolicy, type PresencePolicy } from "@/lib/presence";
 
-export const Route = createFileRoute("/presences/configuration")({ component: PresenceConfigurationPage });
+export const Route = createFileRoute("/presences/configuration")({ validateSearch: (search) => ({ employee: typeof search.employee === "string" ? search.employee : undefined }), component: PresenceConfigurationPage });
 
 const EXCLUDED_ROLES = new Set(["Direction"]);
 const MANAGER_ROLES = new Set(["Direction", "RH"]);
 
 function PresenceConfigurationPage() {
   const { user } = useAuth();
+  const { employee: employeeParam } = Route.useSearch();
   const { data: employees = [], isLoading } = useEmployees();
   const { data: sites = [] } = useSites();
   const org = user?.organizationId ?? "";
   const canManage = !!user && MANAGER_ROLES.has(user.role);
   const collaborators = useMemo(() => employees.filter((employee) => !EXCLUDED_ROLES.has((employee as { role?: string }).role ?? "")), [employees]);
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(employeeParam ?? "");
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const qc = useQueryClient();
 
