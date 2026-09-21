@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, CircleSlash2, MapPin, Settings2, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -24,6 +24,7 @@ const clock = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", mi
 
 function AttendancePage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const manager = !!user && MANAGER_ROLES.has(user.role);
   const excludedFromPunch = user?.role === EXCLUDED_ROLE;
   const org = user?.organizationId ?? "";
@@ -87,7 +88,7 @@ function AttendancePage() {
 
   return <div className="space-y-8">
     <PageHeader eyebrow="Ressources humaines" title="Présences" description="Un espace simple pour pointer, suivre les journées et gérer les règles de présence." />
-    {manager && <Panel title="Collaborateurs" description="Sélectionnez une personne pour gérer sa configuration de présence." bodyClassName="p-0"><div className="divide-y divide-border">{loadingEmployees ? <div className="p-5"><TableSkeleton rows={6} cols={3} /></div> : collaborators.length === 0 ? <div className="p-6 text-sm text-muted-foreground">Aucun collaborateur disponible.</div> : collaborators.map((item) => { const p = policies.find((entry) => entry.employeeId === item.id); return <div key={item.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{item.firstName} {item.lastName}</p><p className="text-xs text-muted-foreground">{p ? (p.workMode === "mobile" ? "Mobile" : p.fixedSiteName || "Chantier fixe") : "Configuration à définir"}</p></div><Button variant="outline" onClick={() => setEmployeeId(item.id)}><Settings2 className="size-4" />Gérer</Button></div>; })}</div></Panel>}
+    {manager && <Panel title="Collaborateurs" description="Sélectionnez une personne pour gérer sa configuration de présence." bodyClassName="p-0"><div className="divide-y divide-border">{loadingEmployees ? <div className="p-5"><TableSkeleton rows={6} cols={3} /></div> : collaborators.length === 0 ? <div className="p-6 text-sm text-muted-foreground">Aucun collaborateur disponible.</div> : collaborators.map((item) => { const p = policies.find((entry) => entry.employeeId === item.id); return <div key={item.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{item.firstName} {item.lastName}</p><p className="text-xs text-muted-foreground">{p ? (p.workMode === "mobile" ? "Mobile" : p.fixedSiteName || "Chantier fixe") : "Configuration à définir"}</p></div><Button variant="outline" onClick={() => navigate({ to: "/presences/configuration", search: { employee: item.id } })}><Settings2 className="size-4" />Gérer</Button></div>; })}</div></Panel>}
 
     {!excludedFromPunch && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><KpiCard label="Présences aujourd'hui" value={stats.present} icon={CheckCircle2} loading={loadingRecords} /><KpiCard label="Absences" value={stats.absent} icon={CircleSlash2} loading={loadingRecords} /><KpiCard label="Congés" value={stats.leave} icon={ShieldCheck} loading={loadingRecords} /><KpiCard label="Refus" value={stats.refused} icon={AlertTriangle} loading={loadingRecords} /></div>}
 
