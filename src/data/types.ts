@@ -1,4 +1,4 @@
-export type Role = "Direction" | "RH" | "Chef de projet" | "Conducteur de travaux" | "Employé";
+export type Role = "Direction" | "RH" | "Chef de projet" | "Conducteur de travaux" | "Employé" | "Consultation";
 
 export type AttendanceStatus = "present" | "absent" | "late" | "justified";
 
