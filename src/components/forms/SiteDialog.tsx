@@ -128,18 +128,25 @@ export function SiteDialog({
     save.mutate(
       { next: form, previous: site ?? null, user: user?.name },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           // Synchronise le rattachement des collaborateurs au chantier.
-          (employees ?? []).forEach((e) => {
-            const assigned = form.team.includes(e.id);
-            if (assigned && e.site !== form.name) {
-              saveEmployee.mutate({ next: { ...e, site: form.name }, previous: e, user: user?.name });
-            } else if (!assigned && site?.name === form.name && e.site === form.name) {
-              saveEmployee.mutate({ next: { ...e, site: "" }, previous: e, user: user?.name });
-            }
-          });
-          toast.success(site ? "Chantier mis à jour" : "Chantier créé", { description: form.name });
-          onOpenChange(false);
+          const updates = (employees ?? [])
+            .filter((e) => {
+              const assigned = form.team.includes(e.id);
+              return (assigned && e.site !== form.name) || (!assigned && site?.name === form.name && e.site === form.name);
+            })
+            .map((e) => saveEmployee.mutateAsync({
+              next: { ...e, site: form.team.includes(e.id) ? form.name : "" },
+              previous: e,
+              user: user?.name,
+            }));
+          try {
+            await Promise.all(updates);
+            toast.success(site ? "Chantier mis à jour" : "Chantier créé", { description: form.name });
+            onOpenChange(false);
+          } catch {
+            toast.error("Le chantier a été enregistré, mais la synchronisation de l'équipe a échoué.");
+          }
         },
       },
     );
