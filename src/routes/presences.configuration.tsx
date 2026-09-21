@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Settings2, UserRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,20 +14,19 @@ import { useAuth } from "@/lib/auth";
 import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
 import { DEFAULT_PRESENCE_POLICY, listPresencePolicies, savePresencePolicy, type PresencePolicy } from "@/lib/presence";
 
-export const Route = createFileRoute("/presences/configuration")({ validateSearch: (search) => ({ employee: typeof search.employee === "string" ? search.employee : undefined }), component: PresenceConfigurationPage });
+export const Route = createFileRoute("/presences/configuration")({ component: PresenceConfigurationPage });
 
 const EXCLUDED_ROLES = new Set(["Direction"]);
 const MANAGER_ROLES = new Set(["Direction", "RH"]);
 
 function PresenceConfigurationPage() {
   const { user } = useAuth();
-  const { employee: employeeParam } = Route.useSearch();
   const { data: employees = [], isLoading } = useEmployees();
   const { data: sites = [] } = useSites();
   const org = user?.organizationId ?? "";
   const canManage = !!user && MANAGER_ROLES.has(user.role);
   const collaborators = useMemo(() => employees.filter((employee) => !EXCLUDED_ROLES.has((employee as { role?: string }).role ?? "")), [employees]);
-  const [selectedId, setSelectedId] = useState(employeeParam ?? "");
+  const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const qc = useQueryClient();
 
@@ -52,14 +51,6 @@ function PresenceConfigurationPage() {
     setSelectedId(employeeId);
     setDraft(existing ?? { id: employeeId, organizationId: org, employeeId, ...DEFAULT_PRESENCE_POLICY, fixedSiteId: sites.find((site) => site.name === employee.site)?.id ?? null, fixedSiteName: employee.site || null, updatedAt: "", updatedBy: "" });
   }
-
-  useEffect(() => {
-    const employeeId = new URLSearchParams(window.location.search).get("employee");
-    if (!employeeId || isLoading || !employees.length || !sites.length) return;
-    if (!collaborators.some((employee) => employee.id === employeeId)) return;
-    if (selectedId === employeeId && draft) return;
-    openEditor(employeeId);
-  }, [collaborators, draft, employees.length, isLoading, policies, selectedId, sites.length]);
 
   function updateDraft(patch: Partial<PresencePolicy>) { setDraft((current) => current ? { ...current, ...patch } : current); }
   function saveDraft() {
