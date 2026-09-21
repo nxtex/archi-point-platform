@@ -11,6 +11,165 @@ service cloud.firestore {
     function manager() { return hasUserProfile() && role() in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux']; }
     function hrManager() { return hasUserProfile() && role() in ['Direction', 'RH']; }
     function admin() { return hasUserProfile() && role() == 'Direction'; }
+    function validDepartment(value) { return value is string && value in ['Technique', 'Administration', 'Conception', 'Chantier', 'BIM', 'Urbanisme']; }
+    function validPriority(value) { return value is string && value in ['basse', 'normale', 'haute', 'critique']; }
+    function validContract(value) { return value is string && value in ['CDI', 'CDD', 'Freelance']; }
+    function validEmployeeStatus(value) { return value is string && value in ['active', 'leave', 'inactive']; }
+    function validSiteStatus(value) { return value is string && value in ['study', 'active', 'paused', 'delivered']; }
+    function validProjectStatus(value) { return value is string && value in ['cadrage', 'conception', 'exécution', 'livré']; }
+    function validTaskColumn(value) { return value is string && value in ['todo', 'doing', 'review', 'done']; }
+    function validLeaveType(value) { return value is string && value in ['Congé annuel', 'Maladie', 'Sans solde', 'Récupération', 'Événement familial']; }
+    function validLeaveStatus(value) { return value is string && value in ['en attente', 'approuvé', 'refusé', 'annulé']; }
+    function validDocumentCategory(value) { return value is string && value in ['Contrat', 'Justificatif', 'Plan', 'Rapport', 'Administratif']; }
+    function validNotificationType(value) { return value is string && value in ['retard', 'absence', 'anomalie', 'import', 'erreur']; }
+    function validNotificationSeverity(value) { return value is string && value in ['info', 'warning', 'critical', 'success']; }
+
+    function validEmployee() {
+      return request.resource.data.keys().hasAll(['organizationId', 'employeeNumber', 'firstName', 'lastName', 'role', 'department', 'email', 'phone', 'photo', 'hiredAt', 'status', 'siteId', 'contract'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.employeeNumber is string
+        && request.resource.data.firstName is string
+        && request.resource.data.lastName is string
+        && request.resource.data.role is string
+        && validDepartment(request.resource.data.department)
+        && request.resource.data.email is string
+        && request.resource.data.phone is string
+        && request.resource.data.photo is string
+        && request.resource.data.hiredAt is string
+        && validEmployeeStatus(request.resource.data.status)
+        && (request.resource.data.siteId == null || request.resource.data.siteId is string)
+        && validContract(request.resource.data.contract);
+    }
+
+    function validSite() {
+      return request.resource.data.keys().hasAll(['organizationId', 'name', 'city', 'country', 'image', 'managerId', 'teamEmployeeIds', 'progress', 'status', 'priority', 'lat', 'lng', 'radius', 'startedAt', 'deliveryAt'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.name is string
+        && request.resource.data.city is string
+        && request.resource.data.country is string
+        && request.resource.data.image is string
+        && (request.resource.data.managerId == null || request.resource.data.managerId is string)
+        && request.resource.data.teamEmployeeIds is list
+        && request.resource.data.progress is number
+        && request.resource.data.progress >= 0 && request.resource.data.progress <= 100
+        && validSiteStatus(request.resource.data.status)
+        && validPriority(request.resource.data.priority)
+        && request.resource.data.lat is number
+        && request.resource.data.lng is number
+        && request.resource.data.radius is number
+        && request.resource.data.radius > 0
+        && request.resource.data.startedAt is string
+        && request.resource.data.deliveryAt is string;
+    }
+
+    function validProject() {
+      return request.resource.data.keys().hasAll(['organizationId', 'code', 'mission', 'lot', 'location', 'ownerId', 'odsDate', 'currentMission', 'missionRate', 'globalRate', 'nextDeposit', 'monthDone', 'nextMonth', 'observations', 'name', 'client', 'budget', 'spent', 'status', 'priority', 'managerId', 'progress', 'taskIds', 'dueAt', 'image'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.code is number
+        && request.resource.data.mission in ['A', 'B']
+        && request.resource.data.lot is string
+        && request.resource.data.location is string
+        && (request.resource.data.ownerId == null || request.resource.data.ownerId is string)
+        && request.resource.data.odsDate is string
+        && request.resource.data.currentMission is string
+        && request.resource.data.missionRate is number
+        && request.resource.data.globalRate is number
+        && request.resource.data.nextDeposit is string
+        && request.resource.data.monthDone is number
+        && request.resource.data.nextMonth is number
+        && request.resource.data.observations is string
+        && request.resource.data.name is string
+        && request.resource.data.client is string
+        && request.resource.data.budget is number
+        && request.resource.data.spent is number
+        && validProjectStatus(request.resource.data.status)
+        && validPriority(request.resource.data.priority)
+        && (request.resource.data.managerId == null || request.resource.data.managerId is string)
+        && request.resource.data.progress is number
+        && request.resource.data.progress >= 0 && request.resource.data.progress <= 100
+        && request.resource.data.taskIds is list
+        && request.resource.data.dueAt is string
+        && request.resource.data.image is string;
+    }
+
+    function validTask() {
+      return request.resource.data.keys().hasAll(['organizationId', 'title', 'column', 'priority', 'assigneeId', 'dueAt', 'tags', 'projectId', 'createdByUid', 'updatedBy'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.title is string
+        && validTaskColumn(request.resource.data.column)
+        && validPriority(request.resource.data.priority)
+        && (request.resource.data.assigneeId == null || request.resource.data.assigneeId is string)
+        && request.resource.data.dueAt is string
+        && request.resource.data.tags is list
+        && (request.resource.data.projectId == null || request.resource.data.projectId is string)
+        && request.resource.data.createdByUid is string
+        && request.resource.data.updatedBy is string;
+    }
+
+    function validLeaveRequest() {
+      return request.resource.data.keys().hasAll(['organizationId', 'employeeId', 'userId', 'type', 'startDate', 'endDate', 'days', 'reason', 'status', 'createdAt', 'decidedBy', 'decidedAt', 'decisionNote'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.employeeId is string
+        && request.resource.data.userId is string
+        && validLeaveType(request.resource.data.type)
+        && request.resource.data.startDate is string && request.resource.data.startDate.size() == 10
+        && request.resource.data.endDate is string && request.resource.data.endDate.size() == 10
+        && request.resource.data.days is number
+        && request.resource.data.days > 0
+        && request.resource.data.reason is string
+        && validLeaveStatus(request.resource.data.status)
+        && request.resource.data.decidedBy is string || request.resource.data.decidedBy == null
+        && request.resource.data.decidedAt is string || request.resource.data.decidedAt == null
+        && request.resource.data.decisionNote is string || request.resource.data.decisionNote == null;
+    }
+
+    function validDocument() {
+      return request.resource.data.keys().hasAll(['organizationId', 'name', 'category', 'employeeId', 'projectId', 'storagePath', 'downloadUrl', 'size', 'mime', 'addedByUid', 'addedAt', 'note'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.name is string
+        && validDocumentCategory(request.resource.data.category)
+        && (request.resource.data.employeeId == null || request.resource.data.employeeId is string)
+        && (request.resource.data.projectId == null || request.resource.data.projectId is string)
+        && request.resource.data.storagePath is string
+        && (request.resource.data.downloadUrl == null || request.resource.data.downloadUrl is string)
+        && request.resource.data.size is number
+        && request.resource.data.size >= 0
+        && request.resource.data.mime is string
+        && request.resource.data.addedByUid == request.auth.uid
+        && request.resource.data.note is string;
+    }
+
+    function validSettings() {
+      return request.resource.data.keys().hasAll(['organizationId', 'startAt', 'endAt', 'toleranceMinutes', 'pauseMinutes', 'geofenceRequired', 'defaultRadius', 'hourlyRate', 'overtimeMultiplier', 'currency', 'emailAlerts', 'weeklyReport', 'annualLeaveDays', 'updatedBy'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.startAt is string
+        && request.resource.data.endAt is string
+        && request.resource.data.toleranceMinutes is number
+        && request.resource.data.pauseMinutes is number
+        && request.resource.data.geofenceRequired is bool
+        && request.resource.data.defaultRadius is number && request.resource.data.defaultRadius > 0
+        && request.resource.data.hourlyRate is number && request.resource.data.hourlyRate >= 0
+        && request.resource.data.overtimeMultiplier is number && request.resource.data.overtimeMultiplier > 0
+        && request.resource.data.currency is string
+        && request.resource.data.emailAlerts is bool
+        && request.resource.data.weeklyReport is bool
+        && request.resource.data.annualLeaveDays is number && request.resource.data.annualLeaveDays >= 0
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    function validNotification() {
+      return request.resource.data.keys().hasAll(['organizationId', 'recipientUid', 'type', 'severity', 'title', 'detail', 'createdAt', 'readAt', 'entityType', 'entityId'])
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.recipientUid is string
+        && validNotificationType(request.resource.data.type)
+        && validNotificationSeverity(request.resource.data.severity)
+        && request.resource.data.title is string
+        && request.resource.data.detail is string
+        && (request.resource.data.readAt == null || request.resource.data.readAt is timestamp)
+        && (request.resource.data.entityType == null || request.resource.data.entityType is string)
+        && (request.resource.data.entityId == null || request.resource.data.entityId is string);
+    }
+
 
     match /users/{uid} {
       allow read: if signedIn() && (uid == request.auth.uid || (hasUserProfile() && resource.data.organizationId == organizationId()));
@@ -28,9 +187,30 @@ service cloud.firestore {
       allow delete: if admin() && sameOrg(resource.data);
     }
     match /auditLogs/{logId} { allow read: if admin() && resource.data.organizationId == organizationId(); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.actorUid == request.auth.uid; allow update, delete: if false; }
-    match /employees/{id} { allow read: if sameOrg(resource.data); allow create: if hrManager() && request.resource.data.organizationId == organizationId(); allow update: if hrManager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId; allow delete: if hrManager() && sameOrg(resource.data); }
-    match /projects/{id} { allow read: if sameOrg(resource.data); allow create: if manager() && request.resource.data.organizationId == organizationId(); allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId; allow delete: if admin() && sameOrg(resource.data); }
-    match /tasks/{id} { allow read: if sameOrg(resource.data); allow create: if manager() && request.resource.data.organizationId == organizationId(); allow update: if manager() && sameOrg(resource.data) && request.resource.data.organizationId == resource.data.organizationId; allow delete: if admin() && sameOrg(resource.data); }
+    match /employees/{id} {
+      allow read: if sameOrg(resource.data);
+      allow create: if hrManager() && validEmployee();
+      allow update: if hrManager() && sameOrg(resource.data) && validEmployee() && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if hrManager() && sameOrg(resource.data);
+    }
+    match /projects/{id} {
+      allow read: if sameOrg(resource.data);
+      allow create: if manager() && validProject();
+      allow update: if manager() && sameOrg(resource.data) && validProject() && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if admin() && sameOrg(resource.data);
+    }
+    match /sites/{id} {
+      allow read: if sameOrg(resource.data);
+      allow create: if manager() && validSite();
+      allow update: if manager() && sameOrg(resource.data) && validSite() && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if admin() && sameOrg(resource.data);
+    }
+    match /tasks/{id} {
+      allow read: if sameOrg(resource.data);
+      allow create: if manager() && validTask() && request.resource.data.createdByUid == request.auth.uid;
+      allow update: if manager() && sameOrg(resource.data) && validTask() && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if admin() && sameOrg(resource.data);
+    }
 
     function validEventVisibility(value) { return value is string && value in ['public', 'private', 'selected']; }
     function validEvent(eventId) { return request.resource.data.keys().hasAll(['eventId', 'organizationId', 'createdByUid', 'visibility', 'participantIds', 'title', 'date', 'kind', 'detail']) && request.resource.data.keys().hasOnly(['eventId', 'organizationId', 'createdByUid', 'visibility', 'participantIds', 'title', 'date', 'kind', 'detail', 'createdAt', 'updatedAt']) && request.resource.data.eventId == eventId && request.resource.data.organizationId is string && request.resource.data.organizationId != '' && request.resource.data.createdByUid is string && request.resource.data.createdByUid != '' && validEventVisibility(request.resource.data.visibility) && request.resource.data.participantIds is list && request.resource.data.participantIds.size() <= 100 && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.date is string && request.resource.data.date.size() == 10 && request.resource.data.kind is string && request.resource.data.kind in ['pointage', 'congé', 'échéance', 'réunion'] && request.resource.data.detail is string; }
@@ -62,8 +242,31 @@ service cloud.firestore {
       allow delete: if admin() && sameOrg(resource.data);
     }
 
-    match /leaveRequests/{id} { allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.userId == request.auth.uid; allow update: if manager() && sameOrg(resource.data); allow delete: if admin() && sameOrg(resource.data); }
-    match /documents/{id} { allow read: if sameOrg(resource.data); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId(); allow update: if manager() && sameOrg(resource.data); allow delete: if admin() && sameOrg(resource.data); }
+    match /leaveRequests/{id} {
+      allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
+      allow create: if hasUserProfile() && validLeaveRequest() && request.resource.data.userId == request.auth.uid;
+      allow update: if manager() && sameOrg(resource.data) && validLeaveRequest() && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if admin() && sameOrg(resource.data);
+    }
+    match /settings/{orgId} {
+      allow read: if signedIn() && hasUserProfile() && orgId == organizationId();
+      allow create, update: if manager() && orgId == organizationId() && validSettings();
+      allow delete: if false;
+    }
+    match /notifications/{id} {
+      allow read: if sameOrg(resource.data) && resource.data.recipientUid == request.auth.uid;
+      allow create: if hasUserProfile() && validNotification();
+      allow update: if sameOrg(resource.data) && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+        && (request.resource.data.readAt == null || request.resource.data.readAt is timestamp);
+      allow delete: if false;
+    }
+    match /documents/{id} {
+      allow read: if sameOrg(resource.data);
+      allow create: if hasUserProfile() && validDocument();
+      allow update: if manager() && sameOrg(resource.data) && validDocument() && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if admin() && sameOrg(resource.data);
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
