@@ -30,7 +30,7 @@ export function useDeleteSite() {
     mutationFn: async ({ site, user }: { site: Site; user?: string }) => {
       const orgId = organizationId();
       if (firebaseConfigured && orgId) {
-        deleteSite(requireFirebase().db, site.id);
+        await deleteSite(requireFirebase().db, site.id);
       } else {
         removeSite(site.id);
       }
