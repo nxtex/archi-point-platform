@@ -134,6 +134,8 @@ export function SiteDialog({
             const assigned = form.team.includes(e.id);
             if (assigned && e.site !== form.name) {
               saveEmployee.mutate({ next: { ...e, site: form.name }, previous: e, user: user?.name });
+            } else if (!assigned && site?.name === form.name && e.site === form.name) {
+              saveEmployee.mutate({ next: { ...e, site: "" }, previous: e, user: user?.name });
             }
           });
           toast.success(site ? "Chantier mis à jour" : "Chantier créé", { description: form.name });
