@@ -55,7 +55,7 @@ function AttendancePage() {
   const activeMode = modes.includes(mode) ? mode : modes[0] ?? "site";
 
   const saveRecord = useMutation({ mutationFn: (record: PresenceRecord) => savePresenceRecord(requireFirebase().db, record), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["presence-records"] }); toast.success("Présence enregistrée"); }, onError: () => toast.error("Impossible d'enregistrer la présence. Veuillez réessayer.") });
-  const savePolicy = useMutation({ mutationFn: (p: PresencePolicy) => savePresencePolicy(requireFirebase().db, p), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["presence-policies"] }); toast.success("Configuration enregistrée"); setDraft(null); }, onError: () => toast.error("Impossible d'enregistrer la configuration. Veuillez réessayer.") });
+  const savePolicy = useMutation({ mutationFn: (p: PresencePolicy) => savePresencePolicy(requireFirebase().db, p), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["presence-policies"] }); toast.success("Configuration enregistrée"); }, onError: () => toast.error("Impossible d'enregistrer la configuration. Veuillez réessayer.") });
 
   const punch = () => {
     if (!selectedEmployee || !user || excludedFromPunch) return;
@@ -82,7 +82,7 @@ function AttendancePage() {
 
   const editPolicy = () => { if (!selectedEmployee) return; setDraft({ ...effective }); };
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
-  const saveDraft = () => { if (!draft || !user) return; const site = sites.find((item) => item.id === draft.fixedSiteId); savePolicy.mutate({ ...draft, fixedSiteName: site?.name ?? null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); };
+  const saveDraft = () => { if (!draft || !user) return; const site = sites.find((item) => item.id === draft.fixedSiteId); savePolicy.mutate({ ...draft, fixedSiteName: site?.name ?? null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
   const stats = { present: records.filter((record) => record.date === date && record.state === "present").length, absent: records.filter((record) => record.date === date && record.state === "absent").length, leave: records.filter((record) => record.date === date && record.state === "leave").length, refused: records.filter((record) => record.date === date && record.state === "refused").length };
 
   return <div className="space-y-8">
@@ -110,63 +110,6 @@ function AttendancePage() {
     {!excludedFromPunch && <Panel title="Historique des présences" description="Données réelles disponibles pour votre périmètre.">{loadingRecords ? <TableSkeleton rows={8} cols={7} /> : records.length === 0 ? <div className="p-2 text-sm text-muted-foreground">Aucun historique disponible.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="px-4 py-3">Date</th><th className="px-4 py-3">Collaborateur</th><th className="px-4 py-3">État</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Mode</th><th className="px-4 py-3">Lieu</th></tr></thead><tbody className="divide-y divide-border">{records.slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0,100).map((record) => { const item = employees.find((e) => e.id === record.employeeId); return <tr key={record.id}><td className="px-4 py-3">{new Date(record.date).toLocaleDateString("fr-FR")}</td><td className="px-4 py-3">{item ? `${item.firstName} ${item.lastName}` : "—"}</td><td className="px-4 py-3">{record.state === "present" ? "Présent" : record.state === "leave" ? "Congé" : record.state === "absent" ? "Absent" : "Refusé"}</td><td className="px-4 py-3">{record.checkIn ?? "—"}</td><td className="px-4 py-3">{record.checkOut ?? "—"}</td><td className="px-4 py-3">{record.mode}</td><td className="px-4 py-3">{record.siteName || "—"}</td></tr>; })}</tbody></table></div>}</Panel>}
     <Panel title="Historique RH"><ChangeTimeline scope="rh" limit={8} emptyHint="Aucune modification RH à afficher." /></Panel>
 
-    {manager && draft && (
-      <Panel title="Modifier la configuration" description="Les règles choisies s'appliquent à ce collaborateur.">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label>Mode de travail</Label>
-            <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.workMode} onChange={(event) => setDraft({ ...draft, workMode: event.target.value as PresencePolicy["workMode"] })}>
-              <option value="fixed_site">Chantier fixe</option>
-              <option value="mobile">Mobile sans chantier fixe</option>
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Chantier fixe</Label>
-            <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.fixedSiteId ?? "none"} onChange={(event) => setDraft({ ...draft, fixedSiteId: event.target.value === "none" ? null : event.target.value })}>
-              <option value="none">Aucun</option>
-              {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Sans géolocalisation</Label>
-            <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.allowNoGeolocation ? "yes" : "no"} onChange={(event) => setDraft({ ...draft, allowNoGeolocation: event.target.value === "yes" })}>
-              <option value="yes">Autorisé individuellement</option>
-              <option value="no">Non autorisé</option>
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Télétravail</Label>
-            <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.allowTelework ? "yes" : "no"} onChange={(event) => setDraft({ ...draft, allowTelework: event.target.value === "yes" })}>
-              <option value="yes">Autorisé</option>
-              <option value="no">Non autorisé</option>
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Choix du chantier en mobile</Label>
-            <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={draft.allowMobileSiteSelection ? "yes" : "no"} onChange={(event) => setDraft({ ...draft, allowMobileSiteSelection: event.target.value === "yes" })}>
-              <option value="yes">Autorisé</option>
-              <option value="no">Non autorisé</option>
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Valable du</Label>
-            <Input type="date" value={draft.validFrom ?? ""} onChange={(event) => setDraft({ ...draft, validFrom: event.target.value || null })} />
-          </div>
-          <div className="space-y-2">
-            <Label>Valable jusqu'au</Label>
-            <Input type="date" value={draft.validUntil ?? ""} onChange={(event) => setDraft({ ...draft, validUntil: event.target.value || null })} />
-          </div>
-          <div className="space-y-2 md:col-span-2">
-            <Label>Motif / note</Label>
-            <Textarea value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder="Ajouter une précision…" />
-          </div>
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setDraft(null)}>Annuler</Button>
-          <Button onClick={saveDraft} disabled={savePolicy.isPending}>Enregistrer</Button>
-        </div>
-      </Panel>
-    )}
-
+    {manager && draft && <Panel title="Modifier la configuration" description="Les règles choisies s'appliquent à ce collaborateur."><div className="grid gap-4 md:grid-cols-2"><div className="space-y-2"><Label>Mode de travail</Label><Select value={draft.workMode} onValueChange={(value) => setDraft({ ...draft, workMode: value as PresencePolicy["workMode"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed_site">Chantier fixe</SelectItem><SelectItem value="mobile">Mobile sans chantier fixe</SelectItem></SelectContent></Select></div><div className="space-y-2"><Label>Chantier fixe</Label><Select value={draft.fixedSiteId ?? "none"} onValueChange={(value) => setDraft({ ...draft, fixedSiteId: value === "none" ? null : value })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Aucun</SelectItem>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Sans géolocalisation</Label><Select value={draft.allowNoGeolocation ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowNoGeolocation: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé individuellement</SelectItem><SelectItem value="no">Non autorisé</SelectItem></SelectContent></Select></div><div className="space-y-2"><Label>Télétravail</Label><Select value={draft.allowTelework ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowTelework: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></SelectContent></Select></div><div className="space-y-2"><Label>Choix du chantier en mobile</Label><Select value={draft.allowMobileSiteSelection ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowMobileSiteSelection: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></SelectContent></Select></div><div className="space-y-2"><Label>Valable du</Label><Input type="date" value={draft.validFrom ?? ""} onChange={(event) => setDraft({ ...draft, validFrom: event.target.value || null })} /></div><div className="space-y-2"><Label>Valable jusqu'au</Label><Input type="date" value={draft.validUntil ?? ""} onChange={(event) => setDraft({ ...draft, validUntil: event.target.value || null })} /></div><div className="space-y-2 md:col-span-2"><Label>Motif / note</Label><Textarea value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder="Ajouter une précision…" /></div></div><div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setDraft(null)}>Annuler</Button><Button onClick={saveDraft} disabled={savePolicy.isPending}>Enregistrer</Button></div></Panel>}
   </div>;
 }
