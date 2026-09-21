@@ -362,3 +362,22 @@ Ordre obligatoire:
 6. seulement ensuite supprimer les fallbacks localStorage/demo.
 
 Pendant la migration, les anciens champs peuvent être lus pour compatibilité, mais aucune nouvelle écriture ne doit introduire de nouveau format concurrent.
+
+
+## 19. État d'implémentation de la Phase 1
+
+Le contrat est maintenant matérialisé dans le dépôt:
+
+- `src/data/firestoreTypes.ts`: types de persistance canoniques;
+- `src/data/types.ts`: union des rôles alignée avec les règles Firestore, y compris `Consultation`;
+- `firestore.rules`: validations canoniques pour les principales collections, règles dédiées pour `sites`, `settings` et `notifications`;
+- `firestore.indexes.json`: indexes nécessaires aux requêtes présence/congés/notifications;
+- ce document: contrat fonctionnel de référence.
+
+### Gel de migration
+
+À partir de ce point, aucune nouvelle fonctionnalité ne doit écrire les anciens champs relationnels (`site`, `manager`, `owner`, `assignee`, `project`, `linkedTo`) comme références métier.
+
+Les modules existants qui utilisent encore ces champs seront migrés via des adaptateurs/lecteurs compatibles lors de la phase suivante. La Phase 1 ne prétend pas avoir migré ces modules.
+
+Les données historiques peuvent temporairement contenir l'ancien format; elles doivent être migrées avant qu'un module soit déclaré entièrement Firestore-canonique.
