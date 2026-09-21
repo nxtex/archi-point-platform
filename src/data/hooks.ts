@@ -7,7 +7,7 @@ import { readSession, type Role } from "@/lib/auth";
 import { diffFields, getChangelog, getOverrides, logChange, overlay, removeDocument, removeEvent, removeLeave, saveAttendance, saveAttendanceBatch, saveDocument, saveEmployee, saveLeave, saveEvent, saveProject, saveSite, saveTask, type ChangeEntry, type ChangeScope } from "./store";
 import { createFirebaseInvitation, listFirebaseInvitations, revokeFirebaseInvitation, toLegacyInvitation, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
-import { listProjects, listSites, listTasks, listEmployees, listEvents, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote } from "@/lib/firestoreData";
+import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
 import type { AttendanceRecord, AttendanceStatus, CalendarEvent, DocumentEntry, Employee, LeaveBalance, LeaveRequest, PayrollLine, Project, Site, Task } from "./types";
 
 function delayed<T>(build: () => T, ms = 420) { return () => new Promise<T>((resolve) => { setTimeout(() => resolve(build()), ms); }); }
@@ -48,11 +48,140 @@ export function useChangelog(scope?: ChangeScope, entityId?: string) { return us
 export function usePunches() { return useQuery({ queryKey: ["punches", scopeSuffix()], queryFn: delayed(() => getDataset().punches, 300) }); }
 export function useMonthlySheet() { return useQuery({ queryKey: ["monthly-sheet", scopeSuffix()], queryFn: delayed(() => { const sheet = getDataset().monthlySheet; const allowed = new Set(scopeEmployees(getDataset().employees).map((e) => e.id)); return { ...sheet, rows: sheet.rows.filter((r) => allowed.has(r.employeeId)) }; }, 460) }); }
 export function workingDays(start: string, end: string): number { const from = new Date(start); const to = new Date(end); if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0; let days = 0; const cursor = new Date(from); while (cursor <= to) { const day = cursor.getDay(); if (day !== 0 && day !== 6) days += 1; cursor.setDate(cursor.getDate() + 1); } return days; }
-export function useLeaves() { return useQuery({ queryKey: ["leaves", scopeSuffix()], queryFn: delayed<LeaveRequest[]>(() => getOverrides().leaves.filter((l) => !getOverrides().removedLeaves.includes(l.id)).sort((a, b) => b.startDate.localeCompare(a.startDate)), 320) }); }
-export function useLeaveBalances(year: string) { return useQuery({ queryKey: ["leave-balances", year, scopeSuffix()], queryFn: delayed<LeaveBalance[]>(() => { const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees)); const leaves = getOverrides().leaves.filter((l) => !getOverrides().removedLeaves.includes(l.id)); return employees.map((employee) => { const used = leaves.filter((leave) => leave.employeeId === employee.id && leave.status === "approved" && leave.startDate.startsWith(year)).reduce((sum, leave) => sum + leave.days, 0); const entitlement = employee.leaveBalance ?? 25; return { employeeId: employee.id, employeeName: `${employee.firstName} ${employee.lastName}`, entitlement, used, remaining: Math.max(entitlement - used, 0) }; }); }, 360) }); }
-export function useDecideLeave() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ leave, status, user }: { leave: LeaveRequest; status: LeaveRequest["status"]; user?: string }) => { const next = { ...leave, status }; saveLeave(next); logChange({ scope: "rh", entityId: leave.id, entityLabel: `Congé · ${leave.employeeId}`, action: "modification", user: user ?? "Utilisateur", fields: [{ field: "Statut", before: leave.status, after: status }] }); return next; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["leaves"] }); void queryClient.invalidateQueries({ queryKey: ["leave-balances"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
-export function useSaveLeave() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<LeaveRequest>) => commit<LeaveRequest>(saveLeave, "rh", (l) => `Congé · ${l.employeeId}`)({ next, previous, user }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["leaves"] }); void queryClient.invalidateQueries({ queryKey: ["leave-balances"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
-export function useDeleteLeave() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ leave, user }: { leave: LeaveRequest; user?: string }) => { removeLeave(leave.id); logChange({ scope: "rh", entityId: leave.id, entityLabel: `Congé · ${leave.employeeId}`, action: "suppression", user: user ?? "Utilisateur", fields: [{ field: "Statut", before: leave.status, after: "supprimé" }] }); return leave; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["leaves"] }); void queryClient.invalidateQueries({ queryKey: ["leave-balances"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
+export function useLeaves() {
+  return useQuery({
+    queryKey: ["leaves", orgId(), scopeSuffix()],
+    queryFn: async () => {
+      if (useRemoteData()) {
+        const session = readSession();
+        if (!session?.uid || !session.organizationId) return [];
+        return listLeaves(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all");
+      }
+      return getOverrides().leaves
+        .filter((l) => !getOverrides().removedLeaves.includes(l.id))
+        .sort((a, b) => b.startDate.localeCompare(a.startDate));
+    },
+  });
+}
+
+export function useLeaveBalances(year: string) {
+  return useQuery({
+    queryKey: ["leave-balances", year, orgId(), scopeSuffix()],
+    queryFn: async (): Promise<LeaveBalance[]> => {
+      const session = readSession();
+      const employees = useRemoteData() && session?.organizationId
+        ? scopeEmployees(await listEmployees(requireFirebase().db, session.organizationId))
+        : scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+      const leaves = useRemoteData() && session?.organizationId
+        ? await listLeaves(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all")
+        : getOverrides().leaves.filter((l) => !getOverrides().removedLeaves.includes(l.id));
+
+      return employees.map((employee) => {
+        const employeeLeaves = leaves.filter((leave) => leave.employeeId === employee.id && leave.startDate.startsWith(year));
+        const taken = employeeLeaves.filter((leave) => leave.status === "approuvé").reduce((sum, leave) => sum + leave.days, 0);
+        const pending = employeeLeaves.filter((leave) => leave.status === "en attente").reduce((sum, leave) => sum + leave.days, 0);
+        const quota = employee.leaveBalance ?? 25;
+        return {
+          employeeId: employee.id,
+          employeeName: `${employee.firstName} ${employee.lastName}`,
+          department: employee.department,
+          quota,
+          taken,
+          pending,
+          remaining: Math.max(quota - taken, 0),
+        };
+      });
+    },
+  });
+}
+
+export function useDecideLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ leave, status, user }: { leave: LeaveRequest; status: LeaveRequest["status"]; user?: string }) => {
+      const session = readSession();
+      const next = {
+        ...leave,
+        status,
+        decidedBy: user ?? session?.name,
+        decidedAt: new Date().toISOString(),
+      };
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid);
+      } else {
+        saveLeave(next);
+      }
+      logChange({
+        scope: "rh",
+        entityId: leave.id,
+        entityLabel: `Congé · ${leave.employeeId}`,
+        action: "modification",
+        user: user ?? session?.name ?? "Utilisateur",
+        fields: [{ field: "Statut", before: leave.status, after: status }],
+      });
+      return next;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaves"] });
+      void queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+export function useSaveLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ next, previous, user }: SavePayload<LeaveRequest>) => {
+      const session = readSession();
+      const saved = useRemoteData() && session?.organizationId && session.uid
+        ? await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid)
+        : (saveLeave(next), next);
+      logChange({
+        scope: "rh",
+        entityId: next.id,
+        entityLabel: `Congé · ${next.employeeId}`,
+        action: previous ? "modification" : "création",
+        user: user ?? session?.name ?? "Utilisateur",
+        fields: diffFields(previous ?? null, next),
+      });
+      return saved;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaves"] });
+      void queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+
+export function useDeleteLeave() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ leave, user }: { leave: LeaveRequest; user?: string }) => {
+      const session = readSession();
+      if (useRemoteData() && session?.organizationId) {
+        deleteLeaveRemote(requireFirebase().db, leave.id);
+      } else {
+        removeLeave(leave.id);
+      }
+      logChange({
+        scope: "rh",
+        entityId: leave.id,
+        entityLabel: `Congé · ${leave.employeeId}`,
+        action: "suppression",
+        user: user ?? session?.name ?? "Utilisateur",
+        fields: [{ field: "Statut", before: leave.status, after: "supprimé" }],
+      });
+      return leave;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaves"] });
+      void queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
 export function useInvitations() { return useQuery({ queryKey: ["invitations"], queryFn: async () => { if (useRemoteData()) return (await listFirebaseInvitations(requireFirebase().db, orgId()!)).map(toLegacyInvitation); return getOverrides().invitations; } }); }
 export function useCreateInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async (invitation: FirebaseInvitation) => { if (useRemoteData()) return toLegacyInvitation(await createFirebaseInvitation(requireFirebase().db, orgId()!, invitation)); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); } }); }
 export function useInviteEmployee() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ employee, role, user }: { employee: Employee; role: Role; user?: string }) => { const session = readSession(); if (!session?.organizationId || !session.uid) throw new Error("Votre compte n'est pas rattaché à une organisation."); const invitation = await createFirebaseInvitation({ employeeId: employee.id, employeeName: `${employee.firstName} ${employee.lastName}`, email: employee.email, role, organizationId: session.organizationId, invitedBy: session.uid }); logChange({ scope: "rh", entityId: employee.id, entityLabel: `Invitation · ${employee.firstName} ${employee.lastName}`, action: "création", user: user ?? session.name, fields: [{ field: "E-mail", before: "—", after: employee.email }, { field: "Rôle", before: "—", after: role }] }); return toLegacyInvitation(invitation); }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
