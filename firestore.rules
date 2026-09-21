@@ -118,9 +118,9 @@ service cloud.firestore {
         && request.resource.data.days > 0
         && request.resource.data.reason is string
         && validLeaveStatus(request.resource.data.status)
-        && request.resource.data.decidedBy is string || request.resource.data.decidedBy == null
-        && request.resource.data.decidedAt is string || request.resource.data.decidedAt == null
-        && request.resource.data.decisionNote is string || request.resource.data.decisionNote == null;
+        && (request.resource.data.decidedBy is string || request.resource.data.decidedBy == null)
+        && (request.resource.data.decidedAt is string || request.resource.data.decidedAt == null)
+        && (request.resource.data.decisionNote is string || request.resource.data.decisionNote == null);
     }
 
     function validDocument() {
