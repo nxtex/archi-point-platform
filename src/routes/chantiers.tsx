@@ -37,8 +37,10 @@ export const Route = createFileRoute("/chantiers")({
 function Page() {
   const { data: sites } = useManagedSites();
   const { data: employees } = useEmployees();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const deleteSite = useDeleteSite();
+  const canWrite = can("write");
+  const canDelete = can("admin");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<Site | null>(null);
@@ -93,7 +95,7 @@ function Page() {
               <Button variant={view === "cards" ? "secondary" : "ghost"} size="sm" onClick={() => setView("cards")}><LayoutGrid className="size-4" /> Cartes</Button>
               <Button variant={view === "map" ? "secondary" : "ghost"} size="sm" onClick={() => setView("map")}><MapIcon className="size-4" /> Carte</Button>
             </div>
-            <Button onClick={openCreate}><Plus className="size-4" /> Nouveau chantier</Button>
+            {canWrite && <Button onClick={openCreate}><Plus className="size-4" /> Nouveau chantier</Button>}
           </>
         }
       />
@@ -137,7 +139,7 @@ function Page() {
         <CardsSkeleton count={6} />
       ) : filtered.length === 0 ? (
         <Panel>
-          <EmptyState icon={HardHat} title="Aucun chantier" description="Aucun chantier ne correspond à cette recherche. Réinitialisez les filtres pour afficher l'ensemble des opérations." action={<Button onClick={openCreate}><Plus className="size-4" /> Créer un chantier</Button>} />
+          <EmptyState icon={HardHat} title="Aucun chantier" description="Aucun chantier ne correspond à cette recherche. Réinitialisez les filtres pour afficher l'ensemble des opérations." action={canWrite ? <Button onClick={openCreate}><Plus className="size-4" /> Créer un chantier</Button> : undefined} />
         </Panel>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -160,8 +162,8 @@ function Page() {
                     <div className="flex -space-x-2">{team.slice(0, 5).map((e) => <Avatar key={e.id} className="size-7 border-2 border-card"><AvatarImage src={e.photo} alt="" /><AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback></Avatar>)}</div>
                     <span className="text-xs text-muted-foreground">{team.length} affectés</span>
                     <div className="ml-auto flex items-center gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(s)}><Pencil className="size-3.5" /> Modifier</Button>
-                      <Button variant="ghost" size="icon" aria-label={`Supprimer ${s.name}`} title="Supprimer" disabled={deleteSite.isPending} onClick={() => remove(s)}><Trash2 className="size-3.5 text-destructive" /></Button>
+                      {canWrite && <Button variant="ghost" size="sm" onClick={() => openEdit(s)}><Pencil className="size-3.5" /> Modifier</Button>}
+                      {canDelete && <Button variant="ghost" size="icon" aria-label={`Supprimer ${s.name}`} title="Supprimer" disabled={deleteSite.isPending} onClick={() => remove(s)}><Trash2 className="size-3.5 text-destructive" /></Button>}
                     </div>
                   </div>
                 </div>
