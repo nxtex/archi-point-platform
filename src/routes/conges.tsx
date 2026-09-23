@@ -211,15 +211,17 @@ function Page() {
                           </Button>
                         </>
                       )}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Modifier la demande de ${l.employeeName}`}
-                        className="min-h-11 min-w-11"
-                        onClick={() => open(l)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
+                      {manager && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Modifier la demande de ${l.employeeName}`}
+                          className="min-h-11 min-w-11"
+                          onClick={() => open(l)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                      )}
                       {!manager && l.employeeId === user?.employeeId && ["en attente", "approuvé"].includes(l.status) && (
                         <Button
                           size="sm"
