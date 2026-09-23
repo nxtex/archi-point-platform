@@ -177,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/employes/': typeof EmployesIndexRoute
 }
 export interface FileRoutesByTo {
+  '/gestion-projet': typeof GestionProjetRoute
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
@@ -202,6 +203,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/gestion-projet': typeof GestionProjetRoute
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
@@ -228,6 +230,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/gestion-projet'
     | '/'
     | '/audit'
     | '/calendrier'
@@ -302,6 +305,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  GestionProjetRoute: typeof GestionProjetRoute
   AuditRoute: typeof AuditRoute
   CalendrierRoute: typeof CalendrierRoute
   ChantiersRoute: typeof ChantiersRoute
@@ -327,6 +331,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/gestion-projet': {
+      id: '/gestion-projet'
+      path: '/gestion-projet'
+      fullPath: '/gestion-projet'
+      preLoaderRoute: typeof GestionProjetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -486,6 +497,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  GestionProjetRoute: GestionProjetRoute,
   AuditRoute: AuditRoute,
   CalendrierRoute: CalendrierRoute,
   ChantiersRoute: ChantiersRoute,
