@@ -76,6 +76,15 @@ export interface Project {
   currentMission: string;
   missionRate: number;
   globalRate: number;
+  /** Suivi mensuel repris des tableaux Excel : taux global précédent et progression du mois. */
+  previousGlobalRate?: number;
+  monthProgress?: number;
+  /** Objectif du prochain point mensuel. */
+  objectiveDate?: string;
+  objectiveMission?: string;
+  objectiveMissionRate?: number;
+  objectiveGlobalRate?: number;
+  requiredGlobalProgress?: number;
   nextDeposit: string;
   monthDone: number;
   nextMonth: number;
