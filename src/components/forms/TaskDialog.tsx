@@ -44,10 +44,12 @@ export function TaskDialog({
   task,
   open,
   onOpenChange,
+  defaultProject,
 }: {
   task?: Task | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultProject?: string;
 }) {
   const save = useSaveTask();
   const remove = useDeleteTask();
@@ -59,7 +61,7 @@ export function TaskDialog({
 
   useEffect(() => {
     if (!open) return;
-    const base = task ? { ...task } : blank();
+    const base = task ? { ...task } : { ...blank(), project: defaultProject ?? "" };
     setForm(base);
     setTags(base.tags.join(", "));
   }, [open, task]);
