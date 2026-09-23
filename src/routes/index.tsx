@@ -392,7 +392,6 @@ function Dashboard() {
           <QuickLink to="/employes" label={personal ? "Mon dossier" : "Employés"} hint="Fiches et performance" />
         )}
         {canSee("chantiers") && <QuickLink to="/chantiers" label="Chantiers" hint="Avancement et équipes" />}
-        {canSee("pointeuse") && <QuickLink to="/pointeuse" label="Géo-pointeuse" hint="Pointage GPS terrain" />}
         {canSee("audit") ? (
           <QuickLink to="/audit" label="Audit" hint="Traçabilité des actions" />
         ) : (
