@@ -187,6 +187,62 @@ export function useCreateInvitation() { const queryClient = useQueryClient(); re
 export function useInviteEmployee() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ employee, role, user }: { employee: Employee; role: Role; user?: string }) => { const session = readSession(); if (!session?.organizationId || !session.uid) throw new Error("Votre compte n'est pas rattaché à une organisation."); const invitation = await createFirebaseInvitation({ employeeId: employee.id, employeeName: `${employee.firstName} ${employee.lastName}`, email: employee.email, role, organizationId: session.organizationId, invitedBy: session.uid }); logChange({ scope: "rh", entityId: employee.id, entityLabel: `Invitation · ${employee.firstName} ${employee.lastName}`, action: "création", user: user ?? session.name, fields: [{ field: "E-mail", before: "—", after: employee.email }, { field: "Rôle", before: "—", after: role }] }); return toLegacyInvitation(invitation); }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useRevokeInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ invitation, user }: { invitation: { id: string; employeeId: string; employeeName: string; email: string }; user?: string }) => { await revokeFirebaseInvitation(invitation as unknown as FirebaseInvitation); logChange({ scope: "rh", entityId: invitation.employeeId, entityLabel: `Invitation · ${invitation.employeeName}`, action: "suppression", user: user ?? "Utilisateur", fields: [{ field: "E-mail", before: invitation.email, after: "révoquée" }] }); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useRole() { const session = readSession(); return (session?.role ?? "employee") as Role; }
-export interface DashboardMetrics { present: number; absent: number; late: number; justified: number; monthHours: number; dailyAverage: number; attendanceRate: number; weekly: Array<{ label: string; heures: number; presents: number }>; byDepartment: Array<{ name: string; taux: number }>; statusSplit: Array<{ name: string; value: number; key: AttendanceStatus }>; }
-export function useDashboard() { return useQuery({ queryKey: ["dashboard"], queryFn: delayed<DashboardMetrics>(() => { const { attendance, employees } = getDataset(); const today = todayKey(); const todayRows = attendance.filter((a) => a.date === today); const rows = todayRows.length ? todayRows : attendance.slice(0, employees.length); const count = (s: AttendanceStatus) => rows.filter((r) => r.status === s).length; const monthRows = attendance.slice(0, employees.length * 21); const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0)); const days = new Set(monthRows.map((r) => r.date)).size || 1; const weekly = Array.from({ length: 8 }, (_, i) => { const slice = attendance.slice(i * employees.length * 2, (i + 1) * employees.length * 2); return { label: `S-${8 - i}`, heures: Math.round(slice.reduce((s, r) => s + r.hours, 0)), presents: slice.filter((r) => r.status === "present").length }; }).reverse(); const departments = [...new Set(employees.map((e) => e.department))]; const byDepartment = departments.map((name) => { const list = employees.filter((e) => e.department === name); return { name, taux: Math.round(list.reduce((s, e) => s + e.attendanceRate, 0) / list.length) }; }); const total = attendance.length || 1; const statusSplit: DashboardMetrics["statusSplit"] = [{ name: "Présent", key: "present", value: attendance.filter((a) => a.status === "present").length }, { name: "Retard", key: "late", value: attendance.filter((a) => a.status === "late").length }, { name: "Justifié", key: "justified", value: attendance.filter((a) => a.status === "justified").length }, { name: "Absent", key: "absent", value: attendance.filter((a) => a.status === "absent").length }]; return { present: count("present"), absent: count("absent"), late: count("late"), justified: count("justified"), monthHours, dailyAverage: Number((monthHours / days).toFixed(1)), attendanceRate: Math.round(((attendance.filter((a) => a.status !== "absent").length / total) * 100 + Number.EPSILON) * 10) / 10, weekly, byDepartment, statusSplit }; }, 480) }); }
+export interface DashboardMetrics {
+  present: number; absent: number; late: number; justified: number; monthHours: number; dailyAverage: number; attendanceRate: number;
+  weekly: Array<{ label: string; heures: number; presents: number }>;
+  byDepartment: Array<{ name: string; taux: number }>;
+  statusSplit: Array<{ name: string; value: number; key: AttendanceStatus }>;
+  activeEmployees: number; activeSites: number; activeProjects: number; openTasks: number; overdueTasks: number; pendingLeaves: number;
+}
+export function useDashboard() {
+  const session = readSession();
+  return useQuery({
+    queryKey: ["dashboard", orgId(), scopeSuffix()],
+    queryFn: delayed<DashboardMetrics>(() => {
+      const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+      const attendance = scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees);
+      const projects = overlay(getDataset().projects, getOverrides().projects);
+      const sites = overlay(getDataset().sites, getOverrides().sites);
+      const tasks = overlay(getDataset().tasks, getOverrides().tasks);
+      const leaves = overlay(getDataset().leaves, getOverrides().leaves);
+      const today = todayKey();
+      const todayRows = attendance.filter((a) => a.date === today);
+      const rows = todayRows.length ? todayRows : attendance.slice(0, employees.length);
+      const count = (s: AttendanceStatus) => rows.filter((r) => r.status === s).length;
+      const monthRows = attendance.slice(0, Math.max(employees.length, 1) * 21);
+      const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0));
+      const days = new Set(monthRows.map((r) => r.date)).size || 1;
+      const weekly = Array.from({ length: 8 }, (_, i) => {
+        const size = Math.max(employees.length, 1) * 2;
+        const slice = attendance.slice(i * size, (i + 1) * size);
+        return { label: `S-${8 - i}`, heures: Math.round(slice.reduce((s, r) => s + r.hours, 0)), presents: slice.filter((r) => r.status === "present").length };
+      }).reverse();
+      const departments = [...new Set(employees.map((e) => e.department))];
+      const byDepartment = departments.map((name) => {
+        const list = employees.filter((e) => e.department === name);
+        return { name, taux: list.length ? Math.round(list.reduce((s, e) => s + e.attendanceRate, 0) / list.length) : 0 };
+      });
+      const total = attendance.length || 1;
+      const statusSplit: DashboardMetrics["statusSplit"] = [
+        { name: "Présent", key: "present", value: attendance.filter((a) => a.status === "present").length },
+        { name: "Retard", key: "late", value: attendance.filter((a) => a.status === "late").length },
+        { name: "Justifié", key: "justified", value: attendance.filter((a) => a.status === "justified").length },
+        { name: "Absent", key: "absent", value: attendance.filter((a) => a.status === "absent").length },
+      ];
+      return {
+        present: count("present"), absent: count("absent"), late: count("late"), justified: count("justified"),
+        monthHours, dailyAverage: Number((monthHours / days).toFixed(1)),
+        attendanceRate: Math.round(((attendance.filter((a) => a.status !== "absent").length / total) * 100 + Number.EPSILON) * 10) / 10,
+        weekly, byDepartment, statusSplit,
+        activeEmployees: employees.filter((e) => e.status === "active").length,
+        activeSites: sites.filter((s) => s.status === "active").length,
+        activeProjects: projects.filter((p) => p.status !== "livré").length,
+        openTasks: tasks.filter((t) => t.column !== "done").length,
+        overdueTasks: tasks.filter((t) => t.column !== "done" && t.dueAt < today).length,
+        pendingLeaves: leaves.filter((l) => l.status === "en attente").length,
+      };
+    }, 480),
+    enabled: !!session,
+  });
+}
 export function useProject(id: string) { return useQuery({ queryKey: ["project", id], queryFn: delayed(() => overlay(getDataset().projects, getOverrides().projects).find((p) => p.id === id) ?? null, 300) }); }
