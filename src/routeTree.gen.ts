@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as GestionProjetRouteImport } from './routes/gestion-projet'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
@@ -35,6 +36,11 @@ import { Route as EmployesIdRouteImport } from './routes/employes.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GestionProjetRoute = GestionProjetRouteImport.update({
+  id: '/gestion-projet',
+  path: '/gestion-projet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuditRoute = AuditRouteImport.update({
@@ -151,6 +157,9 @@ export interface FileRoutesByFullPath {
   '/conges': typeof CongesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
+  '/gestion-projet': typeof GestionProjetRoute
+  '/gestion-projet': typeof GestionProjetRoute
+  '/gestion-projet': typeof GestionProjetRoute
   '/imports': typeof ImportsRoute
   '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
