@@ -64,7 +64,7 @@ export function TaskDialog({
     const base = task ? { ...task } : { ...blank(), project: defaultProject ?? "" };
     setForm(base);
     setTags(base.tags.join(", "));
-  }, [open, task]);
+  }, [open, task, defaultProject]);
 
   function set<K extends keyof Task>(key: K, value: Task[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
