@@ -139,13 +139,11 @@ export interface AuditEntry {
 export type CalendarEventVisibility = "public" | "private" | "selected";
 
 export interface CalendarEvent {
-  /** Firestore document id; eventId mirrors it in the stored document. */
   id: string;
   eventId: string;
   organizationId?: string;
   createdByUid: string;
   visibility: CalendarEventVisibility;
-  /** Firebase user ids explicitly invited when visibility is "selected". */
   participantIds: string[];
   title: string;
   date: string;
@@ -169,7 +167,6 @@ export interface PunchEntry {
   inside: boolean;
 }
 
-/** Paramètres globaux persistés (horaires de référence, géorepérage, paie). */
 export interface AppSettings {
   startAt: string;
   endAt: string;
@@ -182,7 +179,6 @@ export interface AppSettings {
   currency: string;
   emailAlerts: boolean;
   weeklyReport: boolean;
-  /** Quota de congés annuels par collaborateur (jours ouvrables). */
   annualLeaveDays: number;
 }
 
@@ -213,7 +209,6 @@ export type LeaveType = (typeof LEAVE_TYPES)[number];
 
 export type LeaveStatus = "en attente" | "approuvé" | "refusé" | "annulé";
 
-/** Demande de congé ou d'absence justifiée. */
 export interface LeaveRequest {
   id: string;
   employeeId: string;
@@ -231,7 +226,6 @@ export interface LeaveRequest {
   decisionNote?: string | undefined;
 }
 
-/** Solde de congés d'un collaborateur pour l'année en cours. */
 export interface LeaveBalance {
   employeeId: string;
   employeeName: string;
@@ -242,8 +236,6 @@ export interface LeaveBalance {
   remaining: number;
 }
 
-
-/** Ligne de paie simplifiée calculée depuis les pointages du mois. */
 export interface PayrollLine {
   employeeId: string;
   employeeNumber: string;
@@ -273,7 +265,6 @@ export interface DocumentEntry {
   note?: string | undefined;
 }
 
-/** Cellule d'une fiche de pointage mensuelle (format export pointeuse). */
 export interface MonthlyDayCell {
   day: number;
   in: string | null;
