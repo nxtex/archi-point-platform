@@ -94,6 +94,12 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     ],
   },
   {
+    group: "Gestion de projet",
+    items: [
+      { to: "/gestion-projet", label: "Pilotage des missions", icon: Workflow, module: "projets" },
+    ],
+  },
+  {
     group: "Système",
     items: [
       { to: "/notifications", label: "Notifications", icon: Bell, module: "notifications" },
