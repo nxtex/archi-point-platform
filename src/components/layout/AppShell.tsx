@@ -83,7 +83,6 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     group: "Terrain",
     items: [
       { to: "/chantiers", label: "Chantiers", icon: HardHat, module: "chantiers" },
-      { to: "/pointeuse", label: "Géo-pointeuse", icon: MapPin, module: "pointeuse" },
     ],
   },
   {
