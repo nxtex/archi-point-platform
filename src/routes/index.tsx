@@ -24,6 +24,10 @@ import {
   Timer,
   UserMinus,
   Users,
+  Building2,
+  FolderKanban,
+  ListChecks,
+  CalendarDays,
 } from "lucide-react";
 
 import { EmptyState, KpiCard, Panel, PriorityTag, Progress, QuickLink, StatusBadge, TableSkeleton } from "@/components/kit";
@@ -31,7 +35,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ARCHI_IMAGES, initials } from "@/data/demo";
-import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects } from "@/data/hooks";
+import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects, useTasks } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { greetingFor } from "@/lib/greeting";
 
@@ -75,6 +79,7 @@ function Dashboard() {
   const { data: attendance } = useAttendance();
   const { data: alerts } = useAlerts();
   const { data: projects } = useProjects();
+  const { data: tasks } = useTasks();
   const { user, scope, canSee } = useAuth();
   const personal = scope === "self";
   const firstName = (user?.name ?? "").split(" ")[0] || "";
@@ -129,16 +134,23 @@ function Dashboard() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent delta={2} />
-        <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} delta={-1} />
-        <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} delta={-3} />
+        <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
+        <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
+        <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
         <KpiCard label={personal ? "Mes absences justifiées" : "Présences justifiées"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <KpiCard label="Employés actifs" value={metrics?.activeEmployees ?? 0} icon={Users} loading={isLoading} />
+        <KpiCard label="Chantiers actifs" value={metrics?.activeSites ?? 0} icon={Building2} loading={isLoading} />
+        <KpiCard label="Projets en cours" value={metrics?.activeProjects ?? 0} icon={FolderKanban} loading={isLoading} />
+        <KpiCard label="Tâches ouvertes" value={metrics?.openTasks ?? 0} icon={ListChecks} loading={isLoading} />
+      </section>
+
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} delta={4} />
+        <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
-        <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} delta={1} />
+        <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} />
       </section>
 
 
@@ -201,6 +213,45 @@ function Dashboard() {
                 {s.name}
               </div>
             ))}
+          </div>
+        </Panel>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <Panel title="À traiter" description="Tâches ouvertes et échéances" actions={<Button asChild variant="ghost" size="sm"><Link to="/taches">Tout voir</Link></Button>}>
+          {!tasks ? (
+            <TableSkeleton rows={5} cols={2} />
+          ) : tasks.filter((t) => t.column !== "done").length === 0 ? (
+            <EmptyState icon={CheckCircle2} title="Aucune tâche ouverte" description="Le tableau de tâches est à jour." />
+          ) : (
+            <ul className="space-y-3">
+              {tasks.filter((t) => t.column !== "done").slice(0, 5).map((task) => (
+                <li key={task.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+                  <ListChecks className="size-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{task.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Échéance · {task.dueAt || "Non définie"}</p>
+                  </div>
+                  <PriorityTag priority={task.priority} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel title="Synthèse opérationnelle" description="Points d'attention">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div className="flex items-center gap-3"><CalendarDays className="size-4 text-muted-foreground" /><span className="text-sm">Congés en attente</span></div>
+              <span className="text-sm font-semibold tabular-nums">{metrics?.pendingLeaves ?? 0}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div className="flex items-center gap-3"><Clock className="size-4 text-muted-foreground" /><span className="text-sm">Tâches en retard</span></div>
+              <span className="text-sm font-semibold tabular-nums">{metrics?.overdueTasks ?? 0}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div className="flex items-center gap-3"><Gauge className="size-4 text-muted-foreground" /><span className="text-sm">Taux de présence</span></div>
+              <span className="text-sm font-semibold tabular-nums">{metrics?.attendanceRate ?? 0} %</span>
+            </div>
           </div>
         </Panel>
       </section>
