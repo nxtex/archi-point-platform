@@ -29,6 +29,19 @@ export function removeOrganizationDoc(db: Firestore, collectionName: string, id:
   queueFirestoreWrite(deleteDoc(doc(db, collectionName, id)), `delete ${collectionName}/${id}`);
 }
 
+export async function listAttendances(db: Firestore, organizationId: string, uid: string, canManage: boolean): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const attendances = collection(db, "attendances");
+  const snap = canManage
+    ? await getDocs(query(attendances, where("organizationId", "==", organizationId)))
+    : await getDocs(query(attendances, where("organizationId", "==", organizationId), where("userId", "==", uid)));
+  return snap.docs.map((item) => fromDoc<Record<string, unknown>>(item));
+}
+
+export async function listNotifications(db: Firestore, organizationId: string, uid: string): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const snap = await getDocs(query(collection(db, "notifications"), where("organizationId", "==", organizationId), where("recipientUid", "==", uid)));
+  return snap.docs.map((item) => fromDoc<Record<string, unknown>>(item));
+}
+
 export async function listLeaves(db: Firestore, organizationId: string, uid: string, canManage: boolean): Promise<LeaveRequest[]> {
   const leaves = collection(db, "leaveRequests");
   const snap = canManage
