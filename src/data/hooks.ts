@@ -51,7 +51,33 @@ export function useAnomalies() { return useQuery({ queryKey: ["anomalies", scope
 export interface SavePayload<T> { next: T; previous?: T | null; user?: string; }
 export function useSaveAttendance() { const queryClient = useQueryClient(); return useMutation({ mutationFn: ({ next, previous, user, label }: SavePayload<AttendanceRecord> & { label?: string }) => new Promise<AttendanceRecord>((resolve) => { setTimeout(() => { const computed = recomputeRecord(next, readSettings()); saveAttendance(computed); const fields = diffFields(previous ?? null, computed); logChange({ scope: "rh", entityId: computed.id, entityLabel: `${label ?? computed.employeeId} · ${computed.date}`, action: previous ? "modification" : "création", user: user ?? "Utilisateur", fields }); resolve(computed); }, 280); }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["attendance"] }); void queryClient.invalidateQueries({ queryKey: ["anomalies"] }); void queryClient.invalidateQueries({ queryKey: ["payroll"] }); void queryClient.invalidateQueries({ queryKey: ["dashboard"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useImportAttendance() { return useMutation({ mutationFn: ({ records, user, fileName }: { records: AttendanceRecord[]; user?: string; fileName: string }) => new Promise<number>((resolve) => { setTimeout(() => { const settings = readSettings(); saveAttendanceBatch(records.map((r) => recomputeRecord(r, settings))); logChange({ scope: "rh", entityId: `import-${Date.now()}`, entityLabel: `Import ${fileName}`, action: "création", user: user ?? "Utilisateur", fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }] }); resolve(records.length); }, 420); }), }); }
-export function usePayroll(month: string) { return useQuery({ queryKey: ["payroll", month, scopeSuffix()], queryFn: delayed<PayrollLine[]>(() => { const settings = readSettings(); const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees)); const attendance = scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees); return buildPayroll(employees, attendance, settings, month); }, 460) }); }
+export function usePayroll(month: string) {
+  return useQuery({
+    queryKey: ["payroll", month, orgId(), scopeSuffix()],
+    queryFn: async () => {
+      const settings = readSettings();
+      const session = readSession();
+      const employees = useRemoteData() && session?.organizationId
+        ? scopeEmployees(await listEmployees(requireFirebase().db, session.organizationId))
+        : scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+      const attendance: AttendanceRecord[] = useRemoteData() && session?.organizationId && session.uid
+        ? (await listAttendances(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all"))
+            .map((r) => ({
+              id: String(r.id),
+              employeeId: String(r.employeeId ?? ""),
+              date: String(r.date ?? ""),
+              checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
+              checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
+              hours: 0,
+              status: String(r.state ?? "present") === "absent" ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
+              site: String(r.siteName ?? ""),
+              comment: typeof r.comment === "string" ? r.comment : undefined,
+            }))
+        : scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees);
+      return buildPayroll(employees, attendance, settings, month);
+    },
+  });
+}
 export function useDocuments() { return useQuery({ queryKey: ["documents"], queryFn: delayed(() => { const o = getOverrides(); return o.documents.filter((d) => !o.removedDocuments.includes(d.id)).sort((a, b) => b.addedAt.localeCompare(a.addedAt)); }, 300) }); }
 export function useLogSettings() { const queryClient = useQueryClient(); return useMutation({ mutationFn: ({ label, fields, user }: { label: string; fields: Array<{ field: string; before: string; after: string }>; user?: string }) => new Promise<void>((resolve) => { setTimeout(() => { logChange({ scope: "parametre", entityId: "parametres", entityLabel: label, action: "modification", user: user ?? "Utilisateur", fields }); resolve(); }, 200); }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["changelog"] }); void queryClient.invalidateQueries({ queryKey: ["attendance"] }); void queryClient.invalidateQueries({ queryKey: ["payroll"] }); } }); }
 export function useSaveDocument() { const queryClient = useQueryClient(); return useMutation({ mutationFn: commit<DocumentEntry>(saveDocument, "document", (d) => d.name), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["documents"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
