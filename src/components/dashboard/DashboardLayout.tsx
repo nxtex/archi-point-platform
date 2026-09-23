@@ -2,7 +2,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, LayoutDashboard, RotateCcw, Settings2 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Children, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -77,7 +77,7 @@ export function DashboardLayout({
   storageKey = "archipoint-dashboard-layout",
   moduleNames,
 }: DashboardLayoutProps) {
-  const childArray = useMemo(() => Array.from(([] as ReactNode[]).concat(children)), [children]);
+  const childArray = useMemo(() => Children.toArray(children), [children]);
   const [editing, setEditing] = useState(false);
   const [modules, setModules] = useState<ModuleConfig[]>(() =>
     DEFAULT_MODULES.map((module) => ({ ...module })),
@@ -120,8 +120,9 @@ export function DashboardLayout({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const available = modules.slice(0, childArray.length);
-  const labels = moduleNames ?? DEFAULT_MODULES.map((module) => module.label);
+  const childById = useMemo(() => new Map(DEFAULT_MODULES.map((module, index) => [module.id, childArray[index]])), [childArray]);
+  const available = modules.filter((module) => childById.has(module.id));
+  const labels = new Map((moduleNames ?? DEFAULT_MODULES.map((module) => module.label)).map((label, index) => [DEFAULT_MODULES[index]?.id, label]));
 
   const toggleModule = (id: string) => {
     setModules((current) =>
@@ -189,7 +190,7 @@ export function DashboardLayout({
                   onChange={() => toggleModule(module.id)}
                   className="size-4 accent-primary"
                 />
-                <span>{labels[index] ?? module.label}</span>
+                <span>{labels.get(module.id) ?? module.label}</span>
               </label>
             ))}
           </div>
