@@ -246,6 +246,7 @@ service cloud.firestore {
       allow read: if sameOrg(resource.data) && (manager() || resource.data.userId == request.auth.uid);
       allow create: if hasUserProfile() && validLeaveRequest() && request.resource.data.userId == request.auth.uid;
       allow update: if manager() && sameOrg(resource.data) && validLeaveRequest() && request.resource.data.organizationId == resource.data.organizationId;
+      allow update: if hasUserProfile() && sameOrg(resource.data) && resource.data.userId == request.auth.uid && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.status == 'annulé' && resource.data.status in ['en attente', 'approuvé'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
       allow delete: if admin() && sameOrg(resource.data);
     }
     match /settings/{orgId} {
