@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 import { EmptyState, KpiCard, Panel, PriorityTag, Progress, QuickLink, StatusBadge, TableSkeleton } from "@/components/kit";
+import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -89,7 +90,7 @@ function Dashboard() {
   const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
 
   return (
-    <div className="space-y-8">
+    <DashboardLayout>
       <section className="surface-panel relative overflow-hidden">
         <img
           src={ARCHI_IMAGES.plans}
@@ -398,6 +399,6 @@ function Dashboard() {
           <QuickLink to="/presences" label="Mes présences" hint="Pointages et heures" />
         )}
       </section>
-    </div>
+    </DashboardLayout>
   );
 }
