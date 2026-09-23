@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FolderKanban, Plus, Users, Workflow } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, FolderKanban, Pencil, Plus, Users, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { ProjectDialog } from "@/components/forms/ProjectDialog";
 import { TaskDialog } from "@/components/forms/TaskDialog";
 import { PageHeader, Panel, PriorityTag, Progress, StatusBadge } from "@/components/kit";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -48,6 +49,8 @@ function Page() {
   const { data: employees } = useEmployees();
   const [taskOpen, setTaskOpen] = useState(false);
   const [defaultProject, setDefaultProject] = useState<string | undefined>();
+  const [projectOpen, setProjectOpen] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
   const projectRows = projects ?? [];
   const taskRows = tasks ?? [];
@@ -82,13 +85,23 @@ function Page() {
     setTaskOpen(true);
   }
 
+  function createProject() {
+    setSelectedProject(null);
+    setProjectOpen(true);
+  }
+
+  function editProject(project: Project) {
+    setSelectedProject(project);
+    setProjectOpen(true);
+  }
+
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Production · Gestion de projet"
         title="Pilotage des missions"
         description="Vue opérationnelle alimentée par les projets et tâches réels de l'organisation."
-        actions={<Button onClick={() => createTask()}><Plus className="size-4" /> Nouvelle tâche</Button>}
+        actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={createProject}><Plus className="size-4" /> Nouvelle mission</Button><Button onClick={() => createTask()}><Plus className="size-4" /> Nouvelle tâche</Button></div>}
       />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -142,9 +155,14 @@ function Page() {
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <span className="text-xs text-muted-foreground">{relatedTasks.length} tâche(s) rattachée(s)</span>
-                      <Button variant="outline" size="sm" onClick={() => createTask(project.name)}>
-                        <Plus className="size-3.5" /> Ajouter une tâche
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => editProject(project)}>
+                          <Pencil className="size-3.5" /> Modifier
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => createTask(project.name)}>
+                          <Plus className="size-3.5" /> Ajouter une tâche
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -246,6 +264,15 @@ function Page() {
           )}
         </div>
       </Panel>
+
+<ProjectDialog
+        open={projectOpen}
+        project={selectedProject}
+        onOpenChange={(open) => {
+          setProjectOpen(open);
+          if (!open) setSelectedProject(null);
+        }}
+      />
 
       <TaskDialog
         open={taskOpen}
