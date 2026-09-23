@@ -148,6 +148,14 @@ export function useDecideLeave() {
   return useMutation({
     mutationFn: async ({ leave, status, user }: { leave: LeaveRequest; status: LeaveRequest["status"]; user?: string }) => {
       const session = readSession();
+      if (!session) throw new Error("Session introuvable.");
+      const canManage = dataScope(session.role) === "all";
+      if (!canManage && leave.employeeId !== session.employeeId) {
+        throw new Error("Vous ne pouvez modifier que vos propres demandes.");
+      }
+      if (!canManage && status !== "annulé") {
+        throw new Error("Seule l'annulation de votre demande est autorisée.");
+      }
       const next = {
         ...leave,
         status,
@@ -209,7 +217,7 @@ export function useDeleteLeave() {
     mutationFn: async ({ leave, user }: { leave: LeaveRequest; user?: string }) => {
       const session = readSession();
       if (useRemoteData() && session?.organizationId) {
-        deleteLeaveRemote(requireFirebase().db, leave.id);
+        await deleteLeaveRemote(requireFirebase().db, leave.id);
       } else {
         removeLeave(leave.id);
       }
