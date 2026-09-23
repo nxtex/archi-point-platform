@@ -292,31 +292,72 @@ function Page() {
                   Code {selected.code} · Mission {selected.mission} · Lot {selected.lot}
                 </DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {(
-                  [
-                    ["Maître d'ouvrage", selected.owner],
+              <div className="rounded-xl border border-border bg-muted/20 p-4">
+                <p className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">Identification</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ["Code", String(selected.code)],
+                    ["Mission", selected.mission],
+                    ["Lot / Bloc / Douerates", selected.lot],
+                    ["Intitulé du projet", selected.name],
                     ["Localisation", selected.location],
+                    ["Maître d'ouvrage", selected.owner],
                     ["Chef de projet", selected.manager],
                     ["Date ODS", selected.odsDate],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</dt><dd className="mt-1 text-sm">{value || "—"}</dd></div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/20 p-4">
+                <p className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">Avancement au dernier point</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
                     ["Mission en cours", selected.currentMission],
                     ["Taux mission en cours", pct(selected.missionRate)],
                     ["Taux global projet", pct(selected.globalRate)],
+                    ["Taux global précédent", pct(selected.previousGlobalRate ?? 0)],
+                    ["Progress du mois", String(selected.monthProgress ?? 0)],
                     ["Prochain dépôt", selected.nextDeposit],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</dt><dd className="mt-1 text-sm">{value || "—"}</dd></div>
+                  ))}
+                </div>
+                <Progress value={selected.globalRate * 100} className="mt-4" />
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/20 p-4">
+                <p className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">Objectif du prochain point</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ["Date objectif", selected.objectiveDate],
+                    ["Mission", selected.objectiveMission],
+                    ["Taux mission", pct(selected.objectiveMissionRate ?? 0)],
+                    ["Taux global", pct(selected.objectiveGlobalRate ?? 0)],
+                    ["Progression globale nécessaire", pct(selected.requiredGlobalProgress ?? 0)],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</dt><dd className="mt-1 text-sm">{value || "—"}</dd></div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/20 p-4">
+                <p className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">Montants</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                  {[
                     ["Montant du contrat HT", currency(selected.budget)],
                     ["Réalisé dans le mois", currency(selected.monthDone)],
-                    ["Prévisionnel mois prochain", currency(selected.nextMonth)],
-                    ["Observations", selected.observations],
-                  ] as const
-                ).map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-border p-3">
-                    <dt className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</dt>
-                    <dd className="mt-1 text-sm">{value}</dd>
-                  </div>
-                ))}
+                    ["Prévisionnel du mois prochain", currency(selected.nextMonth)],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">{label}</dt><dd className="mt-1 text-sm">{value}</dd></div>
+                  ))}
+                </div>
               </div>
-              <div>
-                <Progress value={selected.globalRate * 100} />
+
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">Observations</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{selected.observations || "Aucune observation."}</p>
               </div>
               <DialogFooter>
                 <Button onClick={() => openEdit(selected)}>
