@@ -220,6 +220,16 @@ function Page() {
                       >
                         <Pencil className="size-4" />
                       </Button>
+                      {!manager && l.employeeId === user?.employeeId && ["en attente", "approuvé"].includes(l.status) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="min-h-11"
+                          onClick={() => act(l, "annulé")}
+                        >
+                          <X className="size-4" /> Annuler
+                        </Button>
+                      )}
                       {manager && (
                         <Button
                           size="icon"
