@@ -7,7 +7,7 @@ import { readSession, type Role } from "@/lib/auth";
 import { diffFields, getChangelog, getOverrides, logChange, overlay, removeDocument, removeEvent, removeLeave, saveAttendance, saveAttendanceBatch, saveDocument, saveEmployee, saveLeave, saveEvent, saveProject, saveSite, saveTask, type ChangeEntry, type ChangeScope } from "./store";
 import { createFirebaseInvitation, listFirebaseInvitations, revokeFirebaseInvitation, toLegacyInvitation, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
-import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
+import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, listAttendances, listNotifications, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
 import type { AttendanceRecord, AttendanceStatus, CalendarEvent, DocumentEntry, Employee, LeaveBalance, LeaveRequest, PayrollLine, Project, Site, Task } from "./types";
 
 function delayed<T>(build: () => T, ms = 420) { return () => new Promise<T>((resolve) => { setTimeout(() => resolve(build()), ms); }); }
@@ -19,7 +19,34 @@ function useRemoteData() { return firebaseConfigured && !!orgId(); }
 
 export function useEmployees() { return useQuery({ queryKey: ["employees", orgId(), scopeSuffix()], queryFn: async () => useRemoteData() ? scopeEmployees(await listEmployees(requireFirebase().db, orgId()!)) : scopeEmployees(overlay(getDataset().employees, getOverrides().employees)) }); }
 export function useEmployee(id: string) { return useQuery({ queryKey: ["employee", id, orgId(), scopeSuffix()], queryFn: async () => (useRemoteData() ? scopeEmployees(await listEmployees(requireFirebase().db, orgId()!)) : scopeEmployees(overlay(getDataset().employees, getOverrides().employees))).find((e) => e.id === id) ?? null }); }
-export function useAttendance() { return useQuery({ queryKey: ["attendance", scopeSuffix()], queryFn: delayed(() => { const settings = readSettings(); const employees = overlay(getDataset().employees, getOverrides().employees); return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees).map((r) => recomputeRecord(r, settings)).sort((a, b) => b.date.localeCompare(a.date)); }, 520) }); }
+export function useAttendance() {
+  const session = readSession();
+  return useQuery({
+    queryKey: ["attendance", orgId(), scopeSuffix()],
+    queryFn: async () => {
+      const employees = useRemoteData()
+        ? scopeEmployees(await listEmployees(requireFirebase().db, orgId()!))
+        : scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        const canManage = dataScope(session.role) === "all";
+        const rows = await listAttendances(requireFirebase().db, session.organizationId, session.uid, canManage);
+        return rows.map((r) => {
+          const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
+          const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
+          const start = checkIn ? Date.parse(checkIn) : NaN;
+          const end = checkOut ? Date.parse(checkOut) : NaN;
+          const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? Number(((end - start) / 3600000).toFixed(2)) : 0;
+          const state = String(r.state ?? "present");
+          const status: AttendanceStatus = state === "absent" ? "absent" : state === "leave" ? "justified" : state === "refused" ? "absent" : "present";
+          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours, status, site: String(r.siteName ?? "") };
+        }).sort((a, b) => b.date.localeCompare(a.date));
+      }
+      const settings = readSettings();
+      return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees).map((r) => recomputeRecord(r, settings)).sort((a, b) => b.date.localeCompare(a.date));
+    },
+    enabled: !!session,
+  });
+}
 export function useAnomalies() { return useQuery({ queryKey: ["anomalies", scopeSuffix()], queryFn: delayed(() => { const settings = readSettings(); const employees = overlay(getDataset().employees, getOverrides().employees); return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees).map((row) => ({ row, computed: computeDay(row, settings) })).filter(({ computed }) => computed.anomaly !== null).slice(0, 60); }, 400) }); }
 export interface SavePayload<T> { next: T; previous?: T | null; user?: string; }
 export function useSaveAttendance() { const queryClient = useQueryClient(); return useMutation({ mutationFn: ({ next, previous, user, label }: SavePayload<AttendanceRecord> & { label?: string }) => new Promise<AttendanceRecord>((resolve) => { setTimeout(() => { const computed = recomputeRecord(next, readSettings()); saveAttendance(computed); const fields = diffFields(previous ?? null, computed); logChange({ scope: "rh", entityId: computed.id, entityLabel: `${label ?? computed.employeeId} · ${computed.date}`, action: previous ? "modification" : "création", user: user ?? "Utilisateur", fields }); resolve(computed); }, 280); }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["attendance"] }); void queryClient.invalidateQueries({ queryKey: ["anomalies"] }); void queryClient.invalidateQueries({ queryKey: ["payroll"] }); void queryClient.invalidateQueries({ queryKey: ["dashboard"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
@@ -38,7 +65,28 @@ export function useSaveSite() { const queryClient = useQueryClient(); return use
 export function useSaveTask() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<Task>) => useRemoteData() ? saveTaskRemote(requireFirebase().db, orgId()!, next) : commit<Task>(saveTask, "tache", (t) => t.title)({ next, previous, user }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["tasks"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useDeleteTask() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ task }: { task: Task; user?: string }) => { if (useRemoteData()) { await deleteTaskRemote(requireFirebase().db, task.id); return task; } throw new Error("Suppression locale non prise en charge"); }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["tasks"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useTasks() { return useQuery({ queryKey: ["tasks", orgId()], queryFn: async () => useRemoteData() ? listTasks(requireFirebase().db, orgId()!) : (() => { const o = getOverrides(); return overlay(getDataset().tasks, o.tasks).filter((t) => !o.removedTasks.includes(t.id)); })() }); }
-export function useAlerts() { return useQuery({ queryKey: ["alerts"], queryFn: delayed(() => getDataset().alerts, 300) }); }
+export function useAlerts() {
+  const session = readSession();
+  return useQuery({
+    queryKey: ["alerts", orgId(), session?.uid],
+    queryFn: async () => {
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        const rows = await listNotifications(requireFirebase().db, session.organizationId, session.uid);
+        return rows.map((r) => ({
+          id: r.id,
+          type: String(r.type ?? "anomalie") as "retard" | "absence" | "anomalie" | "import" | "erreur",
+          severity: String(r.severity ?? "info") as "info" | "warning" | "critical" | "success",
+          title: String(r.title ?? "Notification"),
+          detail: String(r.detail ?? ""),
+          at: typeof r.createdAt === "string" ? r.createdAt : "",
+          read: r.readAt != null,
+        }));
+      }
+      return getDataset().alerts;
+    },
+    enabled: !!session,
+  });
+}
 export function useAudit() { return useQuery({ queryKey: ["audit"], queryFn: delayed(() => getDataset().audit) }); }
 export function useEvents() { const session = readSession(); const canManage = !!session && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role); return useQuery({ queryKey: ["events", orgId(), session?.uid], queryFn: async () => useRemoteData() ? listEvents(requireFirebase().db, orgId()!, session?.uid ?? "", canManage) : (() => { const o = getOverrides(); return overlay(getDataset().events, o.events).filter((e) => !o.removedEvents.includes(e.id)); })() }); }
 export function useSaveEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<CalendarEvent>) => useRemoteData() ? saveEventRemote(requireFirebase().db, orgId()!, next) : commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title)({ next, previous, user }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
@@ -198,50 +246,82 @@ export function useDashboard() {
   const session = readSession();
   return useQuery({
     queryKey: ["dashboard", orgId(), scopeSuffix()],
-    queryFn: delayed<DashboardMetrics>(() => {
-      const employees = scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
-      const attendance = scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees);
-      const projects = overlay(getDataset().projects, getOverrides().projects);
-      const sites = overlay(getDataset().sites, getOverrides().sites);
-      const tasks = overlay(getDataset().tasks, getOverrides().tasks);
-      const leaves = overlay(getDataset().leaves, getOverrides().leaves);
+    queryFn: async () => {
+      const remote = useRemoteData() && !!session?.organizationId && !!session.uid;
+      const db = remote ? requireFirebase().db : null;
+      const canManage = !!session && dataScope(session.role) === "all";
+      const [employees, attendance, projects, sites, tasks, leaves] = remote
+        ? await Promise.all([
+            listEmployees(db!, session!.organizationId!),
+            listAttendances(db!, session!.organizationId!, session!.uid, canManage),
+            listProjects(db!, session!.organizationId!),
+            listSites(db!, session!.organizationId!),
+            listTasks(db!, session!.organizationId!),
+            listLeaves(db!, session!.organizationId!, session!.uid, canManage),
+          ])
+        : [
+            overlay(getDataset().employees, getOverrides().employees),
+            overlay(getDataset().attendance, getOverrides().attendance),
+            overlay(getDataset().projects, getOverrides().projects),
+            overlay(getDataset().sites, getOverrides().sites),
+            overlay(getDataset().tasks, getOverrides().tasks),
+            overlay(getDataset().leaves, getOverrides().leaves),
+          ];
+      const scopedEmployees = scopeEmployees(employees as Employee[]);
+      const employeeIds = new Set(scopedEmployees.map((e) => e.id));
+      const rawAttendance = (attendance as Array<Record<string, unknown>>).filter((r) => remote || employeeIds.has(String(r.employeeId)));
+      const normalized = rawAttendance.map((r) => {
+        const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
+        const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
+        const start = checkIn ? Date.parse(checkIn) : NaN;
+        const end = checkOut ? Date.parse(checkOut) : NaN;
+        const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 3600000 : 0;
+        const state = String(r.state ?? r.status ?? "present");
+        return { date: String(r.date ?? ""), hours, status: state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : state === "late" ? "late" : "present", employeeId: String(r.employeeId ?? "") };
+      });
       const today = todayKey();
-      const todayRows = attendance.filter((a) => a.date === today);
-      const rows = todayRows.length ? todayRows : attendance.slice(0, employees.length);
-      const count = (s: AttendanceStatus) => rows.filter((r) => r.status === s).length;
-      const monthRows = attendance.slice(0, Math.max(employees.length, 1) * 21);
+      const todayRows = normalized.filter((a) => a.date === today);
+      const rows = todayRows.length ? todayRows : normalized.slice(0, Math.max(scopedEmployees.length, 1));
+      const count = (status: string) => rows.filter((r) => r.status === status).length;
+      const monthRows = normalized.filter((r) => r.date.startsWith(today.slice(0, 7)));
       const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0));
       const days = new Set(monthRows.map((r) => r.date)).size || 1;
       const weekly = Array.from({ length: 8 }, (_, i) => {
-        const size = Math.max(employees.length, 1) * 2;
-        const slice = attendance.slice(i * size, (i + 1) * size);
-        return { label: `S-${8 - i}`, heures: Math.round(slice.reduce((s, r) => s + r.hours, 0)), presents: slice.filter((r) => r.status === "present").length };
-      }).reverse();
-      const departments = [...new Set(employees.map((e) => e.department))];
-      const byDepartment = departments.map((name) => {
-        const list = employees.filter((e) => e.department === name);
-        return { name, taux: list.length ? Math.round(list.reduce((s, e) => s + e.attendanceRate, 0) / list.length) : 0 };
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - (7 - i) * 7);
+        const key = cutoff.toISOString().slice(0, 10);
+        const slice = normalized.filter((r) => r.date <= key);
+        return { label: `S-${8 - i}`, heures: Math.round(slice.slice(-Math.max(scopedEmployees.length, 1) * 5).reduce((s, r) => s + r.hours, 0)), presents: slice.slice(-Math.max(scopedEmployees.length, 1) * 5).filter((r) => r.status === "present").length };
       });
-      const total = attendance.length || 1;
-      const statusSplit: DashboardMetrics["statusSplit"] = [
-        { name: "Présent", key: "present", value: attendance.filter((a) => a.status === "present").length },
-        { name: "Retard", key: "late", value: attendance.filter((a) => a.status === "late").length },
-        { name: "Justifié", key: "justified", value: attendance.filter((a) => a.status === "justified").length },
-        { name: "Absent", key: "absent", value: attendance.filter((a) => a.status === "absent").length },
+      const departments = [...new Set(scopedEmployees.map((e) => e.department))];
+      const byDepartment = departments.map((name) => {
+        const list = scopedEmployees.filter((e) => e.department === name);
+        const ids = new Set(list.map((e) => e.id));
+        const deptRows = normalized.filter((r) => ids.has(r.employeeId));
+        const rate = deptRows.length ? Math.round((deptRows.filter((r) => r.status !== "absent").length / deptRows.length) * 100) : 0;
+        return { name, taux: rate };
+      });
+      const total = normalized.length || 1;
+      const statusSplit = [
+        { name: "Présent", key: "present" as AttendanceStatus, value: normalized.filter((a) => a.status === "present").length },
+        { name: "Retard", key: "late" as AttendanceStatus, value: normalized.filter((a) => a.status === "late").length },
+        { name: "Justifié", key: "justified" as AttendanceStatus, value: normalized.filter((a) => a.status === "justified").length },
+        { name: "Absent", key: "absent" as AttendanceStatus, value: normalized.filter((a) => a.status === "absent").length },
       ];
+      const taskRows = (tasks as Task[]).filter((t) => t.column !== "done");
+      const leaveRows = (leaves as LeaveRequest[]).filter((l) => l.status === "en attente");
       return {
         present: count("present"), absent: count("absent"), late: count("late"), justified: count("justified"),
         monthHours, dailyAverage: Number((monthHours / days).toFixed(1)),
-        attendanceRate: Math.round(((attendance.filter((a) => a.status !== "absent").length / total) * 100 + Number.EPSILON) * 10) / 10,
+        attendanceRate: Math.round((normalized.filter((a) => a.status !== "absent").length / total) * 1000) / 10,
         weekly, byDepartment, statusSplit,
-        activeEmployees: employees.filter((e) => e.status === "active").length,
-        activeSites: sites.filter((s) => s.status === "active").length,
-        activeProjects: projects.filter((p) => p.status !== "livré").length,
-        openTasks: tasks.filter((t) => t.column !== "done").length,
-        overdueTasks: tasks.filter((t) => t.column !== "done" && t.dueAt < today).length,
-        pendingLeaves: leaves.filter((l) => l.status === "en attente").length,
+        activeEmployees: scopedEmployees.filter((e) => e.status === "active").length,
+        activeSites: (sites as Site[]).filter((s) => s.status === "active").length,
+        activeProjects: (projects as Project[]).filter((p) => p.status !== "livré").length,
+        openTasks: taskRows.length,
+        overdueTasks: taskRows.filter((t) => t.dueAt < today).length,
+        pendingLeaves: leaveRows.length,
       };
-    }, 480),
+    },
     enabled: !!session,
   });
 }
