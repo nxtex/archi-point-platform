@@ -15,7 +15,6 @@ import {
   History,
   KanbanSquare,
   LogOut,
-  MapPin,
   Menu,
   Moon,
   FileDown,
