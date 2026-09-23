@@ -95,7 +95,7 @@ const SCOPE_FROM_ENTITY: Record<string, ChangeScope> = { "Employé": "employe", 
 export function useChangelog(scope?: ChangeScope, entityId?: string) { return useQuery({ queryKey: ["changelog", scope ?? "all", entityId ?? "all"], queryFn: delayed<ChangeEntry[]>(() => { const seeded: ChangeEntry[] = getDataset().audit.map((a) => ({ id: a.id, scope: SCOPE_FROM_ENTITY[a.entity] ?? "rh", entityId: a.entity.toLowerCase(), entityLabel: `${a.entity} · ${a.action}`, action: a.action === "Création" ? "création" : a.action === "Suppression" ? "suppression" : "modification", user: a.user, at: a.at, fields: [{ field: a.field, before: a.before, after: a.after }] })); return [...getChangelog(), ...seeded].filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at)); }, 260) }); }
 export function usePunches() { return useQuery({ queryKey: ["punches", scopeSuffix()], queryFn: delayed(() => getDataset().punches, 300) }); }
 export function useMonthlySheet() { return useQuery({ queryKey: ["monthly-sheet", scopeSuffix()], queryFn: delayed(() => { const sheet = getDataset().monthlySheet; const allowed = new Set(scopeEmployees(getDataset().employees).map((e) => e.id)); return { ...sheet, rows: sheet.rows.filter((r) => allowed.has(r.employeeId)) }; }, 460) }); }
-export function workingDays(start: string, end: string): number { const from = new Date(start); const to = new Date(end); if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0; let days = 0; const cursor = new Date(from); while (cursor <= to) { const day = cursor.getDay(); if (day !== 0 && day !== 6) days += 1; cursor.setDate(cursor.getDate() + 1); } return days; }
+export function workingDays(start: string, end: string): number { const from = new Date(start); const to = new Date(end); if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0; let days = 0; const cursor = new Date(from); while (cursor <= to) { const day = cursor.getDay(); if (day !== 5 && day !== 6) days += 1; cursor.setDate(cursor.getDate() + 1); } return days; }
 export function useLeaves() {
   return useQuery({
     queryKey: ["leaves", orgId(), scopeSuffix()],
@@ -128,7 +128,7 @@ export function useLeaveBalances(year: string) {
         const employeeLeaves = leaves.filter((leave) => leave.employeeId === employee.id && leave.startDate.startsWith(year));
         const taken = employeeLeaves.filter((leave) => leave.status === "approuvé").reduce((sum, leave) => sum + leave.days, 0);
         const pending = employeeLeaves.filter((leave) => leave.status === "en attente").reduce((sum, leave) => sum + leave.days, 0);
-        const quota = employee.leaveBalance ?? 25;
+        const quota = employee.leaveBalance ?? readSettings().annualLeaveDays;
         return {
           employeeId: employee.id,
           employeeName: `${employee.firstName} ${employee.lastName}`,
