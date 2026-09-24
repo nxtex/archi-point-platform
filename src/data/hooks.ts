@@ -180,7 +180,43 @@ export function useDeleteEvent() { const queryClient = useQueryClient(); return 
 const SCOPE_FROM_ENTITY: Record<string, ChangeScope> = { "Employé": "employe", "Présence": "rh", Pointages: "rh", "Rôle": "rh", "Paramètres": "rh", Rapport: "rh", "Tâche": "tache", Chantier: "chantier", Projet: "projet" };
 export function useChangelog(scope?: ChangeScope, entityId?: string) { return useQuery({ queryKey: ["changelog", scope ?? "all", entityId ?? "all"], queryFn: delayed<ChangeEntry[]>(() => { const seeded: ChangeEntry[] = getDataset().audit.map((a) => ({ id: a.id, scope: SCOPE_FROM_ENTITY[a.entity] ?? "rh", entityId: a.entity.toLowerCase(), entityLabel: `${a.entity} · ${a.action}`, action: a.action === "Création" ? "création" : a.action === "Suppression" ? "suppression" : "modification", user: a.user, at: a.at, fields: [{ field: a.field, before: a.before, after: a.after }] })); return [...getChangelog(), ...seeded].filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at)); }, 260) }); }
 export function usePunches() { return useQuery({ queryKey: ["punches", scopeSuffix()], queryFn: delayed(() => getDataset().punches, 300) }); }
-export function useMonthlySheet() { return useQuery({ queryKey: ["monthly-sheet", scopeSuffix()], queryFn: delayed(() => { const sheet = getDataset().monthlySheet; const allowed = new Set(scopeEmployees(getDataset().employees).map((e) => e.id)); return { ...sheet, rows: sheet.rows.filter((r) => allowed.has(r.employeeId)) }; }, 460) }); }
+export function useMonthlySheet() {
+  const session = readSession();
+  return useQuery({
+    queryKey: ["monthly-sheet", orgId(), scopeSuffix()],
+    queryFn: async () => {
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        const employees = scopeEmployees(await listEmployees(requireFirebase().db, session.organizationId));
+        const rows = await listAttendances(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all");
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const daysInMonth = new Date(year, now.getMonth() + 1, 0).getDate();
+        return {
+          month: `${year}-${month}`,
+          label: now.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }),
+          daysInMonth,
+          rows: employees.map((employee) => {
+            const employeeRows = rows.filter((row) => String(row.employeeId ?? "") === employee.id);
+            const days = Array.from({ length: daysInMonth }, (_, index) => {
+              const day = index + 1;
+              const date = `${year}-${month}-${String(day).padStart(2, "0")}`;
+              const row = employeeRows.find((item) => String(item.date ?? "") === date);
+              const weekday = new Date(`${date}T12:00:00`).getDay();
+              const weekend = weekday === 0 || weekday === 6;
+              const state = String(row?.state ?? "");
+              return { day, in: typeof row?.checkIn === "string" ? row.checkIn : null, out: typeof row?.checkOut === "string" ? row.checkOut : null, kind: weekend ? "weekend" as const : state === "leave" ? "congé" as const : state === "absent" ? "absent" as const : row?.checkIn && row?.checkOut ? "complet" as const : row?.checkIn ? "partiel" as const : "absent" as const };
+            });
+            return { employeeId: employee.id, employeeNumber: employee.employeeNumber, name: `${employee.firstName} ${employee.lastName}`, department: employee.department, days, regularHours: 0, lateMinutes: 0, earlyLeaveMinutes: 0, absenceHours: 0, overtimeHours: 0, annualLeaveHours: 0, sickLeaveHours: 0 };
+          }),
+        };
+      }
+      const sheet = getDataset().monthlySheet;
+      const allowed = new Set(scopeEmployees(getDataset().employees).map((e) => e.id));
+      return { ...sheet, rows: sheet.rows.filter((r) => allowed.has(r.employeeId)) };
+    },
+  });
+}
 export function workingDays(start: string, end: string): number { const from = new Date(start); const to = new Date(end); if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0; let days = 0; const cursor = new Date(from); while (cursor <= to) { const day = cursor.getDay(); if (day !== 5 && day !== 6) days += 1; cursor.setDate(cursor.getDate() + 1); } return days; }
 export function useLeaves() {
   return useQuery({
