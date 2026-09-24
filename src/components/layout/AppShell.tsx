@@ -53,7 +53,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/lib/theme";
-import { ROLES, useAuth, type Role } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
@@ -307,28 +307,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {user?.email}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {user?.role === "Direction" ? (
-                    <>
-                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                        Rôle utilisateur
-                      </DropdownMenuLabel>
-                      <DropdownMenuRadioGroup value={user.role} onValueChange={(v) => setRole(v as Role)}>
-                        {ROLES.map((r) => (
-                          <DropdownMenuRadioItem key={r} value={r}>
-                            {r}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                      <DropdownMenuSeparator />
-                    </>
-                  ) : (
-                    <>
-                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                        Rôle : {user?.role} · accès limité à votre périmètre
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                    </>
-                  )}
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    Rôle : {user?.role}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => navigate({ to: "/profil" })}>
                     <UserCog className="size-4" /> Mon profil
                   </DropdownMenuItem>
