@@ -69,6 +69,7 @@ export async function saveLeaveRemote(
     organizationId,
     userId: employeeUid,
     createdAt: leave.createdAt,
+    updatedAt: new Date().toISOString(),
     decidedBy: leave.decidedBy ?? null,
     decidedAt: leave.decidedAt ?? null,
     decisionNote: leave.decisionNote ?? null,
