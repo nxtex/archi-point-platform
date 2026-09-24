@@ -54,6 +54,7 @@ export function TaskDialog({
   const save = useSaveTask();
   const remove = useDeleteTask();
   const { user } = useAuth();
+  const canDelete = user?.role === "Direction";
   const { data: employees } = useEmployees();
   const { data: projects } = useProjects();
   const [form, setForm] = useState<Task>(() => task ?? blank());
@@ -217,7 +218,7 @@ export function TaskDialog({
           </div>
 
           <DialogFooter className="sm:col-span-2">
-            {task && (
+            {task && canDelete && (
               <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={destroy}>
                 <Trash2 className="size-4" /> Supprimer
               </Button>
