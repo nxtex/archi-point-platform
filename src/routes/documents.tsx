@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, FileArchive, FilePlus2, FolderOpen, Trash2 } from "lucide-react";
+import { Construction, Download, FileArchive, FilePlus2, FolderOpen, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/documents")({
     ],
     links: [{ rel: "canonical", href: "/documents" }],
   }),
-  component: Page,
+  component: DocumentsPage,
 });
 
 const CATEGORIES: DocumentEntry["category"][] = [
@@ -58,6 +58,25 @@ function humanSize(bytes: number) {
 }
 
 function Page() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="max-w-lg rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Construction className="size-7" />
+        </div>
+        <p className="text-[0.65rem] uppercase tracking-[0.22em] text-muted-foreground">Documents</p>
+        <h1 className="mt-2 text-2xl font-semibold">Module en construction</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          Le dossier est bien classé, mais l’armoire n’est pas encore montée. 📐
+          <br />
+          On finalise les plans avant d’y ranger vos documents.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function DocumentsPage {
   const { data: documents } = useDocuments();
   const { data: employees } = useEmployees();
   const { data: projects } = useProjects();
