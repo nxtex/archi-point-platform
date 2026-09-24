@@ -107,6 +107,7 @@ export interface Task {
   title: string;
   column: "todo" | "doing" | "review" | "done";
   priority: "basse" | "normale" | "haute" | "critique";
+  progress: number;
   /** Identifiants canoniques utilisés par le backend. */
   assigneeId?: string | null;
   projectId?: string | null;
