@@ -61,7 +61,7 @@ export function TaskDialog({
 
   useEffect(() => {
     if (!open) return;
-    const base = task ? { ...task } : { ...blank(), project: defaultProject ?? "" };
+    const base = task ? { ...task } : { ...blank(), project: projects?.find((p) => p.id === defaultProject)?.name ?? "", projectId: defaultProject ?? null };
     setForm(base);
     setTags(base.tags.join(", "));
   }, [open, task, defaultProject]);
@@ -156,7 +156,7 @@ export function TaskDialog({
           <div className="space-y-2">
             <Label>Responsable</Label>
             <Select
-              value={form.assignee}
+              value={form.assigneeId ?? ""}
               onValueChange={(v) => {
                 const emp = (employees ?? []).find((e) => `${e.firstName} ${e.lastName}` === v);
                 setForm((prev) => ({ ...prev, assignee: v, assigneePhoto: emp?.photo ?? prev.assigneePhoto }));
@@ -177,13 +177,13 @@ export function TaskDialog({
 
           <div className="space-y-2">
             <Label>Projet</Label>
-            <Select value={form.project} onValueChange={(v) => set("project", v)}>
+            <Select value={form.projectId ?? ""} onValueChange={(v) => { const p = (projects ?? []).find((item) => item.id === v); setForm((prev) => ({ ...prev, projectId: v, project: p?.name ?? "" })); }}>
               <SelectTrigger>
                 <SelectValue placeholder="Rattacher à un projet" />
               </SelectTrigger>
               <SelectContent>
                 {(projects ?? []).map((p) => (
-                  <SelectItem key={p.id} value={p.name}>
+                  <SelectItem key={p.id} value={p.id}>
                     {p.code} · {p.name}
                   </SelectItem>
                 ))}
