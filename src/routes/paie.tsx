@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Coins, FileSpreadsheet, FileText, Timer, TrendingUp, Users } from "lucide-react";
+import { Construction, Coins, FileSpreadsheet, FileText, Timer, TrendingUp, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/paie")({
     ],
     links: [{ rel: "canonical", href: "/paie" }],
   }),
-  component: Page,
+  component: PayrollPage,
 });
 
 function monthOptions() {
@@ -45,6 +45,25 @@ function monthOptions() {
 }
 
 function Page() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="max-w-lg rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Construction className="size-7" />
+        </div>
+        <p className="text-[0.65rem] uppercase tracking-[0.22em] text-muted-foreground">Paie</p>
+        <h1 className="mt-2 text-2xl font-semibold">Module en construction</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          Les fondations sont posées, mais le chantier n’est pas encore livré. 🏗️
+          <br />
+          On termine les plans de paie avant de vous ouvrir les portes.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PayrollPage() {
   const months = useMemo(monthOptions, []);
   const [month, setMonth] = useState(months[0]!.value);
   const [query, setQuery] = useState("");
