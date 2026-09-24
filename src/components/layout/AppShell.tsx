@@ -119,6 +119,7 @@ function NavLinks({
 }: {
   collapsed: boolean;
   onNavigate?: () => void;
+  onConstruction?: (label: string) => void;
   can: (permission: string) => boolean;
   canSee: (module: ModuleKey) => boolean;
 }) {
@@ -143,7 +144,7 @@ function NavLinks({
                   <button
                     type="button"
                     onClick={() => {
-                      setConstructionModule(item.label);
+                      onConstruction?.(item.label);
                       onNavigate?.();
                     }}
                     className={cn(
@@ -218,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-6">
-          <NavLinks collapsed={collapsed} can={can} canSee={canSee} />
+          <NavLinks collapsed={collapsed} onConstruction={setConstructionModule} can={can} canSee={canSee} />
         </div>
         <div className="border-t border-sidebar-border p-3">
           <button
@@ -255,7 +256,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </SheetClose>
                   </div>
                   <div className="flex-1 overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
-                    <NavLinks collapsed={false} onNavigate={() => setMobileOpen(false)} can={can} canSee={canSee} />
+                    <NavLinks
+                      collapsed={false}
+                      onNavigate={() => setMobileOpen(false)}
+                      onConstruction={setConstructionModule}
+                      can={can}
+                      canSee={canSee}
+                    />
                     <div className="h-6" />
                   </div>
                 </SheetContent>
