@@ -1,6 +1,6 @@
 import "leaflet/dist/leaflet.css";
 
-import { Circle, MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
 
 export interface SiteMapPoint {
   id: string;
@@ -51,9 +51,18 @@ export default function SiteMap({
         </Circle>
       ))}
       {position && (
-        <Marker position={[position.lat, position.lng]}>
+        <CircleMarker
+          center={[position.lat, position.lng]}
+          radius={9}
+          pathOptions={{
+            color: "#ffffff",
+            fillColor: "#2563eb",
+            fillOpacity: 1,
+            weight: 3,
+          }}
+        >
           <Popup>Votre position estimée</Popup>
-        </Marker>
+        </CircleMarker>
       )}
     </MapContainer>
   );
