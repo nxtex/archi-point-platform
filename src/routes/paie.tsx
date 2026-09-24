@@ -32,7 +32,7 @@ export const Route = createFileRoute("/paie")({
     ],
     links: [{ rel: "canonical", href: "/paie" }],
   }),
-  component: PayrollPage,
+  component: Page,
 });
 
 function monthOptions() {
@@ -63,7 +63,7 @@ function Page() {
   );
 }
 
-function PayrollPage() {
+function PayrollPageLegacy() {
   const months = useMemo(monthOptions, []);
   const [month, setMonth] = useState(months[0]!.value);
   const [query, setQuery] = useState("");
