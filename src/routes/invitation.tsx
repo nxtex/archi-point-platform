@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, ImagePlus, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { serverTimestamp, doc, setDoc } from "firebase/firestore";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { getDoc, serverTimestamp, doc, setDoc } from "firebase/firestore";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ function InvitationPage() {
   }, []);
 
   const status = invitation ? invitationStatus(invitation) : null;
-  const usable = status === "en attente";
+  const usable = status === "en attente" || status === "acceptée";
 
   function selectPhoto(file: File | undefined) {
     if (!file) return;
@@ -56,9 +56,28 @@ function InvitationPage() {
     setBusy(true);
     try {
       const { auth, db } = requireFirebase();
-      const credential = await createUserWithEmailAndPassword(auth, invitation.email, password);
+      let credential;
+      try {
+        credential = await createUserWithEmailAndPassword(auth, invitation.email, password);
+      } catch (error) {
+        const createCode = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
+        if (createCode !== "auth/email-already-in-use") throw error;
+        credential = await signInWithEmailAndPassword(auth, invitation.email, password);
+      }
+
       const name = displayName.trim() || invitation.employeeName;
-      const accepted = await acceptFirebaseInvitation(invitation.token, credential.user.uid);
+      const existingProfile = await getDoc(doc(db, "users", credential.user.uid));
+      if (existingProfile.exists()) {
+        throw new Error("Ce compte possède déjà un profil ArchiPoint. Utilisez la page de connexion.");
+      }
+
+      let accepted = invitation;
+      if (invitationStatus(invitation) === "en attente") {
+        accepted = await acceptFirebaseInvitation(invitation.token, credential.user.uid);
+      } else if (invitation.acceptedUid && invitation.acceptedUid !== credential.user.uid) {
+        throw new Error("Cette invitation a déjà été utilisée par un autre compte.");
+      }
+
       const userRef = doc(db, "users", credential.user.uid);
       await setDoc(userRef, { uid: credential.user.uid, email: accepted.email, displayName: name, photoURL: null, organizationId: accepted.organizationId, employeeId: accepted.employeeId || null, role: accepted.role, invitationId: accepted.token, phone: phone.trim(), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       let photoURL: string | null = null;
@@ -66,10 +85,10 @@ function InvitationPage() {
       await updateProfile(credential.user, { displayName: name, photoURL });
       if (photoURL) await setDoc(userRef, { photoURL, updatedAt: serverTimestamp() }, { merge: true });
       toast.success("Compte créé", { description: `Bienvenue ${name}.` });
-      window.location.replace("/");
+      window.location.href = "/";
     } catch (error) {
       const code = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
-      const message = code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "Cette invitation ne peut plus être utilisée. Vérifiez qu'elle est encore valide." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
+      const message = code === "auth/invalid-credential" ? "Le compte existe déjà, mais le mot de passe saisi est incorrect. Utilisez le mot de passe défini lors de la première tentative ou réinitialisez-le." : code === "auth/email-already-in-use" ? "Cette adresse e-mail est déjà utilisée." : code === "auth/weak-password" ? "Le mot de passe choisi est trop faible." : code === "permission-denied" ? "La création du profil a été refusée par Firestore. Vérifiez que l'invitation est valide puis réessayez." : error instanceof Error && error.message ? error.message : "Impossible de créer le compte. Vérifiez le lien d'invitation et réessayez.";
       toast.error(message);
     } finally { setBusy(false); }
   }
