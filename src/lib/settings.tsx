@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { DEFAULT_SETTINGS, type AppSettings } from "@/data/types";
+import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
+import { readSession } from "@/lib/auth";
+import { listSettings, saveSettingsRemote } from "@/lib/firestoreData";
 
 const KEY = "archipoint.settings.v1";
 
@@ -25,7 +28,16 @@ export function readSettings(): AppSettings {
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
-  useEffect(() => setSettings(readSettings()), []);
+  useEffect(() => {
+    let active = true;
+    const session = readSession();
+    if (firebaseConfigured && session?.organizationId) {
+      void listSettings(requireFirebase().db, session.organizationId).then((remote) => {
+        if (active) setSettings(remote ? { ...DEFAULT_SETTINGS, ...remote } : readSettings());
+      });
+    } else setSettings(readSettings());
+    return () => { active = false; };
+  }, []);
 
   const persist = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -39,7 +51,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SettingsState>(
     () => ({
       settings,
-      update: (patch) => persist({ ...settings, ...patch }),
+      update: (patch) => { const next = { ...settings, ...patch }; persist(next); const session = readSession(); if (firebaseConfigured && session?.organizationId && session.uid) void saveSettingsRemote(requireFirebase().db, session.organizationId, next, session.uid); },
       reset: () => persist(DEFAULT_SETTINGS),
     }),
     [settings, persist],
