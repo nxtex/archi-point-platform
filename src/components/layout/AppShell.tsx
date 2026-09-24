@@ -142,10 +142,8 @@ function NavLinks({
               <li key={item.to}>
                 <Link
                   to={item.to}
-                  onClick={(event) => {
-                    if (item.construction) {
-                      setConstructionModule(item.label);
-                    }
+                  onClick={() => {
+                    if (item.construction) setConstructionModule(item.label);
                     onNavigate?.();
                   }}
                   activeOptions={{ exact: item.to === "/" }}
@@ -161,28 +159,6 @@ function NavLinks({
                   <item.icon className="size-4 shrink-0" />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </Link>
-                  >
-                    <item.icon className="size-4 shrink-0" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </button>
-                ) : (
-                <Link
-                  to={item.to}
-                  onClick={onNavigate}
-                  activeOptions={{ exact: item.to === "/" }}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                    collapsed && "justify-center px-0",
-                  )}
-                  activeProps={{
-                    className:
-                      "bg-primary-soft text-primary font-medium ring-1 ring-primary/15 hover:bg-primary-soft hover:text-primary",
-                  }}
-                >
-                  <item.icon className="size-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </Link>
-                )}
               </li>
             ))}
           </ul>
