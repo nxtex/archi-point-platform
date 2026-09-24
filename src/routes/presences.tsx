@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import SiteMap from "@/components/map/SiteMap";
 import { useEmployees, useSites } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
@@ -35,6 +36,8 @@ function AttendancePage() {
   const [mode, setMode] = useState<PresenceMode>("site");
   const [mobileSite, setMobileSite] = useState("");
   const [comment, setComment] = useState("");
+  const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
   const date = today();
   const qc = useQueryClient();
   const selectedEmployee = collaborators.find((item) => item.id === employeeId) ?? (user?.employeeId ? collaborators.find((item) => item.id === user.employeeId) : undefined);
@@ -86,10 +89,34 @@ function AttendancePage() {
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const saveDraft = () => { if (!draft || !user) return; const site = sites.find((item) => item.id === draft.fixedSiteId); savePolicy.mutate({ ...draft, fixedSiteName: site?.name ?? null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
   const stats = { present: records.filter((record) => record.date === date && record.state === "present").length, absent: records.filter((record) => record.date === date && record.state === "absent").length, leave: records.filter((record) => record.date === date && record.state === "leave").length, refused: records.filter((record) => record.date === date && record.state === "refused").length };
+  const mapPoints = sites.filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng)).map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng, radius: site.radius }));
+  const activeSite = activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : sites.find((site) => site.id === effective.fixedSiteId);
+  const mapActive = activeSite && Number.isFinite(activeSite.lat) && Number.isFinite(activeSite.lng)
+    ? { id: activeSite.id, name: activeSite.name, city: activeSite.city, lat: activeSite.lat, lng: activeSite.lng, radius: activeSite.radius }
+    : mapPoints[0] ?? null;
+  const locateForMap = () => {
+    if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { setMapPosition({ lat: coords.latitude, lng: coords.longitude }); setLocating(false); },
+      () => { setLocating(false); toast.error("Impossible de récupérer votre position. Autorisez la localisation puis réessayez."); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  };
 
   return <div className="space-y-8">
     <PageHeader eyebrow="Ressources humaines" title="Présences" description="Un espace simple pour pointer, suivre les journées et gérer les règles de présence." />
     {manager && <Panel title="Collaborateurs" description="Sélectionnez une personne pour gérer sa configuration de présence." bodyClassName="p-0"><div className="divide-y divide-border">{loadingEmployees ? <div className="p-5"><TableSkeleton rows={6} cols={3} /></div> : collaborators.length === 0 ? <div className="p-6 text-sm text-muted-foreground">Aucun collaborateur disponible.</div> : collaborators.map((item) => { const p = policies.find((entry) => entry.employeeId === item.id); return <div key={item.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{item.firstName} {item.lastName}</p><p className="text-xs text-muted-foreground">{p ? (p.workMode === "mobile" ? "Mobile" : p.fixedSiteName || "Chantier fixe") : "Configuration à définir"}</p></div><Button variant="outline" onClick={() => openPolicyEditor(item.id)}><Settings2 className="size-4" />Gérer</Button></div>; })}</div></Panel>}
+
+    {!excludedFromPunch && <Panel title="Carte de pointage" description={mapActive ? `${mapActive.name} · zone de pointage ${Math.round(mapActive.radius)} m` : "Aucun chantier géolocalisé disponible."}>
+      {mapActive ? <div className="overflow-hidden rounded-xl border border-border">
+        <SiteMap points={mapPoints} active={mapActive} position={mapPosition} />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface p-3">
+          <span className="text-xs text-muted-foreground">{mapPosition ? "Votre position est affichée." : "La carte affiche les chantiers et leur zone de pointage."}</span>
+          <Button variant="outline" size="sm" onClick={locateForMap} disabled={locating}><MapPin className="size-4" />{locating ? "Localisation…" : "Afficher ma position"}</Button>
+        </div>
+      </div> : <div className="flex h-[420px] items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 text-sm text-muted-foreground">Aucun chantier avec coordonnées GPS.</div>}
+    </Panel>}
 
     {!excludedFromPunch && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><KpiCard label="Présences aujourd'hui" value={stats.present} icon={CheckCircle2} loading={loadingRecords} /><KpiCard label="Absences" value={stats.absent} icon={CircleSlash2} loading={loadingRecords} /><KpiCard label="Congés" value={stats.leave} icon={ShieldCheck} loading={loadingRecords} /><KpiCard label="Refus" value={stats.refused} icon={AlertTriangle} loading={loadingRecords} /></div>}
 
