@@ -140,17 +140,27 @@ function NavLinks({
           <ul className="space-y-0.5">
             {group.items.map((item) => (
               <li key={item.to}>
-                {item.construction ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onConstruction?.(item.label);
-                      onNavigate?.();
-                    }}
-                    className={cn(
-                      "group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                      collapsed && "justify-center px-0",
-                    )}
+                <Link
+                  to={item.to}
+                  onClick={(event) => {
+                    if (item.construction) {
+                      setConstructionModule(item.label);
+                    }
+                    onNavigate?.();
+                  }}
+                  activeOptions={{ exact: item.to === "/" }}
+                  className={cn(
+                    "group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    collapsed && "justify-center px-0",
+                  )}
+                  activeProps={{
+                    className:
+                      "bg-primary-soft text-primary font-medium ring-1 ring-primary/15 hover:bg-primary-soft hover:text-primary",
+                  }}
+                >
+                  <item.icon className="size-4 shrink-0" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </Link>
                   >
                     <item.icon className="size-4 shrink-0" />
                     {!collapsed && <span className="truncate">{item.label}</span>}
