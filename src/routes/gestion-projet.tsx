@@ -159,7 +159,7 @@ function Page() {
                         <Button variant="ghost" size="sm" onClick={() => editProject(project)}>
                           <Pencil className="size-3.5" /> Modifier
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => createTask(project.name)}>
+                        <Button variant="outline" size="sm" onClick={() => createTask(project.id)}>
                           <Plus className="size-3.5" /> Ajouter une tâche
                         </Button>
                       </div>
@@ -278,7 +278,7 @@ function Page() {
         open={taskOpen}
         onOpenChange={(open) => {
           setTaskOpen(open);
-          if (!open) setDefaultProject(undefined);
+          if (!open) { setDefaultProject(undefined); setEditingTask(null); }
         }}
         defaultProject={defaultProject}
       />
