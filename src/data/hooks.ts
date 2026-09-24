@@ -483,4 +483,4 @@ export function useDashboard() {
     enabled: !!session,
   });
 }
-export function useProject(id: string) { return useQuery({ queryKey: ["project", id, orgId()], queryFn: async () => useRemoteData() && orgId() ? (await listProjects(requireFirebase().db, orgId()!)).find((p) => p.id === id) ?? null : overlay(getDataset().projects, getOverrides().projects).find((p) => p.id === id) ?? null }) }); }
+export function useProject(id: string) { return useQuery({ queryKey: ["project", id, orgId()], queryFn: async () => useRemoteData() && orgId() ? (await listProjects(requireFirebase().db, orgId()!)).find((p) => p.id === id) ?? null : overlay(getDataset().projects, getOverrides().projects).find((p) => p.id === id) ?? null }); }
