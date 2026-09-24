@@ -74,7 +74,25 @@ function AttendancePage() {
     };
     if (activeMode === "telework" || activeMode === "no_geolocation") return write();
     if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
-    navigator.geolocation.getCurrentPosition((position) => write(position.coords), () => toast.error("Impossible de récupérer votre position. Autorisez la localisation puis réessayez."), { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    let attempts = 0;
+    const tryPunchLocation = () => {
+      attempts += 1;
+      navigator.geolocation.getCurrentPosition(
+        (position) => write(position.coords),
+        (error) => {
+          if (attempts < 3 && (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT)) {
+            window.setTimeout(tryPunchLocation, 1200);
+            return;
+          }
+          const message = error.code === error.PERMISSION_DENIED
+            ? "Localisation refusée. Autorisez la localisation pour Safari dans les réglages de l’iPhone."
+            : "La position GPS n’est pas disponible. Activez la localisation précise puis réessayez.";
+          toast.error(message);
+        },
+        { enableHighAccuracy: attempts > 1, timeout: 20000, maximumAge: attempts === 1 ? 30000 : 0 },
+      );
+    };
+    tryPunchLocation();
   };
 
   const mark = async (state: "absent" | "leave") => {
@@ -97,11 +115,30 @@ function AttendancePage() {
   const locateForMap = () => {
     if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setMapPosition({ lat: coords.latitude, lng: coords.longitude }); setLocating(false); },
-      () => { setLocating(false); toast.error("Impossible de récupérer votre position. Autorisez la localisation puis réessayez."); },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-    );
+    let attempts = 0;
+    const tryLocate = () => {
+      attempts += 1;
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          setMapPosition({ lat: coords.latitude, lng: coords.longitude });
+          setLocating(false);
+          toast.success("Position récupérée.");
+        },
+        (error) => {
+          if (attempts < 3 && (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT)) {
+            window.setTimeout(tryLocate, 1200);
+            return;
+          }
+          setLocating(false);
+          const message = error.code === error.PERMISSION_DENIED
+            ? "Localisation refusée. Autorisez la localisation pour Safari dans les réglages de l’iPhone."
+            : "La position GPS n’est pas encore disponible. Activez la localisation précise puis réessayez.";
+          toast.error(message);
+        },
+        { enableHighAccuracy: attempts > 1, timeout: 20000, maximumAge: attempts === 1 ? 30000 : 0 },
+      );
+    };
+    tryLocate();
   };
 
   return <div className="space-y-8">
