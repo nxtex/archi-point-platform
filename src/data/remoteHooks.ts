@@ -14,7 +14,7 @@ export function useRemoteEvents() { const session = readSession(); const canMana
 
 export function useSaveRemoteProject() { const qc = useQueryClient(); return useMutation({ mutationFn: (x: Project) => saveProject(requireFirebase().db, orgId()!, x), onSuccess: () => qc.invalidateQueries({ queryKey: ["remote-projects"] }) }); }
 export function useSaveRemoteSite() { const qc = useQueryClient(); return useMutation({ mutationFn: (x: Site) => saveSite(requireFirebase().db, orgId()!, x), onSuccess: () => qc.invalidateQueries({ queryKey: ["remote-sites"] }) }); }
-export function useSaveRemoteTask() { const qc = useQueryClient(); return useMutation({ mutationFn: (x: Task) => saveTask(requireFirebase().db, orgId()!, x), onSuccess: () => qc.invalidateQueries({ queryKey: ["remote-tasks"] }) }); }
+export function useSaveRemoteTask() { const qc = useQueryClient(); return useMutation({ mutationFn: (x: Task) => saveTask(requireFirebase().db, orgId()!, x, readSession()?.uid ?? ""), onSuccess: () => qc.invalidateQueries({ queryKey: ["remote-tasks"] }) }); }
 export function useSaveRemoteEvent() { const qc = useQueryClient(); return useMutation({ mutationFn: (x: CalendarEvent) => saveEventRemote(requireFirebase().db, orgId()!, x), onSuccess: () => qc.invalidateQueries({ queryKey: ["remote-events"] }) }); }
 
 export function useDeleteRemoteProject() { const qc = useQueryClient(); return useMutation({ mutationFn: (id: string) => deleteProject(requireFirebase().db, id), onSuccess: () => qc.invalidateQueries({ queryKey: ["remote-projects"] }) }); }
