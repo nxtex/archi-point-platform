@@ -16,6 +16,7 @@ export interface FirebaseInvitation {
   createdAt: Date;
   expiresAt: Date;
   acceptedAt: Date | null;
+  acceptedUid: string | null;
   revokedAt: Date | null;
 }
 
@@ -34,6 +35,7 @@ function toInvitation(snapshot: QueryDocumentSnapshot<DocumentData>): FirebaseIn
     createdAt: data.createdAt?.toDate?.() ?? new Date(0),
     expiresAt: data.expiresAt?.toDate?.() ?? new Date(0),
     acceptedAt: data.acceptedAt?.toDate?.() ?? null,
+    acceptedUid: typeof data.acceptedUid === "string" ? data.acceptedUid : null,
     revokedAt: data.revokedAt?.toDate?.() ?? null,
   };
 }
@@ -103,7 +105,7 @@ export async function acceptFirebaseInvitation(token: string, uid: string): Prom
   const invitation = toInvitation(snapshot as QueryDocumentSnapshot<DocumentData>);
   if (invitationStatus(invitation) !== "en attente") throw new Error("Cette invitation n'est plus utilisable.");
   await updateDoc(ref, { acceptedAt: serverTimestamp(), acceptedUid: uid });
-  const accepted = { ...invitation, acceptedAt: new Date() };
+  const accepted = { ...invitation, acceptedAt: new Date(), acceptedUid: uid };
   invitationCache.set(token, accepted);
   return accepted;
 }
@@ -142,7 +144,7 @@ export function invitationFromLink(params: URLSearchParams): FirebaseInvitation 
   // the public signup page and must never be trusted from the URL. The real
   // Firestore invitation supplies it after Firebase Authentication succeeds.
   if (!token || !employeeName || !email || !role || !employeeId) return null;
-  return { token, employeeId, employeeName, email, role, organizationId, invitedBy: "", createdAt: new Date(), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), acceptedAt: null, revokedAt: null };
+  return { token, employeeId, employeeName, email, role, organizationId, invitedBy: "", createdAt: new Date(), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), acceptedAt: null, acceptedUid: null, revokedAt: null };
 }
 
 export function toLegacyInvitation(invitation: FirebaseInvitation): Invitation {
