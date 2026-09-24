@@ -57,6 +57,7 @@ function Page() {
   const taskRows = tasks ?? [];
   const employeeRows = employees ?? [];
 
+  const taskProgress = (task: Task) => task.column === "done" ? 100 : task.column === "review" ? 90 : task.column === "doing" ? 50 : 0;
   const openTasks = useMemo(() => taskRows.filter((task) => task.column !== "done"), [taskRows]);
   const dueSoon = useMemo(
     () => openTasks.filter((task) => {
@@ -216,6 +217,10 @@ function Page() {
                       {task.project || "Sans projet"} · {task.assignee || "Sans responsable"} · {formatDue(task.dueAt)}
                     </p>
                   </div>
+                  <div className="w-28">
+                    <div className="mb-1 flex justify-between text-[10px] text-muted-foreground"><span>Avancement</span><span>{taskProgress(task)}%</span></div>
+                    <Progress value={taskProgress(task)} />
+                  </div>
                   <PriorityTag priority={task.priority} />
                   <Button variant="ghost" size="sm" onClick={() => editTask(task)}>Modifier</Button>
                 </div>
@@ -239,7 +244,7 @@ function Page() {
                       <p className="truncate text-sm font-medium">{task.title}</p>
                       <p className="text-xs text-muted-foreground">{task.project || "Sans projet"} · {formatDue(task.dueAt)}</p>
                     </div>
-                    {days < 0 ? <AlertTriangle className="size-4 text-amber-600" /> : <CheckCircle2 className="size-4 text-emerald-600" />}
+                    <span className="text-xs font-medium tabular-nums">{taskProgress(task)}%</span>
                   </div>
                 );
               })
