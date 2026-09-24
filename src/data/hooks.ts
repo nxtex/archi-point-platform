@@ -175,7 +175,7 @@ export function useAlerts() {
     enabled: !!session,
   });
 }
-export function useAudit() { const session = readSession(); return useQuery({ queryKey: ["audit", orgId()], queryFn: async () => useRemoteData() && session?.organizationId && dataScope(session.role) === "all" ? (await listAuditLogs(requireFirebase().db, session.organizationId)).map((a) => ({ id: String(a.id), user: String(a.user ?? a.actorUid ?? ""), action: String(a.action ?? "modification"), entity: String(a.entity ?? ""), field: String(a.field ?? ""), before: String(a.before ?? ""), after: String(a.after ?? ""), at: String(a.at ?? ""), ip: String(a.ip ?? "—") })) : getDataset().audit }) }
+export function useAudit() { const session = readSession(); return useQuery({ queryKey: ["audit", orgId()], queryFn: async () => useRemoteData() && session?.organizationId && session.role === "Direction" ? (await listAuditLogs(requireFirebase().db, session.organizationId)).map((a) => ({ id: String(a.id), user: String(a.user ?? a.actorUid ?? ""), action: String(a.action ?? "modification"), entity: String(a.entity ?? ""), field: String(a.field ?? ""), before: String(a.before ?? ""), after: String(a.after ?? ""), at: String(a.at ?? ""), ip: String(a.ip ?? "—") })) : getDataset().audit }) }
 export function useEvents() { const session = readSession(); const canManage = !!session && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role); return useQuery({ queryKey: ["events", orgId(), session?.uid], queryFn: async () => useRemoteData() ? listEvents(requireFirebase().db, orgId()!, session?.uid ?? "", canManage) : (() => { const o = getOverrides(); return overlay(getDataset().events, o.events).filter((e) => !o.removedEvents.includes(e.id)); })() }); }
 export function useSaveEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<CalendarEvent>) => useRemoteData() ? saveEventRemote(requireFirebase().db, orgId()!, next) : commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title)({ next, previous, user }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useDeleteEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ event }: { event: CalendarEvent; user?: string }) => { if (useRemoteData()) { await deleteEventRemote(requireFirebase().db, event.id); return event; } removeEvent(event.id); return event; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
@@ -185,7 +185,7 @@ export function useChangelog(scope?: ChangeScope, entityId?: string) {
   return useQuery({
     queryKey: ["changelog", scope ?? "all", entityId ?? "all", orgId()],
     queryFn: async () => {
-      if (useRemoteData() && session?.organizationId && dataScope(session.role) === "all") {
+      if (useRemoteData() && session?.organizationId && session.role === "Direction") {
         const rows = await listAuditLogs(requireFirebase().db, session.organizationId);
         return rows.map((a) => ({
           id: String(a.id),
