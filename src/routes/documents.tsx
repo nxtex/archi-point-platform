@@ -76,7 +76,7 @@ function Page() {
   );
 }
 
-function DocumentsPage {
+function DocumentsPage() {
   const { data: documents } = useDocuments();
   const { data: employees } = useEmployees();
   const { data: projects } = useProjects();
