@@ -49,8 +49,40 @@ export function useAttendance() {
 }
 export function useAnomalies() { return useQuery({ queryKey: ["anomalies", scopeSuffix()], queryFn: delayed(() => { const settings = readSettings(); const employees = overlay(getDataset().employees, getOverrides().employees); return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees).map((row) => ({ row, computed: computeDay(row, settings) })).filter(({ computed }) => computed.anomaly !== null).slice(0, 60); }, 400) }); }
 export interface SavePayload<T> { next: T; previous?: T | null; user?: string; }
-export function useSaveAttendance() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user, label }: SavePayload<AttendanceRecord> & { label?: string }) => { const computed = recomputeRecord(next, readSettings()); const session = readSession(); if (useRemoteData() && session?.organizationId && session.uid) await saveAttendanceRemote(requireFirebase().db, session.organizationId, computed as unknown as Record<string, unknown>, session.uid); else saveAttendance(computed); const fields = diffFields(previous ?? null, computed); logChange({ scope: "rh", entityId: computed.id, entityLabel: `${label ?? computed.employeeId} · ${computed.date}`, action: previous ? "modification" : "création", user: user ?? "Utilisateur", fields }); resolve(computed); }, 280); }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["attendance"] }); void queryClient.invalidateQueries({ queryKey: ["anomalies"] }); void queryClient.invalidateQueries({ queryKey: ["payroll"] }); void queryClient.invalidateQueries({ queryKey: ["dashboard"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
-export function useImportAttendance() { return useMutation({ mutationFn: async ({ records, user, fileName }: { records: AttendanceRecord[]; user?: string; fileName: string }) => { const settings = readSettings(); const computed = records.map((r) => recomputeRecord(r, settings)); const session = readSession(); if (useRemoteData() && session?.organizationId && session.uid) { for (const record of computed) await saveAttendanceRemote(requireFirebase().db, session.organizationId, record as unknown as Record<string, unknown>, session.uid); } else saveAttendanceBatch(computed); logChange({ scope: "rh", entityId: `import-${Date.now()}`, entityLabel: `Import ${fileName}`, action: "création", user: user ?? "Utilisateur", fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }] }); resolve(records.length); }, 420); }), }); }
+export function useSaveAttendance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ next, previous, user, label }: SavePayload<AttendanceRecord> & { label?: string }) => {
+      const computed = recomputeRecord(next, readSettings());
+      const session = readSession();
+      if (useRemoteData() && session?.organizationId && session.uid) await saveAttendanceRemote(requireFirebase().db, session.organizationId, computed as unknown as Record<string, unknown>, session.uid);
+      else saveAttendance(computed);
+      const fields = diffFields(previous ?? null, computed);
+      logChange({ scope: "rh", entityId: computed.id, entityLabel: `${label ?? computed.employeeId} · ${computed.date}`, action: previous ? "modification" : "création", user: user ?? "Utilisateur", fields });
+      return computed;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+export function useImportAttendance() {
+  return useMutation({
+    mutationFn: async ({ records, user, fileName }: { records: AttendanceRecord[]; user?: string; fileName: string }) => {
+      const computed = records.map((r) => recomputeRecord(r, readSettings()));
+      const session = readSession();
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        for (const record of computed) await saveAttendanceRemote(requireFirebase().db, session.organizationId, record as unknown as Record<string, unknown>, session.uid);
+      } else saveAttendanceBatch(computed);
+      logChange({ scope: "rh", entityId: `import-${Date.now()}`, entityLabel: `Import ${fileName}`, action: "création", user: user ?? "Utilisateur", fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }] });
+      return records.length;
+    },
+  });
+}
 export function usePayroll(month: string) {
   return useQuery({
     queryKey: ["payroll", month, orgId(), scopeSuffix()],
