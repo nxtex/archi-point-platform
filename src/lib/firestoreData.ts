@@ -1,5 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
-import type { CalendarEvent, Employee, LeaveRequest, OrganizationUser, Project, Site, Task } from "@/data/types";
+import type { AppSettings, CalendarEvent, DocumentEntry, Employee, LeaveRequest, OrganizationUser, Project, Site, Task } from "@/data/types";
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
   return { ...(snapshot.data() as T), id: snapshot.id };
@@ -81,6 +81,93 @@ export async function saveLeaveRemote(
 export const deleteLeaveRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "leaveRequests", id);
 
 export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
+
+export async function listDocuments(db: Firestore, organizationId: string): Promise<DocumentEntry[]> {
+  const rows = await listCollection<Record<string, unknown>>(db, "documents", organizationId);
+  return rows.map((data) => ({
+    id: String(data.id),
+    name: String(data.name ?? ""),
+    category: String(data.category ?? "Administratif") as DocumentEntry["category"],
+    linkedTo: String(data.linkedTo ?? "Général"),
+    size: Number(data.size ?? 0),
+    mime: String(data.mime ?? "application/octet-stream"),
+    addedBy: String(data.addedBy ?? data.addedByUid ?? ""),
+    addedAt: String(data.addedAt ?? ""),
+    note: typeof data.note === "string" ? data.note : undefined,
+  }));
+}
+
+export async function saveDocumentRemote(db: Firestore, organizationId: string, item: DocumentEntry, actorUid: string): Promise<DocumentEntry> {
+  const payload = {
+    organizationId,
+    name: item.name,
+    category: item.category,
+    employeeId: null,
+    projectId: null,
+    storagePath: `documents/${organizationId}/${item.id}`,
+    downloadUrl: null,
+    size: item.size,
+    mime: item.mime,
+    addedByUid: actorUid,
+    addedAt: item.addedAt,
+    note: item.note ?? "",
+    linkedTo: item.linkedTo,
+  };
+  await setDoc(doc(db, "documents", item.id), payload, { merge: true });
+  return item;
+}
+
+export const deleteDocumentRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "documents", id);
+
+export async function listSettings(db: Firestore, organizationId: string): Promise<AppSettings | null> {
+  const snap = await getDoc(doc(db, "settings", organizationId));
+  if (!snap.exists()) return null;
+  return snap.data() as AppSettings;
+}
+
+export async function saveSettingsRemote(db: Firestore, organizationId: string, settings: AppSettings, actorUid: string): Promise<void> {
+  await setDoc(doc(db, "settings", organizationId), { ...settings, organizationId, updatedBy: actorUid }, { merge: true });
+}
+
+export async function saveAttendanceRemote(db: Firestore, organizationId: string, record: Record<string, unknown>, actorUid: string): Promise<void> {
+  const employeeId = String(record.employeeId ?? "");
+  const userSnap = await getDocs(query(collection(db, "users"), where("organizationId", "==", organizationId), where("employeeId", "==", employeeId)));
+  const userId = String(record.userId ?? userSnap.docs[0]?.id ?? actorUid);
+  const payload = {
+    organizationId,
+    employeeId,
+    userId,
+    createdByUid: String(record.createdByUid ?? actorUid),
+    date: String(record.date ?? ""),
+    checkIn: record.checkIn ?? null,
+    checkOut: record.checkOut ?? null,
+    mode: String(record.mode ?? "site"),
+    state: String(record.state ?? (record.status === "justified" ? "leave" : record.status === "absent" ? "absent" : "present")),
+    siteId: record.siteId ?? null,
+    siteName: String(record.siteName ?? record.site ?? ""),
+    latitude: record.latitude ?? null,
+    longitude: record.longitude ?? null,
+    accuracy: record.accuracy ?? null,
+    distanceMeters: record.distanceMeters ?? null,
+    geolocationUsed: Boolean(record.geolocationUsed ?? false),
+    authorization: String(record.authorization ?? "standard"),
+    refusalReason: String(record.refusalReason ?? ""),
+    comment: String(record.comment ?? ""),
+    createdAt: record.createdAt ?? new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    updatedBy: actorUid,
+  };
+  await setDoc(doc(db, "attendances", String(record.id)), payload, { merge: true });
+}
+
+export async function listAuditLogs(db: Firestore, organizationId: string): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const snap = await getDocs(query(collection(db, "auditLogs"), where("organizationId", "==", organizationId)));
+  return snap.docs.map((item) => fromDoc<Record<string, unknown>>(item));
+}
+
+export async function saveAuditLog(db: Firestore, organizationId: string, entry: Record<string, unknown>): Promise<void> {
+  await setDoc(doc(collection(db, "auditLogs")), { ...entry, organizationId, actorUid: String(entry.actorUid ?? "") });
+}
 export async function listSites(db: Firestore, organizationId: string): Promise<Site[]> {
   const [siteSnap, employeeSnap] = await Promise.all([
     getDocs(query(collection(db, "sites"), where("organizationId", "==", organizationId))),
