@@ -158,8 +158,13 @@ export function TaskDialog({
             <Select
               value={form.assigneeId ?? ""}
               onValueChange={(v) => {
-                const emp = (employees ?? []).find((e) => `${e.firstName} ${e.lastName}` === v);
-                setForm((prev) => ({ ...prev, assignee: v, assigneePhoto: emp?.photo ?? prev.assigneePhoto }));
+                const emp = (employees ?? []).find((e) => e.id === v);
+                setForm((prev) => ({
+                  ...prev,
+                  assignee: emp ? `${emp.firstName} ${emp.lastName}` : "",
+                  assigneeId: emp?.id ?? null,
+                  assigneePhoto: emp?.photo ?? prev.assigneePhoto,
+                }));
               }}
             >
               <SelectTrigger>
@@ -167,7 +172,7 @@ export function TaskDialog({
               </SelectTrigger>
               <SelectContent>
                 {(employees ?? []).map((e) => (
-                  <SelectItem key={e.id} value={`${e.firstName} ${e.lastName}`}>
+                  <SelectItem key={e.id} value={e.id}>
                     {e.firstName} {e.lastName}
                   </SelectItem>
                 ))}
