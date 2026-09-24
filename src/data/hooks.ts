@@ -185,8 +185,12 @@ export function useDecideLeave() {
       const next = {
         ...leave,
         status,
-        decidedBy: user ?? session?.name,
-        decidedAt: new Date().toISOString(),
+        ...(status === "annulé"
+          ? {}
+          : {
+              decidedBy: user ?? session?.name,
+              decidedAt: new Date().toISOString(),
+            }),
       };
       if (useRemoteData() && session?.organizationId && session.uid) {
         await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid);
