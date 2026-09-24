@@ -186,7 +186,11 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.email == request.auth.token.email && resource.data.acceptedAt == null && resource.data.revokedAt == null && request.resource.data.acceptedAt != null && request.resource.data.acceptedUid == request.auth.uid && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.email == resource.data.email && request.resource.data.employeeId == resource.data.employeeId && request.resource.data.employeeName == resource.data.employeeName && request.resource.data.role == resource.data.role && request.resource.data.invitedBy == resource.data.invitedBy && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.expiresAt == resource.data.expiresAt && request.resource.data.revokedAt == resource.data.revokedAt;
       allow delete: if admin() && sameOrg(resource.data);
     }
-    match /auditLogs/{logId} { allow read: if admin() && resource.data.organizationId == organizationId(); allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.actorUid == request.auth.uid; allow update, delete: if false; }
+    match /auditLogs/{logId} {
+      allow read: if manager() && resource.data.organizationId == organizationId();
+      allow create: if hasUserProfile() && request.resource.data.organizationId == organizationId() && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
     match /employees/{id} {
       allow read: if sameOrg(resource.data);
       allow create: if hrManager() && validEmployee();
