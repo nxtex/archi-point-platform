@@ -100,6 +100,32 @@ function AttendancePage() {
           {leave && <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">Cette journée est couverte par un congé approuvé. Aucun pointage ne sera enregistré.</div>}
           {!current && !leave && modes.length > 0 && <><div className="space-y-2"><Label>Mode</Label><Select value={activeMode} onValueChange={(value) => setMode(value as PresenceMode)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{modes.map((item) => <SelectItem key={item} value={item}>{item === "site" ? "Chantier fixe" : item === "mobile" ? "Mobile" : item === "no_geolocation" ? "Sans géolocalisation" : "Télétravail"}</SelectItem>)}</SelectContent></Select></div>{activeMode === "mobile" && <div className="space-y-2"><Label>Chantier du jour</Label><Select value={mobileSite} onValueChange={setMobileSite}><SelectTrigger><SelectValue placeholder="Choisir un chantier" /></SelectTrigger><SelectContent>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}{site.city ? ` · ${site.city}` : ""}</SelectItem>)}</SelectContent></Select></div>}<div className="space-y-2"><Label>Commentaire</Label><Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Ajouter une précision si nécessaire…" /></div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}><MapPin className="size-4" />Pointer l'arrivée</Button></>}
           {current?.checkIn && !current.checkOut && current.state === "present" && <div className="space-y-4"><div className="rounded-xl border border-border p-4 text-sm">Arrivée <strong>{current.checkIn}</strong>{current.siteName ? ` · ${current.siteName}` : ""}</div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}>Pointer la sortie</Button></div>}
+
+          {!current && !leave && (activeMode === "site" || activeMode === "mobile") && (
+            <div className="rounded-xl border border-border bg-muted/30 p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <MapPin className="size-4" />
+                <div>
+                  <p className="text-sm font-medium">Vérification du lieu</p>
+                  <p className="text-xs text-muted-foreground">Votre position sera vérifiée au moment du pointage.</p>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <p className="text-xs text-muted-foreground">Chantier</p>
+                  <p className="mt-1 text-sm font-medium">{(activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : sites.find((site) => site.id === effective.fixedSiteId))?.name ?? "Non sélectionné"}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <p className="text-xs text-muted-foreground">Rayon autorisé</p>
+                  <p className="mt-1 text-sm font-medium">{Math.round(((activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : sites.find((site) => site.id === effective.fixedSiteId))?.radius ?? 200))} m</p>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <p className="text-xs text-muted-foreground">Contrôle</p>
+                  <p className="mt-1 text-sm font-medium">GPS requis</p>
+                </div>
+              </div>
+            </div>
+          )}
           {current?.checkOut && <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm"><strong>Journée clôturée.</strong> {current.checkIn} → {current.checkOut}{current.siteName ? ` · ${current.siteName}` : ""}</div>}
           {!current && !leave && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
           {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark("absent")}>Déclarer une absence</Button><Button variant="outline" onClick={() => void mark("leave")}>Déclarer un congé</Button></div>}
