@@ -32,6 +32,7 @@ function blank(): Task {
     title: "",
     column: "todo",
     priority: "normale",
+    progress: 0,
     assignee: "",
     assigneePhoto: "",
     dueAt: new Date().toISOString().slice(0, 10),
@@ -139,7 +140,19 @@ export function TaskDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Priorité</Label>
+            <Label>Priorité</Label>          <div className="space-y-2">
+            <Label>Avancement : {form.progress}%</Label>
+            <Input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={form.progress}
+              onChange={(e) => set("progress", Number(e.target.value))}
+            />
+          </div>
+
+
             <Select value={form.priority} onValueChange={(v) => set("priority", v as Task["priority"])}>
               <SelectTrigger>
                 <SelectValue />
