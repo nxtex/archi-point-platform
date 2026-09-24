@@ -81,8 +81,9 @@ export function useSaveAttendance() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ next, previous, user, label }: SavePayload<AttendanceRecord> & { label?: string }) => {
-      const computed = recomputeRecord(next, readSettings());
       const session = readSession();
+      const activeSettings = useRemoteData() && session?.organizationId ? ((await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings()) : readSettings();
+      const computed = recomputeRecord(next, activeSettings);
       if (useRemoteData() && session?.organizationId && session.uid) await saveAttendanceRemote(requireFirebase().db, session.organizationId, computed as unknown as Record<string, unknown>, session.uid);
       else saveAttendance(computed);
       const fields = diffFields(previous ?? null, computed);
@@ -101,8 +102,9 @@ export function useSaveAttendance() {
 export function useImportAttendance() {
   return useMutation({
     mutationFn: async ({ records, user, fileName }: { records: AttendanceRecord[]; user?: string; fileName: string }) => {
-      const computed = records.map((r) => recomputeRecord(r, readSettings()));
       const session = readSession();
+      const activeSettings = useRemoteData() && session?.organizationId ? ((await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings()) : readSettings();
+      const computed = records.map((r) => recomputeRecord(r, activeSettings));
       if (useRemoteData() && session?.organizationId && session.uid) {
         for (const record of computed) await saveAttendanceRemote(requireFirebase().db, session.organizationId, record as unknown as Record<string, unknown>, session.uid);
       } else saveAttendanceBatch(computed);
