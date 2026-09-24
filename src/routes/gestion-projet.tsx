@@ -39,7 +39,7 @@ function formatDue(date: string) {
 
 function projectTasks(project: Project, tasks: Task[]) {
   return tasks
-    .filter((task) => task.project === project.name || project.taskIds.includes(task.id))
+    .filter((task) => task.projectId === project.id || task.project === project.name || project.taskIds.includes(task.id))
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
 }
 
@@ -80,8 +80,15 @@ function Page() {
     [employeeRows, openTasks, projectRows],
   );
 
-  function createTask(project?: string) {
-    setDefaultProject(project);
+  function createTask(projectId?: string) {
+    setEditingTask(null);
+    setDefaultProject(projectId);
+    setTaskOpen(true);
+  }
+
+  function editTask(task: Task) {
+    setEditingTask(task);
+    setDefaultProject(undefined);
     setTaskOpen(true);
   }
 
@@ -209,6 +216,7 @@ function Page() {
                     </p>
                   </div>
                   <PriorityTag priority={task.priority} />
+                  <Button variant="ghost" size="sm" onClick={() => editTask(task)}>Modifier</Button>
                 </div>
               ))
             )}
@@ -275,6 +283,7 @@ function Page() {
       />
 
       <TaskDialog
+        task={editingTask}
         open={taskOpen}
         onOpenChange={(open) => {
           setTaskOpen(open);
