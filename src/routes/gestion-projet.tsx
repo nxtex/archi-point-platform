@@ -48,6 +48,7 @@ function Page() {
   const { data: tasks } = useTasks();
   const { data: employees } = useEmployees();
   const [taskOpen, setTaskOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [defaultProject, setDefaultProject] = useState<string | undefined>();
   const [projectOpen, setProjectOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
