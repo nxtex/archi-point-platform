@@ -47,7 +47,35 @@ export function useAttendance() {
     enabled: !!session,
   });
 }
-export function useAnomalies() { return useQuery({ queryKey: ["anomalies", scopeSuffix()], queryFn: delayed(() => { const settings = readSettings(); const employees = overlay(getDataset().employees, getOverrides().employees); return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees).map((row) => ({ row, computed: computeDay(row, settings) })).filter(({ computed }) => computed.anomaly !== null).slice(0, 60); }, 400) }); }
+export function useAnomalies() {
+  const session = readSession();
+  return useQuery({
+    queryKey: ["anomalies", orgId(), scopeSuffix()],
+    queryFn: async () => {
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        const rows = await listAttendances(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all");
+        const settings = (await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings();
+        return rows.map((r) => {
+          const row: AttendanceRecord = {
+            id: r.id,
+            employeeId: String(r.employeeId ?? ""),
+            date: String(r.date ?? ""),
+            checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
+            checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
+            hours: 0,
+            status: String(r.state ?? "present") === "absent" ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
+            site: String(r.siteName ?? ""),
+            comment: typeof r.comment === "string" ? r.comment : undefined,
+          };
+          return { row, computed: computeDay(row, settings) };
+        }).filter(({ computed }) => computed.anomaly !== null).slice(0, 60);
+      }
+      const settings = readSettings();
+      const employees = overlay(getDataset().employees, getOverrides().employees);
+      return scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees).map((row) => ({ row, computed: computeDay(row, settings) })).filter(({ computed }) => computed.anomaly !== null).slice(0, 60);
+    },
+  });
+}
 export interface SavePayload<T> { next: T; previous?: T | null; user?: string; }
 export function useSaveAttendance() {
   const queryClient = useQueryClient();
