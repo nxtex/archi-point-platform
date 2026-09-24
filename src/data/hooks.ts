@@ -117,8 +117,8 @@ export function usePayroll(month: string) {
   return useQuery({
     queryKey: ["payroll", month, orgId(), scopeSuffix()],
     queryFn: async () => {
-      const settings = readSettings();
       const session = readSession();
+      const settings = useRemoteData() && session?.organizationId ? ((await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings()) : readSettings();
       const employees = useRemoteData() && session?.organizationId
         ? scopeEmployees(await listEmployees(requireFirebase().db, session.organizationId))
         : scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
