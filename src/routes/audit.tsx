@@ -7,7 +7,7 @@ import { matches } from "@/lib/search";
 import { EmptyState, PageHeader, Panel, TableSkeleton } from "@/components/kit";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAudit } from "@/data/hooks";
+import { useChangelog } from "@/data/hooks";
 import { ChangeTimeline } from "@/components/kit/history";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { ChangeScope } from "@/data/store";
@@ -39,7 +39,7 @@ const SCOPES = [
 ] as const;
 
 function Page() {
-  const { data } = useAudit();
+  const { data } = useChangelog();
   const [query, setQuery] = useState("");
   const [user, setUser] = useState("all");
 
@@ -48,10 +48,8 @@ function Page() {
   const rows = useMemo(
     () =>
       (data ?? []).filter((a) => {
-        return (
-          matches(query, a.user, a.action, a.entity, a.field, a.before, a.after) &&
-          (user === "all" || a.user === user)
-        );
+        const fields = a.fields.map((f) => [f.field, f.before, f.after]).flat();
+        return matches(query, a.user, a.action, a.entityLabel, ...fields) && (user === "all" || a.user === user);
       }),
     [data, query, user],
   );
@@ -136,19 +134,20 @@ function Page() {
               <tbody className="divide-y divide-border">
                 {rows.map((a) => (
                   <tr key={a.id} className="transition-colors hover:bg-surface">
-                    <td className="px-5 py-3 tabular-nums text-muted-foreground">
-                      {new Date(a.at).toLocaleString("fr-FR")}
-                    </td>
+                    <td className="px-5 py-3 tabular-nums text-muted-foreground">{new Date(a.at).toLocaleString("fr-FR")}</td>
                     <td className="px-5 py-3">{a.user}</td>
                     <td className="px-5 py-3">{a.action}</td>
-                    <td className="px-5 py-3 text-muted-foreground">
-                      {a.entity} · {a.field}
-                    </td>
+                    <td className="px-5 py-3 text-muted-foreground">{a.entityLabel}</td>
                     <td className="px-5 py-3">
-                      <span className="text-muted-foreground line-through">{a.before}</span>{" "}
-                      <span className="text-primary">→ {a.after}</span>
+                      {a.fields.length ? (
+                        <span>
+                          <span className="text-muted-foreground line-through">{a.fields[0]?.before}</span>{" "}
+                          <span className="text-primary">→ {a.fields[0]?.after}</span>
+                          {a.fields.length > 1 ? " · plusieurs champs" : ""}
+                        </span>
+                      ) : "—"}
                     </td>
-                    <td className="px-5 py-3 tabular-nums text-muted-foreground">{a.ip}</td>
+                    <td className="px-5 py-3 tabular-nums text-muted-foreground">—</td>
                   </tr>
                 ))}
               </tbody>
