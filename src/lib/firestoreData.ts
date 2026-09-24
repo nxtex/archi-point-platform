@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
 import type { CalendarEvent, Employee, LeaveRequest, OrganizationUser, Project, Site, Task } from "@/data/types";
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
@@ -105,7 +105,45 @@ export async function listSites(db: Firestore, organizationId: string): Promise<
     };
   });
 }
-export const listTasks = (db: Firestore, organizationId: string) => listCollection<Task>(db, "tasks", organizationId);
+export async function listTasks(db: Firestore, organizationId: string): Promise<Task[]> {
+  const [taskSnap, employeeSnap, projectSnap] = await Promise.all([
+    getDocs(query(collection(db, "tasks"), where("organizationId", "==", organizationId))),
+    getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
+    getDocs(query(collection(db, "projects"), where("organizationId", "==", organizationId))),
+  ]);
+  const employees = new Map(
+    employeeSnap.docs.map((item) => [item.id, item.data() as Record<string, unknown>]),
+  );
+  const projects = new Map(
+    projectSnap.docs.map((item) => [item.id, item.data() as Record<string, unknown>]),
+  );
+  return taskSnap.docs.map((item) => {
+    const data = item.data() as Task & Record<string, unknown>;
+    const employee = typeof data.assigneeId === "string" ? employees.get(data.assigneeId) : undefined;
+    const project = typeof data.projectId === "string" ? projects.get(data.projectId) : undefined;
+    const assignee =
+      typeof data.assignee === "string" && data.assignee
+        ? data.assignee
+        : employee
+          ? `${String(employee.firstName ?? "")} ${String(employee.lastName ?? "")}`.trim()
+          : "";
+    const projectName =
+      typeof data.project === "string" && data.project
+        ? data.project
+        : project
+          ? String(project.name ?? "")
+          : "";
+    return {
+      ...data,
+      id: item.id,
+      assignee,
+      assigneePhoto: typeof data.assigneePhoto === "string" ? data.assigneePhoto : String(employee?.photo ?? ""),
+      project: projectName,
+      assigneeId: typeof data.assigneeId === "string" ? data.assigneeId : null,
+      projectId: typeof data.projectId === "string" ? data.projectId : null,
+    };
+  });
+}
 export async function listEmployees(db: Firestore, organizationId: string): Promise<Employee[]> {
   const [employeeSnap, siteSnap] = await Promise.all([
     getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
@@ -164,7 +202,39 @@ export async function saveSite(db: Firestore, organizationId: string, item: Site
   await setDoc(doc(db, "sites", id), payload, { merge: true });
   return item;
 }
-export const saveTask = (db: Firestore, organizationId: string, item: Task) => upsertOrganizationDoc(db, "tasks", organizationId, item);
+export async function saveTask(
+  db: Firestore,
+  organizationId: string,
+  item: Task,
+  actorUid: string,
+): Promise<Task> {
+  const [existingSnap, employeeSnap, projectSnap] = await Promise.all([
+    getDoc(doc(db, "tasks", item.id)),
+    getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
+    getDocs(query(collection(db, "projects"), where("organizationId", "==", organizationId))),
+  ]);
+  const employees = employeeSnap.docs.map((entry) => ({ id: entry.id, data: entry.data() as Record<string, unknown> }));
+  const projects = projectSnap.docs.map((entry) => ({ id: entry.id, data: entry.data() as Record<string, unknown> }));
+  const assigneeEntry =
+    item.assigneeId
+      ? employees.find((entry) => entry.id === item.assigneeId)
+      : employees.find((entry) => `${String(entry.data.firstName ?? "")} ${String(entry.data.lastName ?? "")}`.trim() === item.assignee.trim());
+  const projectEntry =
+    item.projectId
+      ? projects.find((entry) => entry.id === item.projectId)
+      : projects.find((entry) => String(entry.data.name ?? "") === item.project.trim());
+  const existing = existingSnap.exists() ? (existingSnap.data() as Record<string, unknown>) : {};
+  const payload = {
+    ...item,
+    organizationId,
+    assigneeId: assigneeEntry?.id ?? null,
+    projectId: projectEntry?.id ?? null,
+    createdByUid: typeof existing.createdByUid === "string" ? existing.createdByUid : (item.createdByUid ?? actorUid),
+    updatedBy: actorUid,
+  };
+  await setDoc(doc(db, "tasks", item.id), payload, { merge: true });
+  return { ...item, assigneeId: payload.assigneeId, projectId: payload.projectId, createdByUid: payload.createdByUid, updatedBy: payload.updatedBy };
+}
 export async function saveEmployeeRemote(db: Firestore, organizationId: string, item: Employee): Promise<Employee> {
   const { id, site, ...data } = item;
   let siteId: string | null = null;
