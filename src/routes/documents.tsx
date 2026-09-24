@@ -40,7 +40,7 @@ export const Route = createFileRoute("/documents")({
     ],
     links: [{ rel: "canonical", href: "/documents" }],
   }),
-  component: DocumentsPage,
+  component: Page,
 });
 
 const CATEGORIES: DocumentEntry["category"][] = [
