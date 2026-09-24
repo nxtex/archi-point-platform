@@ -61,7 +61,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!firebaseConfigured) return; let active = true; let unsubscribe: (() => void) | undefined;
     try { unsubscribe = onAuthStateChanged(requireFirebase().auth, async (firebaseUser) => {
       try { if (!firebaseUser) { currentSession = null; if (active) setUser(null); return; } const next = await profileFor(firebaseUser); currentSession = next; if (active) setUser(next); }
-      catch (error) { console.error("[Firebase Auth] Profile sync failed", error); currentSession = null; if (active) setUser(null); }
+      catch (error) {
+        if (typeof window === "undefined" || window.location.pathname !== "/invitation") {
+          console.error("[Firebase Auth] Profile sync failed", error);
+        }
+        currentSession = null;
+        if (active) setUser(null);
+      }
       finally { if (active) setReady(true); }
     }); } catch (error) { console.error("[Firebase Auth] Firebase initialization failed", error); if (active) setReady(true); }
     return () => { active = false; unsubscribe?.(); };
