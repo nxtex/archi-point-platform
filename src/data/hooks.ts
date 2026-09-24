@@ -180,7 +180,7 @@ export function useAudit() {
     queryKey: ["audit", orgId(), scopeSuffix()],
     queryFn: async () => {
       const session = readSession();
-      if (useRemoteData() && session?.organizationId && session.role === "Direction") {
+      if (useRemoteData() && session?.organizationId && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role)) {
         const rows = await listAuditLogs(requireFirebase().db, session.organizationId);
         return rows
           .map((a) => ({
