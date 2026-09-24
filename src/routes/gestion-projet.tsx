@@ -57,7 +57,7 @@ function Page() {
   const taskRows = tasks ?? [];
   const employeeRows = employees ?? [];
 
-  const taskProgress = (task: Task) => task.column === "done" ? 100 : task.column === "review" ? 90 : task.column === "doing" ? 50 : 0;
+  const taskProgress = (task: Task) => typeof task.progress === "number" ? task.progress : (task.column === "done" ? 100 : task.column === "review" ? 90 : task.column === "doing" ? 50 : 0);
   const openTasks = useMemo(() => taskRows.filter((task) => task.column !== "done"), [taskRows]);
   const dueSoon = useMemo(
     () => openTasks.filter((task) => {
@@ -137,6 +137,7 @@ function Page() {
               projectRows.map((project) => {
                 const relatedTasks = projectTasks(project, taskRows);
                 const nextTask = relatedTasks.find((task) => task.column !== "done");
+                const missionProgress = relatedTasks.length ? Math.round(relatedTasks.reduce((sum, task) => sum + taskProgress(task), 0) / relatedTasks.length) : Math.round(project.globalRate * 100);
                 return (
                   <div key={project.id} className="rounded-xl border border-border p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -151,7 +152,7 @@ function Page() {
                           Chef de projet : {project.manager || "—"} · Mission : {project.currentMission || "—"}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">{Math.round(project.globalRate * 100)} %</span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">{missionProgress} %</span>
                     </div>
                     <Progress value={project.globalRate * 100} className="mt-3" />
                     <div className="mt-3 flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
