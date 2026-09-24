@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   CalendarDays,
+  Construction,
   CalendarOff,
   ChevronsLeft,
   ChevronsRight,
@@ -56,7 +57,7 @@ import { ROLES, useAuth, type Role } from "@/lib/auth";
 import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-type NavItem = { to: string; label: string; icon: typeof Gauge; module: ModuleKey; permission?: string };
+type NavItem = { to: string; label: string; icon: typeof Gauge; module: ModuleKey; permission?: string; construction?: boolean };
 
 const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
@@ -75,7 +76,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
       { to: "/presences", label: "Présences", icon: ClipboardList, module: "presences" },
       { to: "/imports", label: "Import pointages", icon: Upload, module: "imports", permission: "write" },
       { to: "/conges", label: "Congés", icon: CalendarOff, module: "conges" },
-      { to: "/paie", label: "Paie", icon: Coins, module: "paie", permission: "read" },
+      { to: "/paie", label: "Paie", icon: Coins, module: "paie", permission: "read", construction: true },
     ],
   },
   {
@@ -89,7 +90,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: "/projets", label: "Projets", icon: FolderKanban, module: "projets" },
       { to: "/taches", label: "Tâches", icon: KanbanSquare, module: "taches" },
-      { to: "/documents", label: "Documents", icon: FolderOpen, module: "documents" },
+      { to: "/documents", label: "Documents", icon: FolderOpen, module: "documents", construction: true },
     ],
   },
   {
@@ -138,6 +139,22 @@ function NavLinks({
           <ul className="space-y-0.5">
             {group.items.map((item) => (
               <li key={item.to}>
+                {item.construction ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConstructionModule(item.label);
+                      onNavigate?.();
+                    }}
+                    className={cn(
+                      "group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      collapsed && "justify-center px-0",
+                    )}
+                  >
+                    <item.icon className="size-4 shrink-0" />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </button>
+                ) : (
                 <Link
                   to={item.to}
                   onClick={onNavigate}
@@ -154,6 +171,7 @@ function NavLinks({
                   <item.icon className="size-4 shrink-0" />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -167,6 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [constructionModule, setConstructionModule] = useState<string | null>(null);
   const { theme, toggle } = useTheme();
   const { user, setRole, signOut, can, canSee } = useAuth();
   const navigate = useNavigate();
@@ -358,7 +377,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   value={`${group.group} ${item.label}`}
                   onSelect={() => {
                     setPaletteOpen(false);
-                    navigate({ to: item.to });
+                    if (item.construction) {
+                      setConstructionModule(item.label);
+                    } else {
+                      navigate({ to: item.to });
+                    }
                   }}
                 >
                   <item.icon className="size-4" />
@@ -368,6 +391,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             </CommandGroup>
           ))}
         </CommandList>
+      </CommandDialog>
+
+      <CommandDialog open={Boolean(constructionModule)} onOpenChange={(open) => !open && setConstructionModule(null)}>
+        <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+          <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Construction className="size-7" />
+          </div>
+          <p className="text-[0.65rem] uppercase tracking-[0.22em] text-muted-foreground">
+            {constructionModule}
+          </p>
+          <h2 className="mt-2 text-xl font-semibold">Module en construction</h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+            On est encore en train de couler les fondations. 🏗️
+            <br />
+            Le module sera ouvert dès que les plans seront validés, les murs montés et les finitions terminées.
+          </p>
+        </div>
       </CommandDialog>
     </div>
   );
