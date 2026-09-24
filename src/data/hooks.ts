@@ -175,7 +175,41 @@ export function useAlerts() {
     enabled: !!session,
   });
 }
-export function useAudit() { return useQuery({ queryKey: ["audit"], queryFn: delayed(() => getDataset().audit) }); }
+export function useAudit() {
+  return useQuery({
+    queryKey: ["audit", orgId(), scopeSuffix()],
+    queryFn: async () => {
+      const session = readSession();
+      if (useRemoteData() && session?.organizationId && session.role === "Direction") {
+        const rows = await listAuditLogs(requireFirebase().db, session.organizationId);
+        return rows
+          .map((a) => ({
+            id: String(a.id),
+            user: String(a.user ?? a.actorUid ?? ""),
+            action: String(a.action ?? "modification"),
+            entity: String(a.entity ?? ""),
+            field: String(a.field ?? ""),
+            before: String(a.before ?? ""),
+            after: String(a.after ?? ""),
+            at: String(a.at ?? ""),
+            ip: String(a.ip ?? "—"),
+          }))
+          .sort((a, b) => b.at.localeCompare(a.at));
+      }
+      return getChangelog().map((a) => ({
+        id: a.id,
+        user: a.user,
+        action: a.action,
+        entity: a.entityLabel,
+        field: a.fields.map((f) => f.field).join(", "),
+        before: a.fields.map((f) => f.before).join(" | "),
+        after: a.fields.map((f) => f.after).join(" | "),
+        at: a.at,
+        ip: "—",
+      }));
+    },
+  });
+}
 export function useEvents() { const session = readSession(); const canManage = !!session && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role); return useQuery({ queryKey: ["events", orgId(), session?.uid], queryFn: async () => useRemoteData() ? listEvents(requireFirebase().db, orgId()!, session?.uid ?? "", canManage) : (() => { const o = getOverrides(); return overlay(getDataset().events, o.events).filter((e) => !o.removedEvents.includes(e.id)); })() }); }
 export function useSaveEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<CalendarEvent>) => { const saved = useRemoteData() ? saveEventRemote(requireFirebase().db, orgId()!, next) : await commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "evenement", entityId: next.id, entityLabel: next.title, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useDeleteEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ event, user }: { event: CalendarEvent; user?: string }) => { if (useRemoteData()) { await deleteEventRemote(requireFirebase().db, event.id); logChange({ scope: "evenement", entityId: event.id, entityLabel: event.title, action: "suppression", user: user ?? readSession()?.name ?? "Utilisateur", fields: [{ field: "Intitulé", before: event.title, after: "supprimé" }] }); return event; } removeEvent(event.id); return event; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
@@ -198,8 +232,10 @@ export function useChangelog(scope?: ChangeScope, entityId?: string) {
           fields: [{ field: String(a.field ?? ""), before: String(a.before ?? ""), after: String(a.after ?? "") }],
         })).filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at));
       }
-      const seeded: ChangeEntry[] = getDataset().audit.map((a) => ({ id: a.id, scope: SCOPE_FROM_ENTITY[a.entity] ?? "rh", entityId: a.entity.toLowerCase(), entityLabel: `${a.entity} · ${a.action}`, action: a.action === "Création" ? "création" : a.action === "Suppression" ? "suppression" : "modification", user: a.user, at: a.at, fields: [{ field: a.field, before: a.before, after: a.after }] }));
-      return [...getChangelog(), ...seeded].filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at));
+      return getChangelog()
+        .filter((e) => (scope ? e.scope === scope : true))
+        .filter((e) => (entityId ? e.entityId === entityId : true))
+        .sort((a, b) => b.at.localeCompare(a.at));
     },
   });
 }
