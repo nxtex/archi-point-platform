@@ -8,6 +8,9 @@ import type {
   Site,
   Task,
 } from "./types";
+import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
+import { readSession } from "@/lib/auth";
+import { saveAuditLog } from "@/lib/firestoreData";
 
 const KEY = "archipoint.overrides.v2";
 const LOG_KEY = "archipoint.changelog.v1";
@@ -133,5 +136,21 @@ export function logChange(entry: Omit<ChangeEntry, "id" | "at"> & { at?: string 
   if (typeof window === "undefined") return;
   const next: ChangeEntry = { ...entry, id: newId("log"), at: entry.at ?? new Date().toISOString() };
   try { window.localStorage.setItem(LOG_KEY, JSON.stringify([next, ...getChangelog()].slice(0, 400))); } catch { /* stockage indisponible */ }
+  const session = readSession();
+  if (firebaseConfigured && session?.organizationId && session.uid) {
+    void saveAuditLog(requireFirebase().db, session.organizationId, {
+      actorUid: session.uid,
+      user: entry.user ?? session.name ?? "Utilisateur",
+      scope: entry.scope,
+      entityId: entry.entityId,
+      entity: entry.entityLabel,
+      action: entry.action,
+      field: entry.fields.map((f) => f.field).join(", "),
+      before: entry.fields.map((f) => f.before).join(" | "),
+      after: entry.fields.map((f) => f.after).join(" | "),
+      at: next.at,
+      ip: "—",
+    });
+  }
 }
 export function newId(prefix: string) { return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`; }
