@@ -178,7 +178,29 @@ export function useEvents() { const session = readSession(); const canManage = !
 export function useSaveEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<CalendarEvent>) => useRemoteData() ? saveEventRemote(requireFirebase().db, orgId()!, next) : commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title)({ next, previous, user }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useDeleteEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ event }: { event: CalendarEvent; user?: string }) => { if (useRemoteData()) { await deleteEventRemote(requireFirebase().db, event.id); return event; } removeEvent(event.id); return event; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 const SCOPE_FROM_ENTITY: Record<string, ChangeScope> = { "Employé": "employe", "Présence": "rh", Pointages: "rh", "Rôle": "rh", "Paramètres": "rh", Rapport: "rh", "Tâche": "tache", Chantier: "chantier", Projet: "projet" };
-export function useChangelog(scope?: ChangeScope, entityId?: string) { return useQuery({ queryKey: ["changelog", scope ?? "all", entityId ?? "all"], queryFn: delayed<ChangeEntry[]>(() => { const seeded: ChangeEntry[] = getDataset().audit.map((a) => ({ id: a.id, scope: SCOPE_FROM_ENTITY[a.entity] ?? "rh", entityId: a.entity.toLowerCase(), entityLabel: `${a.entity} · ${a.action}`, action: a.action === "Création" ? "création" : a.action === "Suppression" ? "suppression" : "modification", user: a.user, at: a.at, fields: [{ field: a.field, before: a.before, after: a.after }] })); return [...getChangelog(), ...seeded].filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at)); }, 260) }); }
+export function useChangelog(scope?: ChangeScope, entityId?: string) {
+  const session = readSession();
+  return useQuery({
+    queryKey: ["changelog", scope ?? "all", entityId ?? "all", orgId()],
+    queryFn: async () => {
+      if (useRemoteData() && session?.organizationId && dataScope(session.role) === "all") {
+        const rows = await listAuditLogs(requireFirebase().db, session.organizationId);
+        return rows.map((a) => ({
+          id: String(a.id),
+          scope: String(a.scope ?? "rh") as ChangeScope,
+          entityId: String(a.entityId ?? ""),
+          entityLabel: String(a.entity ?? ""),
+          action: String(a.action ?? "modification") as ChangeEntry["action"],
+          user: String(a.user ?? a.actorUid ?? ""),
+          at: String(a.at ?? ""),
+          fields: [{ field: String(a.field ?? ""), before: String(a.before ?? ""), after: String(a.after ?? "") }],
+        })).filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at));
+      }
+      const seeded: ChangeEntry[] = getDataset().audit.map((a) => ({ id: a.id, scope: SCOPE_FROM_ENTITY[a.entity] ?? "rh", entityId: a.entity.toLowerCase(), entityLabel: `${a.entity} · ${a.action}`, action: a.action === "Création" ? "création" : a.action === "Suppression" ? "suppression" : "modification", user: a.user, at: a.at, fields: [{ field: a.field, before: a.before, after: a.after }] }));
+      return [...getChangelog(), ...seeded].filter((e) => (scope ? e.scope === scope : true)).filter((e) => (entityId ? e.entityId === entityId : true)).sort((a, b) => b.at.localeCompare(a.at));
+    },
+  });
+}
 export function usePunches() { return useQuery({ queryKey: ["punches", scopeSuffix()], queryFn: delayed(() => getDataset().punches, 300) }); }
 export function useMonthlySheet() {
   const session = readSession();
