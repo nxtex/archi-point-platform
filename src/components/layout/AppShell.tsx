@@ -46,8 +46,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -114,6 +112,7 @@ const ALL_ITEMS = NAV.flatMap((g) => g.items);
 function NavLinks({
   collapsed,
   onNavigate,
+  onConstruction,
   can,
   canSee,
 }: {
@@ -143,7 +142,7 @@ function NavLinks({
                 <Link
                   to={item.to}
                   onClick={() => {
-                    if (item.construction) setConstructionModule(item.label);
+                    if (item.construction) onConstruction?.(item.label);
                     onNavigate?.();
                   }}
                   activeOptions={{ exact: item.to === "/" }}
