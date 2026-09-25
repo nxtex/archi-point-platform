@@ -262,6 +262,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                       can={can}
                       canSee={canSee}
                     />
+                    <div className="border-t border-sidebar-border pt-3">
+                      <GuideButton collapsed={false} onClick={() => setGuideOpen(true)} />
+                    </div>
                     <div className="h-6" />
                   </div>
                 </SheetContent>
