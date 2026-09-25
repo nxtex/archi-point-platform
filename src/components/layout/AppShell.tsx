@@ -31,6 +31,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/brand/Logo";
+import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import {
   CommandDialog,
   CommandEmpty,
@@ -140,6 +141,7 @@ function NavLinks({
             {group.items.map((item) => (
               <li key={item.to}>
                 <Link
+                  data-guide={item.to === "/" ? "sidebar-dashboard" : item.to === "/presences" ? "sidebar-presences" : item.to === "/chantiers" ? "sidebar-chantiers" : item.to === "/projets" ? "sidebar-projets" : item.to === "/taches" ? "sidebar-taches" : item.to === "/documents" ? "sidebar-documents" : undefined}
                   to={item.to}
                   onClick={() => {
                     if (item.construction) onConstruction?.(item.label);
@@ -172,12 +174,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [constructionModule, setConstructionModule] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const { theme, toggle } = useTheme();
   const { user, setRole, signOut, can, canSee } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const current = ALL_ITEMS.find((i) => (i.to === "/" ? pathname === "/" : pathname.startsWith(i.to)));
+
+  useEffect(() => {
+    if (!user || typeof window === "undefined") return;
+    const key = `archipoint:guide-completed:${user.uid}`;
+    if (window.localStorage.getItem(key) !== "true") {
+      const timer = window.setTimeout(() => setGuideOpen(true), 700);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [user?.uid]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -206,7 +219,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex-1 overflow-y-auto px-3 py-6">
           <NavLinks collapsed={collapsed} onConstruction={setConstructionModule} can={can} canSee={canSee} />
         </div>
-        <div className="border-t border-sidebar-border p-3">
+        <div className="border-t border-sidebar-border p-3 space-y-1">
+          <GuideButton collapsed={collapsed} onClick={() => setGuideOpen(true)} />
           <button
             onClick={() => setCollapsed((v) => !v)}
             className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
@@ -259,6 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
 
               <button
+                data-guide="search"
                 onClick={() => setPaletteOpen(true)}
                 className="ml-4 hidden h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 md:flex"
               >
@@ -282,6 +297,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
               </Button>
               <Link
+                data-guide="notifications"
                 to="/notifications"
                 className="relative inline-flex size-9 items-center justify-center rounded-md text-foreground transition-colors hover:bg-secondary"
                 aria-label="Notifications"
@@ -292,7 +308,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="ml-1 flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 transition-colors hover:border-primary/30">
+                  <button data-guide="profile" className="ml-1 flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 transition-colors hover:border-primary/30">
                     <Avatar className="size-7">
                       <AvatarImage src={user?.photo} alt="" />
                       <AvatarFallback>{(user?.name ?? "AR").slice(0, 2).toUpperCase()}</AvatarFallback>
@@ -336,6 +352,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           ArchiPoint. — plateforme de gestion des présences et des projets · by Archimed
         </footer>
       </div>
+
+      <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
 
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <CommandInput placeholder="Naviguer vers…" />
