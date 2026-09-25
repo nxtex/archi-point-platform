@@ -192,7 +192,7 @@ function AttendancePage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><KpiCard label="Présences aujourd'hui" value={stats.present} icon={CheckCircle2} loading={loadingRecords} /><KpiCard label="Absences" value={stats.absent} icon={CircleSlash2} loading={loadingRecords} /><KpiCard label="Congés" value={stats.leave} icon={ShieldCheck} loading={loadingRecords} /><KpiCard label="Refus" value={stats.refused} icon={AlertTriangle} loading={loadingRecords} /></div>
 
       <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-        <div data-guide="presence-page">
+        <div>
           <Panel title="Pointage du jour" description={selectedEmployee ? `${selectedEmployee.firstName} ${selectedEmployee.lastName} · ${date}` : "Aucun collaborateur sélectionné."}>
             {!selectedEmployee ? (
               <p className="text-sm text-muted-foreground">Sélectionnez un collaborateur dans la liste ci-dessus.</p>
@@ -236,6 +236,7 @@ function AttendancePage() {
           </div>
         </Panel>
       </div>
+    </div>}
 
     {!excludedFromPunch && <Panel title="Historique des présences" description="Données réelles disponibles pour votre périmètre.">{loadingRecords ? <TableSkeleton rows={8} cols={7} /> : records.length === 0 ? <div className="p-2 text-sm text-muted-foreground">Aucun historique disponible.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="px-4 py-3">Date</th><th className="px-4 py-3">Collaborateur</th><th className="px-4 py-3">État</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Mode</th><th className="px-4 py-3">Lieu</th></tr></thead><tbody className="divide-y divide-border">{records.slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0,100).map((record) => { const item = employees.find((e) => e.id === record.employeeId); return <tr key={record.id}><td className="px-4 py-3">{new Date(record.date).toLocaleDateString("fr-FR")}</td><td className="px-4 py-3">{item ? `${item.firstName} ${item.lastName}` : "—"}</td><td className="px-4 py-3">{record.state === "present" ? "Présent" : record.state === "leave" ? "Congé" : record.state === "absent" ? "Absent" : "Refusé"}</td><td className="px-4 py-3">{record.checkIn ?? "—"}</td><td className="px-4 py-3">{record.checkOut ?? "—"}</td><td className="px-4 py-3">{record.mode}</td><td className="px-4 py-3">{record.siteName || "—"}</td></tr>; })}</tbody></table></div>}</Panel>}
     <Panel title="Historique RH"><ChangeTimeline scope="rh" limit={8} emptyHint="Aucune modification RH à afficher." /></Panel>
