@@ -46,6 +46,8 @@ const STEPS: TourStep[] = [
 
 const STORAGE_PREFIX = "archipoint:guide-completed:";
 
+const PRESENCE_TOUR_INDICES = new Set([2, 3, 4, 5, 6, 7]);
+
 function storageKey(uid: string | null | undefined) {
   return uid ? `${STORAGE_PREFIX}${uid}` : STORAGE_PREFIX;
 }
@@ -77,6 +79,15 @@ export function InteractiveGuide({
     }
   }, [forceOpen, onClose, uid]);
 
+  React.useEffect(() => {
+    if (!open || !PRESENCE_TOUR_INDICES.has(index)) return;
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector(STEPS[index].target ?? "");
+      if (el instanceof HTMLElement) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [index, open]);
+
   const finish = React.useCallback(() => {
     if (typeof window !== "undefined") window.localStorage.setItem(storageKey(uid), "true");
     setOpen(false);
@@ -90,11 +101,9 @@ export function InteractiveGuide({
   }, [onClose, uid]);
 
   const changeStep = React.useCallback((nextIndex: number) => {
-    setIndex(nextIndex);
     const nextStep = STEPS[nextIndex] as TourStep & { path?: string };
-    if (nextStep.path) {
-      void navigate({ to: nextStep.path });
-    }
+    setIndex(nextIndex);
+    if (nextStep.path) void navigate({ to: nextStep.path });
   }, [navigate]);
 
   return (
