@@ -37,7 +37,6 @@ function AttendancePage() {
   const [employeeId, setEmployeeId] = useState(user?.employeeId ?? "");
   const [mode, setMode] = useState<PresenceMode>("site");
   const [mobileSite, setMobileSite] = useState("");
-  const [fixedPunchSite, setFixedPunchSite] = useState("");
   const [fixedSite, setFixedSite] = useState("");
   const [comment, setComment] = useState("");
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null);
@@ -51,7 +50,6 @@ function AttendancePage() {
   const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ["presence-records", org, user?.uid, manager], queryFn: () => firebaseConfigured && org && user ? listPresenceRecords(requireFirebase().db, org, user.uid, manager) : Promise.resolve([]), enabled: !!org && !!user });
   const { data: leaves = [] } = useQuery({ queryKey: ["presence-leaves", org, user?.uid, manager], queryFn: () => firebaseConfigured && org && user ? listPresenceLeaveBlocks(requireFirebase().db, org, user.uid, manager) : Promise.resolve([]), enabled: !!org && !!user });
 
-  const ARCHIMED_OFFICE = useMemo(() => ({ id: "archimed-office", name: "Bureau Archimed", city: "Paris", country: "France", image: "", manager: "", team: collaborators.map((item) => item.id), progress: 100, status: "active" as const, priority: "normale" as const, lat: 48.862725, lng: 2.287592, radius: 200, startedAt: "", deliveryAt: "" }), [collaborators]);
   const assignedSites = useMemo(() => sites.filter((site) => selectedEmployee?.id && site.team.includes(selectedEmployee.id)), [selectedEmployee, sites]);
   const fixedSiteOptions = useMemo(() => [ARCHIMED_OFFICE, ...assignedSites], [ARCHIMED_OFFICE, assignedSites]);
 
@@ -126,8 +124,6 @@ function AttendancePage() {
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const saveDraft = () => { if (!draft || !user) return; savePolicy.mutate({ ...draft, fixedSiteId: null, fixedSiteName: null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
   const stats = { present: records.filter((record) => record.date === date && record.state === "present").length, absent: records.filter((record) => record.date === date && record.state === "absent").length, leave: records.filter((record) => record.date === date && record.state === "leave").length, refused: records.filter((record) => record.date === date && record.state === "refused").length };
-  const assignedSites = selectedEmployee ? sites.filter((site) => site.team.includes(selectedEmployee.id)) : [];
-  const fixedPunchOptions = [...assignedSites, ARCHIMED_OFFICE];
   const mapSites = [...sites, ARCHIMED_OFFICE];
   const mapPoints = mapSites.filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng)).map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng, radius: site.radius }));
   const activeSite = activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite);
