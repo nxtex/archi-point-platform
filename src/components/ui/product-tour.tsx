@@ -41,20 +41,24 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
 
   React.useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     const measure = () => {
+      if (cancelled) return;
       setViewport({ w: window.innerWidth, h: window.innerHeight });
       const el = step?.target ? document.querySelector(step.target) as HTMLElement | null : null;
       if (!el) { setRect(null); return; }
       const r = el.getBoundingClientRect();
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
-    const el = step?.target ? document.querySelector(step.target) as HTMLElement | null : null;
-    el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
-    measure();
-    const timer = window.setTimeout(measure, reduce ? 0 : 320);
+    const timer = window.setTimeout(() => {
+      const el = step?.target ? document.querySelector(step.target) as HTMLElement | null : null;
+      el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
+      measure();
+    }, 60);
+    const retry = window.setTimeout(measure, reduce ? 0 : 500);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
-    return () => { window.clearTimeout(timer); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+    return () => { cancelled = true; window.clearTimeout(timer); window.clearTimeout(retry); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
   }, [open, step, reduce, index]);
 
   React.useLayoutEffect(() => {
