@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 
 export type TourPlacement = "top" | "bottom" | "left" | "right" | "auto" | "center";
-export type TourStep = { target?: string; title: string; content: React.ReactNode; placement?: TourPlacement; padding?: number };
+export type TourStep = { target?: string; path?: string; title: string; content: React.ReactNode; placement?: TourPlacement; padding?: number };
 export type TourProps = {
   steps: TourStep[]; open: boolean; onOpenChange?: (open: boolean) => void;
   index?: number; onIndexChange?: (index: number) => void; onFinish?: () => void; onSkip?: () => void;
