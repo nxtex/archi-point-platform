@@ -3,27 +3,33 @@
 import * as React from "react";
 import { HelpCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useNavigate } from "@tanstack/react-router";
 import { Tour, type TourStep } from "@/components/ui/product-tour";
 
 const STEPS: TourStep[] = [
   {
     title: "Bienvenue dans ArchiPoint.",
     content: React.createElement("div", null,
-      React.createElement("p", null, "Bienvenue dans votre cockpit de gestion. Cette visite vous montre les zones essentielles d'ArchiPoint en quelques étapes."),
-      React.createElement("p", { className: "mt-2 text-primary" }, "Astuce : utilisez les flèches ← → ou Entrée pour naviguer.")
+      React.createElement("p", null, "On va parcourir ArchiPoint comme si vous l'utilisiez pour la première fois : où aller, quoi choisir et quelle action effectuer."),
+      React.createElement("p", { className: "mt-2 text-primary" }, "Le bouton « Next » peut vous emmener automatiquement dans la bonne page.")
     ),
     placement: "center",
     padding: 16,
   },
-  { target: "[data-guide='sidebar-dashboard']", title: "Votre cockpit", content: "Le Dashboard rassemble les indicateurs et informations importantes pour piloter votre activité.", placement: "right" },
-  { target: "[data-guide='sidebar-presences']", title: "Présences", content: "Gérez le pointage, les arrivées, les départs et le suivi des journées de travail.", placement: "right" },
-  { target: "[data-guide='sidebar-chantiers']", title: "Chantiers", content: "Retrouvez les informations opérationnelles du terrain et gardez le contexte de chaque chantier.", placement: "right" },
-  { target: "[data-guide='sidebar-projets']", title: "Projets", content: "Structurez les missions, suivez leur avancement et coordonnez les équipes.", placement: "right" },
-  { target: "[data-guide='sidebar-taches']", title: "Tâches", content: "Transformez les objectifs en actions concrètes et suivez ce qui doit être fait.", placement: "right" },
-  { target: "[data-guide='sidebar-documents']", title: "Documents", content: "Centralisez les documents importants pour éviter de chercher l'information partout.", placement: "right" },
-  { target: "[data-guide='search']", title: "Recherche express", content: "Retrouvez rapidement une information. Sur ordinateur, ⌘K ou Ctrl+K ouvre directement la recherche.", placement: "bottom" },
-  { target: "[data-guide='notifications']", title: "Notifications", content: "Les informations qui demandent votre attention sont regroupées ici.", placement: "bottom" },
-  { target: "[data-guide='profile']", title: "Votre espace", content: "Accédez à votre profil et aux paramètres depuis ce menu.", placement: "bottom" },
+  { target: "[data-guide='sidebar-dashboard']", path: "/", title: "Votre cockpit", content: "Le Dashboard est votre point de départ : vous y retrouvez les indicateurs, les alertes et les raccourcis vers les actions importantes.", placement: "right" },
+  { target: "[data-guide='sidebar-presences']", path: "/presences", title: "Présences", content: "Cliquez sur « Next » : ArchiPoint ouvre directement la page Présences et vous positionne sur la zone de pointage.", placement: "right" },
+  { target: "[data-guide='presence-page']", path: "/presences", title: "La page Présences", content: "Ici, vous retrouvez la carte, les statistiques du jour et surtout le bloc « Pointage du jour ». C’est depuis cette zone que vous allez enregistrer votre arrivée ou votre sortie.", placement: "bottom" },
+  { target: "[data-guide='presence-mode']", path: "/presences", title: "1. Choisir le mode", content: "Commencez par choisir le mode de présence : « Chantier fixe », « Mobile », « Sans géolocalisation » ou « Télétravail », selon les options autorisées pour votre compte.", placement: "bottom" },
+  { target: "[data-guide='presence-location']", path: "/presences", title: "2. Choisir le lieu", content: "Pour un pointage sur site, sélectionnez ici le chantier ou le « Bureau Archimed ». Pour le mode mobile, choisissez le chantier du jour.", placement: "bottom" },
+  { target: "[data-guide='presence-map']", path: "/presences", title: "3. Vérifier votre position", content: "La carte vous permet de visualiser le chantier et votre position GPS. ArchiPoint vérifie ensuite que vous êtes dans la zone autorisée avant d'accepter le pointage.", placement: "top" },
+  { target: "[data-guide='presence-punch']", path: "/presences", title: "4. Pointer l’arrivée", content: "Une fois le mode, le lieu et la position prêts, cliquez sur « Pointer l’arrivée ». Votre présence est enregistrée avec l’heure et les informations de localisation disponibles.", placement: "top" },
+  { target: "[data-guide='sidebar-chantiers']", path: "/chantiers", title: "Chantiers", content: "Les chantiers centralisent les informations du terrain : localisation, équipes, avancement et contexte opérationnel.", placement: "right" },
+  { target: "[data-guide='sidebar-projets']", path: "/projets", title: "Projets", content: "Les projets servent à structurer les missions, suivre leur avancement et garder une vision claire des travaux en cours.", placement: "right" },
+  { target: "[data-guide='sidebar-taches']", path: "/taches", title: "Tâches", content: "Les tâches transforment les objectifs en actions concrètes : créez-les, attribuez-les et suivez leur progression.", placement: "right" },
+  { target: "[data-guide='sidebar-documents']", path: "/documents", title: "Documents", content: "Centralisez ici les documents utiles aux équipes pour retrouver rapidement les informations liées aux projets et aux opérations.", placement: "right" },
+  { target: "[data-guide='search']", title: "Recherche express", content: "Retrouvez rapidement une information depuis la barre de recherche. Sur ordinateur, ⌘K ou Ctrl+K l’ouvre directement.", placement: "bottom" },
+  { target: "[data-guide='notifications']", path: "/notifications", title: "Notifications", content: "Les notifications regroupent les informations qui demandent votre attention. Utilisez-les pour ne pas manquer une action importante.", placement: "bottom" },
+  { target: "[data-guide='profile']", title: "Votre espace", content: "Votre profil vous permet d'accéder à vos informations personnelles, tandis que les paramètres regroupent les réglages de votre espace.", placement: "bottom" },
   {
     title: "Vous êtes prêt.",
     content: React.createElement("div", null,
@@ -55,6 +61,7 @@ export function InteractiveGuide({
 }) {
   const [open, setOpen] = React.useState(false);
   const [index, setIndex] = React.useState(0);
+  const navigate = useNavigate();
 
   React.useEffect(() => {
     if (!forceOpen) return;
@@ -82,12 +89,20 @@ export function InteractiveGuide({
     onClose();
   }, [onClose, uid]);
 
+  const changeStep = React.useCallback((nextIndex: number) => {
+    setIndex(nextIndex);
+    const nextStep = STEPS[nextIndex] as TourStep & { path?: string };
+    if (nextStep.path) {
+      void navigate({ to: nextStep.path });
+    }
+  }, [navigate]);
+
   return (
     <Tour
       steps={STEPS}
       open={open}
       index={index}
-      onIndexChange={setIndex}
+      onIndexChange={changeStep}
       onOpenChange={(value) => {
         setOpen(value);
         if (!value) onClose();
