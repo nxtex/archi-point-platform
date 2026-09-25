@@ -215,8 +215,8 @@ function AttendancePage() {
             {current?.checkOut && <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm"><strong>Journée clôturée.</strong> {current.checkIn} → {current.checkOut}{current.siteName ? ` · ${current.siteName}` : ""}</div>}
             {!current && !leave && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
             {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark("absent")}>Déclarer une absence</Button><Button variant="outline" onClick={() => void mark("leave")}>Déclarer un congé</Button></div>}
-          </div>}
-        </Panel>
+          </div>
+      </Panel>
         <Panel title="Configuration" description="Règles appliquées à ce collaborateur."><div className="space-y-4 text-sm"><div className="flex justify-between gap-4"><span>Mode</span><strong>{effective.workMode === "mobile" ? "Mobile" : "Chantier fixe"}</strong></div><div className="flex justify-between gap-4"><span>Lieu</span><strong className="text-right">Choisi au pointage</strong></div><div className="flex justify-between gap-4"><span>Sans géolocalisation</span><strong>{effective.allowNoGeolocation ? "Autorisé" : "Non autorisé"}</strong></div><div className="flex justify-between gap-4"><span>Télétravail</span><strong>{effective.allowTelework ? "Autorisé" : "Non autorisé"}</strong></div>{manager && selectedEmployee && <Button variant="outline" className="w-full" onClick={editPolicy}>Modifier la configuration</Button>}{manager && <Link to="/presences/configuration" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent"><Settings2 className="size-4" />Gérer les collaborateurs</Link>}</div></Panel>
       </div>
     </div>}
