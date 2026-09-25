@@ -82,7 +82,7 @@ export function InteractiveGuide({
 
   const close = useCallback(
     (completed = false) => {
-      if (completed && typeof window !== "undefined") {
+      if (typeof window !== "undefined") {
         window.localStorage.setItem(storageKey(uid), "true");
       }
       onClose();
