@@ -37,6 +37,7 @@ function AttendancePage() {
   const [mobileSite, setMobileSite] = useState("");
   const [comment, setComment] = useState("");
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapPositionAt, setMapPositionAt] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const date = today();
   const qc = useQueryClient();
@@ -73,12 +74,20 @@ function AttendancePage() {
       saveRecord.mutate({ id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: user.uid, createdByUid: user.uid, date, checkIn: clock(), checkOut: null, mode: activeMode, state: "present", siteId: decision.site?.id ?? null, siteName: decision.site?.name ?? "Télétravail", latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null, distanceMeters: decision.distanceMeters, geolocationUsed: !!coords, authorization: decision.authorization, refusalReason: null, comment: comment.trim(), createdAt: now, updatedAt: now, updatedBy: user.uid });
     };
     if (activeMode === "telework" || activeMode === "no_geolocation") return write();
+    if (mapPosition && mapPositionAt && Date.now() - mapPositionAt < 30000) {
+      const coords = { latitude: mapPosition.lat, longitude: mapPosition.lng, accuracy: null } as unknown as GeolocationCoordinates;
+      return write(coords);
+    }
     if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
     let attempts = 0;
     const tryPunchLocation = () => {
       attempts += 1;
       navigator.geolocation.getCurrentPosition(
-        (position) => write(position.coords),
+        (position) => {
+          setMapPosition({ lat: position.coords.latitude, lng: position.coords.longitude });
+          setMapPositionAt(Date.now());
+          write(position.coords);
+        },
         (error) => {
           if (attempts < 3 && (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT)) {
             window.setTimeout(tryPunchLocation, 1200);
@@ -112,6 +121,17 @@ function AttendancePage() {
   const mapActive = activeSite && Number.isFinite(activeSite.lat) && Number.isFinite(activeSite.lng)
     ? { id: activeSite.id, name: activeSite.name, city: activeSite.city, lat: activeSite.lat, lng: activeSite.lng, radius: activeSite.radius }
     : mapPoints[0] ?? null;
+  const activeSiteForMap = mapActive;
+  const distanceToActiveSite = useMemo(() => {
+    if (!mapPosition || !activeSiteForMap) return null;
+    const toRad = (value: number) => (value * Math.PI) / 180;
+    const earthRadius = 6371000;
+    const dLat = toRad(activeSiteForMap.lat - mapPosition.lat);
+    const dLng = toRad(activeSiteForMap.lng - mapPosition.lng);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(mapPosition.lat)) * Math.cos(toRad(activeSiteForMap.lat)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }, [activeSiteForMap, mapPosition]);
+
   const locateForMap = () => {
     if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
     setLocating(true);
@@ -121,6 +141,7 @@ function AttendancePage() {
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
           setMapPosition({ lat: coords.latitude, lng: coords.longitude });
+          setMapPositionAt(Date.now());
           setLocating(false);
           toast.success("Position récupérée.");
         },
@@ -149,7 +170,10 @@ function AttendancePage() {
       {mapActive ? <div className="overflow-hidden rounded-xl border border-border">
         <SiteMap points={mapPoints} active={mapActive} position={mapPosition} />
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface p-3">
-          <span className="text-xs text-muted-foreground">{mapPosition ? "Votre position est affichée." : "La carte affiche les chantiers et leur zone de pointage."}</span>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <span>{mapPosition ? "Position GPS partagée avec le contrôle de pointage." : "La carte affiche les chantiers et leur zone de pointage."}</span>
+            {distanceToActiveSite !== null && <p className={distanceToActiveSite <= mapActive.radius ? "font-medium text-success" : "font-medium text-destructive"}>{distanceToActiveSite} m du chantier · rayon autorisé {Math.round(mapActive.radius)} m</p>}
+          </div>
           <Button variant="outline" size="sm" onClick={locateForMap} disabled={locating}><MapPin className="size-4" />{locating ? "Localisation…" : "Afficher ma position"}</Button>
         </div>
       </div> : <div className="flex h-[420px] items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 text-sm text-muted-foreground">Aucun chantier avec coordonnées GPS.</div>}
@@ -171,7 +195,7 @@ function AttendancePage() {
                 <MapPin className="size-4" />
                 <div>
                   <p className="text-sm font-medium">Vérification du lieu</p>
-                  <p className="text-xs text-muted-foreground">Votre position sera vérifiée au moment du pointage.</p>
+                  <p className="text-xs text-muted-foreground">{mapPosition && mapPositionAt && Date.now() - mapPositionAt < 30000 ? "La position affichée sera utilisée pour le pointage." : "Votre position GPS sera récupérée et affichée sur la carte au moment du pointage."}</p>
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
