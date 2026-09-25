@@ -35,6 +35,7 @@ function AttendancePage() {
   const [employeeId, setEmployeeId] = useState(user?.employeeId ?? "");
   const [mode, setMode] = useState<PresenceMode>("site");
   const [mobileSite, setMobileSite] = useState("");
+  const [fixedSite, setFixedSite] = useState("");
   const [comment, setComment] = useState("");
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null);
   const [mapPositionAt, setMapPositionAt] = useState<number | null>(null);
@@ -47,12 +48,16 @@ function AttendancePage() {
   const { data: records = [], isLoading: loadingRecords } = useQuery({ queryKey: ["presence-records", org, user?.uid, manager], queryFn: () => firebaseConfigured && org && user ? listPresenceRecords(requireFirebase().db, org, user.uid, manager) : Promise.resolve([]), enabled: !!org && !!user });
   const { data: leaves = [] } = useQuery({ queryKey: ["presence-leaves", org, user?.uid, manager], queryFn: () => firebaseConfigured && org && user ? listPresenceLeaveBlocks(requireFirebase().db, org, user.uid, manager) : Promise.resolve([]), enabled: !!org && !!user });
 
+  const ARCHIMED_OFFICE = useMemo(() => ({ id: "archimed-office", name: "Bureau Archimed", city: "Paris", country: "France", image: "", manager: "", team: collaborators.map((item) => item.id), progress: 100, status: "active" as const, priority: "normale" as const, lat: 48.862725, lng: 2.287592, radius: 200, startedAt: "", deliveryAt: "" }), [collaborators]);
+  const assignedSites = useMemo(() => sites.filter((site) => selectedEmployee?.id && site.team.includes(selectedEmployee.id)), [selectedEmployee, sites]);
+  const fixedSiteOptions = useMemo(() => [ARCHIMED_OFFICE, ...assignedSites], [ARCHIMED_OFFICE, assignedSites]);
+
   const policy = policies.find((item) => item.employeeId === selectedEmployee?.id);
-  const effective = useMemo<PresencePolicy>(() => policy ?? { id: selectedEmployee?.id ?? "", organizationId: org, employeeId: selectedEmployee?.id ?? "", ...DEFAULT_PRESENCE_POLICY, fixedSiteId: sites.find((site) => site.name === selectedEmployee?.site)?.id ?? null, fixedSiteName: selectedEmployee?.site || null, updatedAt: "", updatedBy: "" }, [org, policy, selectedEmployee, sites]);
+  const effective = useMemo<PresencePolicy>(() => policy ?? { id: selectedEmployee?.id ?? "", organizationId: org, employeeId: selectedEmployee?.id ?? "", ...DEFAULT_PRESENCE_POLICY, fixedSiteId: null, fixedSiteName: null, updatedAt: "", updatedBy: "" }, [org, policy, selectedEmployee]);
   const current = records.find((record) => record.employeeId === selectedEmployee?.id && record.date === date);
   const leave = selectedEmployee ? isOnApprovedLeave(date, leaves.filter((item) => item.employeeId === selectedEmployee.id)) : null;
   const modes = useMemo<PresenceMode[]>(() => [
-    ...(effective.workMode === "fixed_site" && effective.fixedSiteId ? ["site" as const] : []),
+    ...(effective.workMode === "fixed_site" ? ["site" as const] : []),
     ...(effective.workMode === "mobile" && effective.allowMobileSiteSelection ? ["mobile" as const] : []),
     ...(effective.allowNoGeolocation ? ["no_geolocation" as const] : []),
     ...(effective.allowTelework ? ["telework" as const] : []),
@@ -68,11 +73,13 @@ function AttendancePage() {
     if (current?.checkIn && !current.checkOut) { saveRecord.mutate({ ...current, checkOut: clock(), updatedAt: new Date().toISOString(), updatedBy: user.uid }); return; }
     if (current?.checkOut) { toast.error("La journée est déjà clôturée."); return; }
     const write = (coords?: GeolocationCoordinates) => {
-      const decision = decidePunch(selectedEmployee, effective, sites, { mode: activeMode, siteId: activeMode === "mobile" ? mobileSite : effective.fixedSiteId, latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null }, date);
+      const decision = decidePunch(selectedEmployee, effective, sites, { mode: activeMode, siteId: activeMode === "mobile" ? mobileSite : fixedSite, latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null }, date);
       if (!decision.allowed) { toast.error("Pointage refusé", { description: decision.reason ?? "Action non autorisée." }); return; }
       const now = new Date().toISOString();
       saveRecord.mutate({ id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: user.uid, createdByUid: user.uid, date, checkIn: clock(), checkOut: null, mode: activeMode, state: "present", siteId: decision.site?.id ?? null, siteName: decision.site?.name ?? "Télétravail", latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null, distanceMeters: decision.distanceMeters, geolocationUsed: !!coords, authorization: decision.authorization, refusalReason: null, comment: comment.trim(), createdAt: now, updatedAt: now, updatedBy: user.uid });
     };
+    if (activeMode === "site" && !fixedSite) return toast.error("Sélectionnez un chantier ou le Bureau Archimed.");
+    if (activeMode === "mobile" && !mobileSite) return toast.error("Sélectionnez un chantier.");
     if (activeMode === "telework" || activeMode === "no_geolocation") return write();
     if (mapPosition && mapPositionAt && Date.now() - mapPositionAt < 30000) {
       const coords = { latitude: mapPosition.lat, longitude: mapPosition.lng, accuracy: null } as unknown as GeolocationCoordinates;
@@ -117,7 +124,7 @@ function AttendancePage() {
   const saveDraft = () => { if (!draft || !user) return; const site = sites.find((item) => item.id === draft.fixedSiteId); savePolicy.mutate({ ...draft, fixedSiteName: site?.name ?? null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
   const stats = { present: records.filter((record) => record.date === date && record.state === "present").length, absent: records.filter((record) => record.date === date && record.state === "absent").length, leave: records.filter((record) => record.date === date && record.state === "leave").length, refused: records.filter((record) => record.date === date && record.state === "refused").length };
   const mapPoints = sites.filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng)).map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng, radius: site.radius }));
-  const activeSite = activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : sites.find((site) => site.id === effective.fixedSiteId);
+  const activeSite = activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite);
   const mapActive = activeSite && Number.isFinite(activeSite.lat) && Number.isFinite(activeSite.lng)
     ? { id: activeSite.id, name: activeSite.name, city: activeSite.city, lat: activeSite.lat, lng: activeSite.lng, radius: activeSite.radius }
     : mapPoints[0] ?? null;
@@ -186,7 +193,8 @@ function AttendancePage() {
         {!selectedEmployee ? <p className="text-sm text-muted-foreground">Sélectionnez un collaborateur dans la liste ci-dessus.</p> : <div className="space-y-5">
           {manager && <div className="space-y-2"><Label>Collaborateur</Label><Select value={employeeId} onValueChange={setEmployeeId}><SelectTrigger><SelectValue placeholder="Choisir un collaborateur" /></SelectTrigger><SelectContent>{collaborators.map((item) => <SelectItem key={item.id} value={item.id}>{item.firstName} {item.lastName}</SelectItem>)}</SelectContent></Select></div>}
           {leave && <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">Cette journée est couverte par un congé approuvé. Aucun pointage ne sera enregistré.</div>}
-          {!current && !leave && modes.length > 0 && <><div className="space-y-2"><Label>Mode</Label><Select value={activeMode} onValueChange={(value) => setMode(value as PresenceMode)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{modes.map((item) => <SelectItem key={item} value={item}>{item === "site" ? "Chantier fixe" : item === "mobile" ? "Mobile" : item === "no_geolocation" ? "Sans géolocalisation" : "Télétravail"}</SelectItem>)}</SelectContent></Select></div>{activeMode === "mobile" && <div className="space-y-2"><Label>Chantier du jour</Label><Select value={mobileSite} onValueChange={setMobileSite}><SelectTrigger><SelectValue placeholder="Choisir un chantier" /></SelectTrigger><SelectContent>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}{site.city ? ` · ${site.city}` : ""}</SelectItem>)}</SelectContent></Select></div>}<div className="space-y-2"><Label>Commentaire</Label><Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Ajouter une précision si nécessaire…" /></div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}><MapPin className="size-4" />Pointer l'arrivée</Button></>}
+          {!current && !leave && modes.length > 0 && <><div className="space-y-2"><Label>Mode</Label><Select value={activeMode} onValueChange={(value) => setMode(value as PresenceMode)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{modes.map((item) => <SelectItem key={item} value={item}>{item === "site" ? "Chantier fixe" : item === "mobile" ? "Mobile" : item === "no_geolocation" ? "Sans géolocalisation" : "Télétravail"}</SelectItem>)}</SelectContent></Select></div>{activeMode === "site" && <div className="space-y-2"><Label>Lieu de pointage</Label><Select value={fixedSite} onValueChange={setFixedSite}><SelectTrigger><SelectValue placeholder="Choisir un chantier ou le Bureau Archimed" /></SelectTrigger><SelectContent>{fixedSiteOptions.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}{site.city ? ` · ${site.city}` : ""}</SelectItem>)}</SelectContent></Select></div>}
+          {activeMode === "mobile" && <div className="space-y-2"><Label>Chantier du jour</Label><Select value={mobileSite} onValueChange={setMobileSite}><SelectTrigger><SelectValue placeholder="Choisir un chantier" /></SelectTrigger><SelectContent>{sites.map((site) => <SelectItem key={site.id} value={site.id}>{site.name}{site.city ? ` · ${site.city}` : ""}</SelectItem>)}</SelectContent></Select></div>}<div className="space-y-2"><Label>Commentaire</Label><Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Ajouter une précision si nécessaire…" /></div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}><MapPin className="size-4" />Pointer l'arrivée</Button></>}
           {current?.checkIn && !current.checkOut && current.state === "present" && <div className="space-y-4"><div className="rounded-xl border border-border p-4 text-sm">Arrivée <strong>{current.checkIn}</strong>{current.siteName ? ` · ${current.siteName}` : ""}</div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}>Pointer la sortie</Button></div>}
 
           {!current && !leave && (activeMode === "site" || activeMode === "mobile") && (
@@ -201,7 +209,7 @@ function AttendancePage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-lg border border-border bg-background p-3">
                   <p className="text-xs text-muted-foreground">Chantier</p>
-                  <p className="mt-1 text-sm font-medium">{(activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : sites.find((site) => site.id === effective.fixedSiteId))?.name ?? "Non sélectionné"}</p>
+                  <p className="mt-1 text-sm font-medium">{(activeMode === "mobile" ? sites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite))?.name ?? "Non sélectionné"}</p>
                 </div>
                 <div className="rounded-lg border border-border bg-background p-3">
                   <p className="text-xs text-muted-foreground">Rayon autorisé</p>
