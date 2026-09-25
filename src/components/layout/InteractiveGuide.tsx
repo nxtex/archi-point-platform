@@ -66,17 +66,14 @@ export function InteractiveGuide({
   const navigate = useNavigate();
 
   React.useEffect(() => {
-    if (!forceOpen) return;
+    if (!forceOpen || typeof window === "undefined") return;
+    const completed = uid ? window.localStorage.getItem(storageKey(uid)) === "true" : false;
+    if (completed) {
+      onClose();
+      return;
+    }
     setIndex(0);
     setOpen(true);
-  }, [forceOpen, uid]);
-
-  React.useEffect(() => {
-    if (!uid || !forceOpen || typeof window === "undefined") return;
-    if (window.localStorage.getItem(storageKey(uid)) === "true") {
-      setOpen(false);
-      onClose();
-    }
   }, [forceOpen, onClose, uid]);
 
   React.useEffect(() => {
