@@ -281,10 +281,46 @@ function AttendancePage() {
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>Modifier la configuration</DialogTitle><DialogDescription>Les règles de présence s'appliquent au collaborateur sélectionné.</DialogDescription></DialogHeader>
         {draft && <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2"><Label>Mode de travail</Label><Select value={draft.workMode} onValueChange={(value) => setDraft({ ...draft, workMode: value as PresencePolicy["workMode"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed_site">Chantier fixe</SelectItem><SelectItem value="mobile">Mobile sans chantier fixe</SelectItem></SelectContent></Select></div>
-          <div className="space-y-2"><Label>Sans géolocalisation</Label><Select value={draft.allowNoGeolocation ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowNoGeolocation: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé individuellement</SelectItem><SelectItem value="no">Non autorisé</SelectItem></SelectContent></Select></div>
-          <div className="space-y-2"><Label>Télétravail</Label><Select value={draft.allowTelework ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowTelework: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></Select></div>
-          <div className="space-y-2"><Label>Choix du chantier en mobile</Label><Select value={draft.allowMobileSiteSelection ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowMobileSiteSelection: value === "yes" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Autorisé</SelectItem><SelectItem value="no">Non autorisé</SelectItem></Select></div>
+          <div className="space-y-2">
+            <Label>Mode de travail</Label>
+            <Select value={draft.workMode} onValueChange={(value) => setDraft({ ...draft, workMode: value as PresencePolicy["workMode"] })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fixed_site">Chantier fixe</SelectItem>
+                <SelectItem value="mobile">Mobile sans chantier fixe</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Sans géolocalisation</Label>
+            <Select value={draft.allowNoGeolocation ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowNoGeolocation: value === "yes" })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="yes">Autorisé individuellement</SelectItem>
+                <SelectItem value="no">Non autorisé</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Télétravail</Label>
+            <Select value={draft.allowTelework ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowTelework: value === "yes" })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="yes">Autorisé</SelectItem>
+                <SelectItem value="no">Non autorisé</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Choix du chantier en mobile</Label>
+            <Select value={draft.allowMobileSiteSelection ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowMobileSiteSelection: value === "yes" })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="yes">Autorisé</SelectItem>
+                <SelectItem value="no">Non autorisé</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-2"><Label>Valable du</Label><Input type="date" value={draft.validFrom ?? ""} onChange={(event) => setDraft({ ...draft, validFrom: event.target.value || null })} /></div>
           <div className="space-y-2"><Label>Valable jusqu'au</Label><Input type="date" value={draft.validUntil ?? ""} onChange={(event) => setDraft({ ...draft, validUntil: event.target.value || null })} /></div>
           <div className="space-y-2 md:col-span-2"><Label>Motif / note</Label><Textarea value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder="Ajouter une précision…" /></div>
