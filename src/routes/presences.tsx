@@ -171,7 +171,7 @@ function AttendancePage() {
     tryLocate();
   };
 
-  return <div className="space-y-8">
+  return (\n    <div className="space-y-8">
     <PageHeader eyebrow="Ressources humaines" title="Présences" description="Un espace simple pour pointer, suivre les journées et gérer les règles de présence." />
     {manager && <Panel title="Collaborateurs" description="Sélectionnez une personne pour gérer sa configuration de présence." bodyClassName="p-0"><div className="divide-y divide-border">{loadingEmployees ? <div className="p-5"><TableSkeleton rows={6} cols={3} /></div> : collaborators.length === 0 ? <div className="p-6 text-sm text-muted-foreground">Aucun collaborateur disponible.</div> : collaborators.map((item) => { const p = policies.find((entry) => entry.employeeId === item.id); return <div key={item.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{item.firstName} {item.lastName}</p><p className="text-xs text-muted-foreground">{p ? (p.workMode === "mobile" ? "Mobile" : "Choix du lieu au pointage") : "Configuration à définir"}</p></div><Button variant="outline" onClick={() => openPolicyEditor(item.id)}><Settings2 className="size-4" />Gérer</Button></div>; })}</div></Panel>}
 
@@ -433,4 +433,4 @@ function AttendancePage() {
         ) : null}
       </DialogContent>
     </Dialog>
-  </div>;
+    </div>\n  );
