@@ -45,14 +45,24 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
     const measure = () => {
       if (cancelled) return;
       setViewport({ w: window.innerWidth, h: window.innerHeight });
-      const el = step?.target ? document.querySelector(step.target) as HTMLElement | null : null;
+      const candidates = step?.target ? Array.from(document.querySelectorAll(step.target)) as HTMLElement[] : [];
+      const el = candidates.find((candidate) => {
+        const r = candidate.getBoundingClientRect();
+        const style = window.getComputedStyle(candidate);
+        return style.display !== "none" && style.visibility !== "hidden" && r.width > 0 && r.height > 0;
+      }) ?? null;
       if (!el) { setRect(null); return; }
       const r = el.getBoundingClientRect();
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
     const timers: number[] = [];
     const focusTarget = () => {
-      const el = step?.target ? document.querySelector(step.target) as HTMLElement | null : null;
+      const candidates = step?.target ? Array.from(document.querySelectorAll(step.target)) as HTMLElement[] : [];
+      const el = candidates.find((candidate) => {
+        const r = candidate.getBoundingClientRect();
+        const style = window.getComputedStyle(candidate);
+        return style.display !== "none" && style.visibility !== "hidden" && r.width > 0 && r.height > 0;
+      }) ?? null;
       if (el) {
         el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
         measure();
@@ -92,11 +102,28 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   const gap = 14;
   let placement = step.placement ?? "auto";
   if (!rect) placement = "center";
-  if (viewport.w < 640 && rect && placement !== "center") placement = "bottom";
-  if (placement === "auto" && rect) {
-    placement = rect.top + rect.height + gap + card.h < viewport.h ? "bottom"
-      : rect.top - gap - card.h > 0 ? "top"
-      : rect.left + rect.width + gap + card.w < viewport.w ? "right" : "left";
+  if (rect) {
+    const space = {
+      top: rect.top - gap - pad,
+      bottom: viewport.h - (rect.top + rect.height) - gap - pad,
+      left: rect.left - gap - pad,
+      right: viewport.w - (rect.left + rect.width) - gap - pad,
+    };
+    const preferred = placement === "auto" ? null : placement;
+    const fits = (side: "top" | "bottom" | "left" | "right") =>
+      side === "top" || side === "bottom" ? space[side] >= card.h : space[side] >= card.w;
+    if (preferred && preferred !== "center" && !fits(preferred)) {
+      const alternatives: Array<"top" | "bottom" | "left" | "right"> =
+        preferred === "bottom" ? ["top", "right", "left"]
+        : preferred === "top" ? ["bottom", "right", "left"]
+        : preferred === "right" ? ["left", "bottom", "top"]
+        : ["right", "bottom", "top"];
+      placement = alternatives.find(fits) ?? preferred;
+    } else if (!preferred || preferred === "auto") {
+      const alternatives: Array<"top" | "bottom" | "right" | "left"> =
+        viewport.w < 640 ? ["bottom", "top", "right", "left"] : ["bottom", "top", "right", "left"];
+      placement = alternatives.find(fits) ?? "bottom";
+    }
   }
   let left = viewport.w / 2 - card.w / 2;
   let top = viewport.h / 2 - card.h / 2;
