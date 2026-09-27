@@ -435,4 +435,5 @@ function AttendancePage() {
       </DialogContent>
     </Dialog>
     </div>
-  );
+   );
+}
