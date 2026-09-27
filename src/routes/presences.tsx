@@ -277,55 +277,160 @@ function AttendancePage() {
     {!excludedFromPunch && <Panel title="Historique des présences" description="Données réelles disponibles pour votre périmètre.">{loadingRecords ? <TableSkeleton rows={8} cols={7} /> : records.length === 0 ? <div className="p-2 text-sm text-muted-foreground">Aucun historique disponible.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="px-4 py-3">Date</th><th className="px-4 py-3">Collaborateur</th><th className="px-4 py-3">État</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Mode</th><th className="px-4 py-3">Lieu</th></tr></thead><tbody className="divide-y divide-border">{records.slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0,100).map((record) => { const item = employees.find((e) => e.id === record.employeeId); return <tr key={record.id}><td className="px-4 py-3">{new Date(record.date).toLocaleDateString("fr-FR")}</td><td className="px-4 py-3">{item ? `${item.firstName} ${item.lastName}` : "—"}</td><td className="px-4 py-3">{record.state === "present" ? "Présent" : record.state === "leave" ? "Congé" : record.state === "absent" ? "Absent" : "Refusé"}</td><td className="px-4 py-3">{record.checkIn ?? "—"}</td><td className="px-4 py-3">{record.checkOut ?? "—"}</td><td className="px-4 py-3">{record.mode}</td><td className="px-4 py-3">{record.siteName || "—"}</td></tr>; })}</tbody></table></div>}</Panel>}
     <Panel title="Historique RH"><ChangeTimeline scope="rh" limit={8} emptyHint="Aucune modification RH à afficher." /></Panel>
 
-    <Dialog open={!!draft} onOpenChange={(open) => { if (!open) setDraft(null); }}>
+    <Dialog
+      open={!!draft}
+      onOpenChange={(open) => {
+        if (!open) {
+          setDraft(null);
+        }
+      }}
+    >
       <DialogContent className="max-w-2xl">
-        <DialogHeader><DialogTitle>Modifier la configuration</DialogTitle><DialogDescription>Les règles de présence s'appliquent au collaborateur sélectionné.</DialogDescription></DialogHeader>
-        {draft && <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label>Mode de travail</Label>
-            <Select value={draft.workMode} onValueChange={(value) => setDraft({ ...draft, workMode: value as PresencePolicy["workMode"] })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="fixed_site">Chantier fixe</SelectItem>
-                <SelectItem value="mobile">Mobile sans chantier fixe</SelectItem>
-              </SelectContent>
-            </Select>
+        <DialogHeader>
+          <DialogTitle>Modifier la configuration</DialogTitle>
+          <DialogDescription>
+            Les règles de présence s'appliquent au collaborateur sélectionné.
+          </DialogDescription>
+        </DialogHeader>
+
+        {draft ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Mode de travail</Label>
+              <Select
+                value={draft.workMode}
+                onValueChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    workMode: value as PresencePolicy["workMode"],
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fixed_site">Chantier fixe</SelectItem>
+                  <SelectItem value="mobile">Mobile sans chantier fixe</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Sans géolocalisation</Label>
+              <Select
+                value={draft.allowNoGeolocation ? "yes" : "no"}
+                onValueChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    allowNoGeolocation: value === "yes",
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">Autorisé individuellement</SelectItem>
+                  <SelectItem value="no">Non autorisé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Télétravail</Label>
+              <Select
+                value={draft.allowTelework ? "yes" : "no"}
+                onValueChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    allowTelework: value === "yes",
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">Autorisé</SelectItem>
+                  <SelectItem value="no">Non autorisé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Choix du chantier en mobile</Label>
+              <Select
+                value={draft.allowMobileSiteSelection ? "yes" : "no"}
+                onValueChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    allowMobileSiteSelection: value === "yes",
+                  })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">Autorisé</SelectItem>
+                  <SelectItem value="no">Non autorisé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Valable du</Label>
+              <Input
+                type="date"
+                value={draft.validFrom ?? ""}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    validFrom: event.target.value || null,
+                  })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Valable jusqu'au</Label>
+              <Input
+                type="date"
+                value={draft.validUntil ?? ""}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    validUntil: event.target.value || null,
+                  })
+                }
+              />
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label>Motif / note</Label>
+              <Textarea
+                value={draft.note}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    note: event.target.value,
+                  })
+                }
+                placeholder="Ajouter une précision…"
+              />
+            </div>
+
+            <div className="md:col-span-2 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDraft(null)}>
+                Annuler
+              </Button>
+              <Button onClick={saveDraft} disabled={savePolicy.isPending}>
+                Enregistrer
+              </Button>
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label>Sans géolocalisation</Label>
-            <Select value={draft.allowNoGeolocation ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowNoGeolocation: value === "yes" })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="yes">Autorisé individuellement</SelectItem>
-                <SelectItem value="no">Non autorisé</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Télétravail</Label>
-            <Select value={draft.allowTelework ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowTelework: value === "yes" })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="yes">Autorisé</SelectItem>
-                <SelectItem value="no">Non autorisé</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Choix du chantier en mobile</Label>
-            <Select value={draft.allowMobileSiteSelection ? "yes" : "no"} onValueChange={(value) => setDraft({ ...draft, allowMobileSiteSelection: value === "yes" })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="yes">Autorisé</SelectItem>
-                <SelectItem value="no">Non autorisé</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2"><Label>Valable du</Label><Input type="date" value={draft.validFrom ?? ""} onChange={(event) => setDraft({ ...draft, validFrom: event.target.value || null })} /></div>
-          <div className="space-y-2"><Label>Valable jusqu'au</Label><Input type="date" value={draft.validUntil ?? ""} onChange={(event) => setDraft({ ...draft, validUntil: event.target.value || null })} /></div>
-          <div className="space-y-2 md:col-span-2"><Label>Motif / note</Label><Textarea value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder="Ajouter une précision…" /></div>
-          <div className="md:col-span-2 flex justify-end gap-2"><Button variant="outline" onClick={() => setDraft(null)}>Annuler</Button><Button onClick={saveDraft} disabled={savePolicy.isPending}>Enregistrer</Button></div>
-        </div>}
+        ) : null}
       </DialogContent>
     </Dialog>
   </div>;
