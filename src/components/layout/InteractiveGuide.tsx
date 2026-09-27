@@ -3,7 +3,7 @@
 import * as React from "react";
 import { HelpCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Tour, type TourStep } from "@/components/ui/product-tour";
 
 const STEPS: TourStep[] = [
@@ -64,17 +64,13 @@ export function InteractiveGuide({
   const [open, setOpen] = React.useState(false);
   const [index, setIndex] = React.useState(0);
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   React.useEffect(() => {
     if (!forceOpen || typeof window === "undefined") return;
-    const completed = uid ? window.localStorage.getItem(storageKey(uid)) === "true" : false;
-    if (completed) {
-      onClose();
-      return;
-    }
     setIndex(0);
     setOpen(true);
-  }, [forceOpen, onClose, uid]);
+  }, [forceOpen, uid]);
 
   React.useEffect(() => {
     if (!open || !PRESENCE_TOUR_INDICES.has(index)) return;
@@ -100,8 +96,8 @@ export function InteractiveGuide({
   const changeStep = React.useCallback((nextIndex: number) => {
     const nextStep = STEPS[nextIndex] as TourStep & { path?: string };
     setIndex(nextIndex);
-    if (nextStep.path) void navigate({ to: nextStep.path });
-  }, [navigate]);
+    if (nextStep.path && nextStep.path !== pathname) void navigate({ to: nextStep.path });
+  }, [navigate, pathname]);
 
   return (
     <Tour
