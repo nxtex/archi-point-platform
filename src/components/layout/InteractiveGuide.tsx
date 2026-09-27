@@ -70,7 +70,7 @@ export function InteractiveGuide({
     if (!forceOpen || typeof window === "undefined") return;
     setIndex(0);
     setOpen(true);
-  }, [forceOpen, onClose, uid]);
+  }, [forceOpen, uid]);
 
   React.useEffect(() => {
     if (!open || !PRESENCE_TOUR_INDICES.has(index)) return;
