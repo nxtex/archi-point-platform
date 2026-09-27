@@ -50,15 +50,24 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
       const r = el.getBoundingClientRect();
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
-    const timer = window.setTimeout(() => {
+    const timers: number[] = [];
+    const focusTarget = () => {
       const el = step?.target ? document.querySelector(step.target) as HTMLElement | null : null;
-      el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
+      if (el) {
+        el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
+        measure();
+        return true;
+      }
       measure();
-    }, 60);
-    const retry = window.setTimeout(measure, reduce ? 0 : 500);
+      return false;
+    };
+    timers.push(window.setTimeout(focusTarget, 60));
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      timers.push(window.setTimeout(focusTarget, attempt * 150));
+    }
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
-    return () => { cancelled = true; window.clearTimeout(timer); window.clearTimeout(retry); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+    return () => { cancelled = true; timers.forEach((timer) => window.clearTimeout(timer)); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
   }, [open, step, reduce, index]);
 
   React.useLayoutEffect(() => {
@@ -83,6 +92,7 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   const gap = 14;
   let placement = step.placement ?? "auto";
   if (!rect) placement = "center";
+  if (viewport.w < 640 && rect && placement !== "center") placement = "bottom";
   if (placement === "auto" && rect) {
     placement = rect.top + rect.height + gap + card.h < viewport.h ? "bottom"
       : rect.top - gap - card.h > 0 ? "top"
@@ -110,7 +120,7 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
           {spot ? (
             <motion.div className="pointer-events-none absolute rounded-xl" initial={false} animate={spot} transition={reduce ? { duration: 0 } : SPRING} style={{ boxShadow: `0 0 0 9999px ${ink}`, outline: "1px solid rgba(255,255,255,.2)", outlineOffset: 2 }} />
           ) : <div className="pointer-events-none absolute inset-0" style={{ background: ink }} />}
-          <motion.div ref={cardRef} className="absolute w-[320px] max-w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900" initial={reduce ? false : { opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1, left, top }} transition={reduce ? { duration: 0 } : SPRING} style={{ left, top }} onClick={e => e.stopPropagation()}>
+          <motion.div ref={cardRef} className="absolute w-[320px] max-w-[calc(100vw-24px)] max-md:w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900" initial={reduce ? false : { opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1, left, top }} transition={reduce ? { duration: 0 } : SPRING} style={{ left, top }} onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{step.title}</h3>
               <button type="button" onClick={() => close(false)} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Close tour">×</button>
@@ -119,8 +129,8 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
             <div className="mt-4 flex items-center justify-between">
               {showProgress ? <div className="flex gap-1.5">{steps.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === index ? "w-4 bg-zinc-900 dark:bg-zinc-100" : "w-1.5 bg-zinc-200 dark:bg-zinc-700"}`} />)}</div> : <span className="text-[11px] text-zinc-400">{index + 1} / {steps.length}</span>}
               <div className="flex gap-1.5">
-                {!first && <button type="button" onClick={back} className="rounded-lg px-2.5 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Back</button>}
-                <button type="button" onClick={next} data-tour-primary className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">{last ? "Done" : "Next"} {!last && "→"}</button>
+                {!first && <button type="button" onClick={back} className="min-h-10 rounded-lg px-3 py-2 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Back</button>}
+                <button type="button" onClick={next} data-tour-primary className="min-h-10 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">{last ? "Done" : "Next"} {!last && "→"}</button>
               </div>
             </div>
           </motion.div>
