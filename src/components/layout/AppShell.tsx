@@ -288,6 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <div className="flex shrink-0 items-center gap-1.5">
               <Button
+                data-guide="search"
                 variant="ghost"
                 size="icon"
                 className="md:hidden"
