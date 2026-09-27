@@ -3,7 +3,7 @@
 import * as React from "react";
 import { HelpCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Tour, type TourStep } from "@/components/ui/product-tour";
 
 const STEPS: TourStep[] = [
@@ -64,7 +64,7 @@ export function InteractiveGuide({
   const [open, setOpen] = React.useState(false);
   const [index, setIndex] = React.useState(0);
   const navigate = useNavigate();
-  const pathname = window.location.pathname;
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   React.useEffect(() => {
     if (!forceOpen || typeof window === "undefined") return;
