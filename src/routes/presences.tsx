@@ -24,7 +24,7 @@ const EXCLUDED_ROLE = "Direction";
 const today = () => new Date().toISOString().slice(0, 10);
 const clock = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 const ARCHIMED_OFFICE_ID = "archimed-office";
-const ARCHIMED_OFFICE = { id: ARCHIMED_OFFICE_ID, name: "Bureau Archimed", city: "Paris", country: "France", image: "", manager: "", team: [], progress: 100, status: "active" as const, priority: "normale" as const, lat: 48.862725, lng: 2.287592, radius: 20, startedAt: "", deliveryAt: "" };
+const ARCHIMED_OFFICE = { id: ARCHIMED_OFFICE_ID, name: "Bureau Archimed", address: "14 Rue des Tourelles, Hydra, Alger, Algérie", city: "Alger", country: "Algérie", image: "", manager: "", team: [], progress: 100, status: "active" as const, priority: "normale" as const, lat: 36.749722, lng: 3.038333, radius: 20, startedAt: "", deliveryAt: "" };
 
 function AttendancePage() {
   const { user } = useAuth();
