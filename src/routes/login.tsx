@@ -51,7 +51,7 @@ function LoginPage() {
           {mode === "login" && <div className="space-y-2"><Label htmlFor="password">Mot de passe</Label><div className="relative"><Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="pl-9" /></div></div>}
           <Button type="submit" className="w-full" disabled={loading}>{loading ? <Loader2 className="size-4 animate-spin" /> : <>{mode === "login" ? "Se connecter" : "Envoyer le lien"}<ArrowRight className="size-4" /></>}</Button>
           {mode === "login" ? <Link to="/mot-de-passe" className="block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline">Mot de passe oublié ?</Link> : <button type="button" onClick={() => setMode("login")} className="block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline">Revenir à la connexion</button>}
-        </form></div></div>
+        </form><nav className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[0.68rem] text-muted-foreground" aria-label="Informations légales"><Link to="/mentions-legales" className="underline-offset-4 hover:text-foreground hover:underline">Mentions légales</Link><Link to="/confidentialite" className="underline-offset-4 hover:text-foreground hover:underline">Données personnelles</Link><Link to="/cgu" className="underline-offset-4 hover:text-foreground hover:underline">CGU</Link><Link to="/cookies" className="underline-offset-4 hover:text-foreground hover:underline">Cookies</Link></nav></div></div>
     </div>
   );
 }
