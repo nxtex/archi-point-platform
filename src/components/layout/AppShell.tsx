@@ -353,7 +353,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
 
         <footer className="border-t border-border px-4 py-6 text-center text-xs text-muted-foreground sm:px-6">
-          ArchiPoint. — plateforme de gestion des présences et des projets · by Archimed
+          <div>ArchiPoint. — plateforme de gestion des présences et des projets · by Archimed</div>
+          <nav className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1" aria-label="Informations légales">
+            <Link to="/mentions-legales" className="underline-offset-4 hover:text-foreground hover:underline">Mentions légales</Link>
+            <Link to="/confidentialite" className="underline-offset-4 hover:text-foreground hover:underline">Données personnelles</Link>
+            <Link to="/cgu" className="underline-offset-4 hover:text-foreground hover:underline">CGU</Link>
+            <Link to="/cookies" className="underline-offset-4 hover:text-foreground hover:underline">Cookies</Link>
+            <Link to="/remboursement" className="underline-offset-4 hover:text-foreground hover:underline">Remboursement</Link>
+          </nav>
         </footer>
       </div>
 
