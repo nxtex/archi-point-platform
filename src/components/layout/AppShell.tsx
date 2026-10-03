@@ -359,7 +359,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/confidentialite" className="underline-offset-4 hover:text-foreground hover:underline">Données personnelles</Link>
             <Link to="/cgu" className="underline-offset-4 hover:text-foreground hover:underline">CGU</Link>
             <Link to="/cookies" className="underline-offset-4 hover:text-foreground hover:underline">Cookies</Link>
-            <Link to="/remboursement" className="underline-offset-4 hover:text-foreground hover:underline">Remboursement</Link>
+            
           </nav>
         </footer>
       </div>
