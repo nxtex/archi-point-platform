@@ -7,7 +7,7 @@ import { readSession, type Role } from "@/lib/auth";
 import { diffFields, getChangelog, getOverrides, logChange, overlay, removeDocument, removeEvent, removeLeave, saveAttendance, saveAttendanceBatch, saveDocument, saveEmployee, saveLeave, saveEvent, saveProject, saveSite, saveTask, type ChangeEntry, type ChangeScope } from "./store";
 import { createFirebaseInvitation, listFirebaseInvitations, revokeFirebaseInvitation, toLegacyInvitation, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
-import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, listAttendances, listNotifications, listSettings, saveAttendanceRemote, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, saveSettingsRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
+import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, listAttendances, listNotifications, listSettings, listAuditLogs, saveAttendanceRemote, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, saveSettingsRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
 import type { AttendanceRecord, AttendanceStatus, CalendarEvent, DocumentEntry, Employee, LeaveBalance, LeaveRequest, PayrollLine, Project, Site, Task } from "./types";
 
 function delayed<T>(build: () => T, ms = 420) { return () => new Promise<T>((resolve) => { setTimeout(() => resolve(build()), ms); }); }
@@ -219,7 +219,7 @@ export function useChangelog(scope?: ChangeScope, entityId?: string) {
   return useQuery({
     queryKey: ["changelog", scope ?? "all", entityId ?? "all", orgId()],
     queryFn: async () => {
-      if (useRemoteData() && session?.organizationId && session.role === "Direction") {
+      if (useRemoteData() && session?.organizationId && session.role && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role)) {
         const rows = await listAuditLogs(requireFirebase().db, session.organizationId);
         return rows.map((a) => ({
           id: String(a.id),
