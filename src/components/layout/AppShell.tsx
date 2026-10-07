@@ -32,6 +32,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
+import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
 import {
   CommandDialog,
   CommandEmpty,
@@ -365,6 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
+      <GlobalJsonImport />
 
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <CommandInput placeholder="Naviguer vers…" />
