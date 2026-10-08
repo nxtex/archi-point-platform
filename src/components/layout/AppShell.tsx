@@ -238,11 +238,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       const modifier = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
-      // Mac: Cmd + Control + M. Windows/Linux: Ctrl + Alt + M.
-      // Use the physical key code so keyboard layout does not change the shortcut.
-      const archiAiShortcut = e.code === "KeyM" && !e.shiftKey && (
-        (e.metaKey && e.ctrlKey && !e.altKey) || (!e.metaKey && e.ctrlKey && e.altKey)
-      );
+      // Use Alt/Option + Shift + A on every platform; physical key code avoids layout-dependent characters.
+      const archiAiShortcut =
+        e.code === "KeyA" && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey;
       if (archiAiShortcut) {
         e.preventDefault();
         setPaletteOpen(false);
@@ -363,7 +361,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => { setPaletteOpen(false); setArchiAiOpen(true); }}
                 className="ml-1 hidden h-9 gap-2 border-primary/20 bg-primary/[0.04] px-3 text-sm text-primary shadow-none transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary md:inline-flex"
                 aria-label="Ouvrir Archi IA"
-                title="Ouvrir Archi IA (⌘⌃M / Ctrl+Alt+M)"
+                title="Ouvrir Archi IA (Alt/Option + Shift + A)"
               >
                 <BrainCircuit className="size-4" />
                 <span>IA</span>
