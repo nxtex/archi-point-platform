@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardPaste,
   Copy,
+  Download,
   FileJson,
   FileText,
   Lightbulb,
@@ -148,6 +149,11 @@ function HelpPage() {
             <Button variant="outline" onClick={printGuide} className="min-h-11">
               <Printer className="size-4" /> Imprimer / Enregistrer en PDF
             </Button>
+            <Button variant="outline" asChild className="min-h-11">
+              <a href="/docs/guide-import-json-archipoint.md" download>
+                <Download className="size-4" /> Télécharger le guide
+              </a>
+            </Button>
             <Button variant="ghost" asChild className="min-h-11">
               <Link to="/">Retour au tableau de bord <ArrowRight className="size-4" /></Link>
             </Button>
@@ -184,7 +190,47 @@ function HelpPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+      <section className="space-y-4">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">Explorer</p>
+          <h2 className="mt-2 text-2xl font-semibold">Les rubriques d'aide</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Ouvre une rubrique pour voir les conseils, ou accède directement à la page concernée.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-3"><PlayCircle className="size-5 text-primary" /><h3 className="font-semibold">Visite guidée</h3></div>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Un parcours interactif qui montre les principales zones de l'application.</p>
+            <Button variant="outline" className="mt-4 w-full" onClick={() => window.dispatchEvent(new CustomEvent("archipoint:open-guide"))}>Lancer le tour</Button>
+          </article>
+          <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-3"><FileJson className="size-5 text-primary" /><h3 className="font-semibold">Import JSON avec ChatGPT</h3></div>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Structure les idées, vérifie un aperçu puis prépare un lot JSON.</p>
+            <a href="#json-workflow" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">Voir le guide <ArrowRight className="size-4" /></a>
+          </article>
+          <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-3"><BookOpen className="size-5 text-primary" /><h3 className="font-semibold">Chantiers</h3></div>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Retrouve les informations du terrain, la localisation, les équipes et l'avancement.</p>
+            <Button variant="outline" asChild className="mt-4 w-full"><Link to="/chantiers">Ouvrir les chantiers</Link></Button>
+          </article>
+          <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-3"><ListChecks className="size-5 text-primary" /><h3 className="font-semibold">Projets et tâches</h3></div>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Structure les missions, découpe le travail en actions et suit leur progression.</p>
+            <div className="mt-4 flex gap-2"><Button variant="outline" asChild className="min-w-0 flex-1"><Link to="/projets">Projets</Link></Button><Button variant="outline" asChild className="min-w-0 flex-1"><Link to="/taches">Tâches</Link></Button></div>
+          </article>
+          <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-3"><CheckCircle2 className="size-5 text-primary" /><h3 className="font-semibold">Présences</h3></div>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Consulte la page de présence et suis les options de pointage disponibles pour ton compte.</p>
+            <Button variant="outline" asChild className="mt-4 w-full"><Link to="/presences">Ouvrir les présences</Link></Button>
+          </article>
+          <article className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-3"><ClipboardPaste className="size-5 text-primary" /><h3 className="font-semibold">Congés et calendrier</h3></div>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Retrouve les demandes de congé et les événements depuis les pages dédiées.</p>
+            <div className="mt-4 flex gap-2"><Button variant="outline" asChild className="min-w-0 flex-1"><Link to="/conges">Congés</Link></Button><Button variant="outline" asChild className="min-w-0 flex-1"><Link to="/calendrier">Calendrier</Link></Button></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="json-workflow" className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
         <article className="rounded-2xl border border-border bg-card p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="size-5" /></div>
