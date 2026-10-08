@@ -347,7 +347,7 @@ export function saveEventRemote(db: Firestore, organizationId: string, item: Cal
   return { ...item, ...event };
 }
 
-export const deleteProject = (db: Firestore, id: string) => removeOrganizationDoc(db, "projects", id);
+export async function deleteProject(db: Firestore, id: string): Promise<void> { await deleteDoc(doc(db, "projects", id)); }
 export const deleteSite = (db: Firestore, id: string) => deleteDoc(doc(db, "sites", id));
 export const deleteTaskRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "tasks", id);
 export const deleteEmployeeRemote = (db: Firestore, id: string) => removeOrganizationDoc(db, "employees", id);
