@@ -383,7 +383,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Button>
               <Button
                 variant="outline"
-                size="icon"
                 className="h-9 gap-1.5 border-primary/20 bg-primary/[0.04] px-2.5 text-primary hover:bg-primary/10 hover:text-primary md:hidden"
                 aria-label="Ouvrir Archi IA"
                 title="Archi IA"
