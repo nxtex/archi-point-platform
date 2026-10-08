@@ -6,7 +6,7 @@ Ce guide explique comment transformer une idée en chantiers, projets et tâches
 
 ## Le principe
 
-Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel à l’IA. L'assistant t'aide à organiser les informations, pose les questions indispensables et affiche une prévisualisation avant de produire le JSON.
+Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel à l’IA de ton choix. L’assistant t’aide à organiser les informations, pose les questions indispensables et affiche une prévisualisation avant de produire le JSON.
 
 ## Les 5 étapes
 
@@ -20,7 +20,7 @@ Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel 
 
 > Prépare un chantier à Oran, dirigé par Samir. Je veux organiser les travaux en plusieurs tâches : vérifier les plans, préparer les achats et planifier le démarrage. Aide-moi à structurer tout ça et montre-moi ce que tu proposes avant de créer le JSON.
 
-l’IA doit d'abord présenter ce qu'il a compris, proposer une organisation, signaler les informations manquantes et demander validation. Il ne doit pas inventer des dates, des budgets, des personnes ou des identifiants.
+L’IA doit d'abord présenter ce qu'il a compris, proposer une organisation, signaler les informations manquantes et demander validation. Il ne doit pas inventer des dates, des budgets, des personnes ou des identifiants.
 
 ## Qu'est-ce qu'une prévisualisation ?
 
@@ -31,7 +31,7 @@ Avant de générer le JSON, l’IA doit présenter :
 - les champs inconnus ou à confirmer ;
 - les propositions qu'il suggère et qui ne sont pas encore des décisions confirmées.
 
-Tu peux ensuite demander : « Change cette priorité », « Supprime cette tâche », « Ajoute une étape » ou « Sépare ce projet en deux phases ». l’IA doit mettre à jour l'aperçu avant de finaliser.
+Tu peux ensuite demander : « Change cette priorité », « Supprime cette tâche », « Ajoute une étape » ou « Sépare ce projet en deux phases ». L’IA doit mettre à jour l'aperçu avant de finaliser.
 
 ## Informations obligatoires
 
