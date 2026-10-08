@@ -11,9 +11,9 @@
   overflow: hidden;
   isolation: isolate;
   color: var(--ai-ink);
-  background: rgba(15, 7, 10, .30);
-  backdrop-filter: brightness(.66) saturate(.72);
-  -webkit-backdrop-filter: brightness(.66) saturate(.72);
+  background: rgba(15, 7, 10, .52);
+  backdrop-filter: brightness(.48) saturate(.68);
+  -webkit-backdrop-filter: brightness(.48) saturate(.68);
   font-family: "Figtree", ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
