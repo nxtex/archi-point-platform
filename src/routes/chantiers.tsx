@@ -64,7 +64,7 @@ function Page() {
     if (!window.confirm(`Supprimer le chantier « ${site.name} » ? Cette action sera enregistrée dans l'historique.`)) return;
     deleteSite.mutate({ site, user: user?.name }, {
       onSuccess: () => toast.success("Chantier supprimé", { description: site.name }),
-      onError: () => toast.error("Suppression du chantier impossible"),
+      onError: (error) => toast.error("Suppression du chantier impossible", { description: error instanceof Error ? error.message : "Vérifie les droits Firestore et réessaie." }),
     });
   }
 
