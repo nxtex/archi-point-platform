@@ -22,6 +22,7 @@ import {
   FileDown,
   Search,
   BrainCircuit,
+  Orbit,
   Settings,
   Sun,
   Upload,
@@ -238,8 +239,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       const modifier = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
-      // Cmd/Ctrl + Shift + K opens MorphOrb without navigating away.
-      if (modifier && e.shiftKey && key === "k") {
+      // Cmd/Ctrl + Option/Alt + M opens MorphOrb without navigating away.
+      if (modifier && e.altKey && !e.shiftKey && key === "m") {
         e.preventDefault();
         setPaletteOpen(false);
         setMorphOrbOpen((open) => !open);
@@ -353,6 +354,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="truncate">Rechercher un employé, un chantier…</span>
                 <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-[0.65rem]">⌘K</kbd>
               </button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => { setPaletteOpen(false); setMorphOrbOpen(true); }}
+                className="ml-1 hidden h-9 gap-2 border-primary/20 bg-primary/[0.04] px-3 text-sm text-primary shadow-none transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary md:inline-flex"
+                aria-label="Ouvrir MorphOrb, l’assistant IA"
+                title="Ouvrir l’assistant IA (⌘⌥M / Ctrl+Alt+M)"
+              >
+                <Orbit className="size-4" />
+                <span>Assistant IA</span>
+                <kbd className="ml-1 rounded border border-primary/20 px-1.5 py-0.5 text-[0.62rem] opacity-75">⌘⌥M</kbd>
+              </Button>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
@@ -365,6 +378,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setPaletteOpen(true)}
               >
                 <Search className="size-5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-9 border-primary/20 bg-primary/[0.04] text-primary hover:bg-primary/10 hover:text-primary md:hidden"
+                aria-label="Ouvrir l’assistant IA MorphOrb"
+                title="Assistant IA"
+                onClick={() => { setPaletteOpen(false); setMorphOrbOpen(true); }}
+              >
+                <Orbit className="size-4" />
               </Button>
               <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
                 {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
