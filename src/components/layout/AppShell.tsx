@@ -22,7 +22,7 @@ import {
   Moon,
   FileDown,
   Search,
-  Sparkles,
+  BrainCircuit,
   Settings,
   Sun,
   Upload,
@@ -431,7 +431,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="mb-3 flex items-center gap-2">
             <span className="relative flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <span className="absolute inset-0 animate-pulse rounded-xl bg-primary/10" />
-              <Sparkles className="relative size-4" />
+              <BrainCircuit className="relative size-4" />
             </span>
             <div>
               <p className="text-sm font-semibold tracking-tight">Recherche globale</p>
