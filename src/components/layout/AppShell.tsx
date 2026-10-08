@@ -207,16 +207,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? searchEmployees.filter((employee) => matches(query, employee.firstName, employee.lastName, employee.role, employee.email, employee.site, employee.employeeNumber)).slice(0, 5)
     : [];
   const siteResults = query && canSee("chantiers")
-    ? searchSites.filter((site) => matches(query, site.name, site.city, site.country, site.manager, site.status, site.priority, site.team.join(" "))).slice(0, 5)
+    ? searchSites.filter((site) => matches(query, site.name, site.city, site.country, site.manager, site.status, site.priority, site.team?.join(" ") ?? "")).slice(0, 5)
     : [];
   const projectResults = query && canSee("projets")
     ? searchProjects.filter((project) => matches(query, project.name, project.location, project.client, project.owner, project.manager, project.code, project.status, project.priority)).slice(0, 5)
     : [];
   const projectNameById = new Map(searchProjects.map((project) => [project.id, project.name]));
   const taskResults = query && canSee("taches")
-    ? searchTasks.filter((task) => matches(query, task.title, task.assignee, task.project, projectNameById.get(task.projectId ?? ""), task.column, task.priority, task.tags.join(" "))).slice(0, 5)
+    ? searchTasks.filter((task) => matches(query, task.title, task.assignee, task.project, projectNameById.get(task.projectId ?? ""), task.column, task.priority, task.tags?.join(" ") ?? "")).slice(0, 5)
     : [];
-  const hasSearchResults = navResults.length > 0 || employeeResults.length > 0 || siteResults.length > 0 || projectResults.length > 0 || taskResults.length > 0;
   const closeSearch = () => {
     setPaletteOpen(false);
     setSearchQuery("");
@@ -548,7 +547,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {taskResults.length > 0 && (
             <CommandGroup heading={`Tâches · ${taskResults.length}`}>
               {taskResults.map((task) => (
-                <CommandItem key={task.id} value={`task ${task.title} ${task.assignee} ${task.column} ${task.priority} ${task.tags.join(" ")}`} onSelect={() => { closeSearch(); navigate({ to: "/taches" }); }} className="min-h-12 rounded-xl px-3">
+                <CommandItem key={task.id} value={`task ${task.title} ${task.assignee} ${task.column} ${task.priority} ${task.tags?.join(" ") ?? ""}`} onSelect={() => { closeSearch(); navigate({ to: "/taches" }); }} className="min-h-12 rounded-xl px-3">
                   <span className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600"><KanbanSquare className="size-4" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{task.title}</span>
