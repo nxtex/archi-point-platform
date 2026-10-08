@@ -180,7 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [archiAiOpen, setArchiAIOpen] = useState(false);
+  const [archiAiOpen, setArchiAiOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [constructionModule, setConstructionModule] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -246,7 +246,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (archiAiShortcut) {
         e.preventDefault();
         setPaletteOpen(false);
-        setArchiAIOpen((open) => !open);
+        setArchiAiOpen((open) => !open);
         return;
       }
 
@@ -258,7 +258,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
 
       if (key === "escape") {
-        setArchiAIOpen(false);
+        setArchiAiOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -360,7 +360,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => { setPaletteOpen(false); setArchiAIOpen(true); }}
+                onClick={() => { setPaletteOpen(false); setArchiAiOpen(true); }}
                 className="ml-1 hidden h-9 gap-2 border-primary/20 bg-primary/[0.04] px-3 text-sm text-primary shadow-none transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary md:inline-flex"
                 aria-label="Ouvrir Archi IA"
                 title="Ouvrir Archi IA (⌘⌃M / Ctrl+Alt+M)"
@@ -387,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="h-9 gap-1.5 border-primary/20 bg-primary/[0.04] px-2.5 text-primary hover:bg-primary/10 hover:text-primary md:hidden"
                 aria-label="Ouvrir Archi IA"
                 title="Archi IA"
-                onClick={() => { setPaletteOpen(false); setArchiAIOpen(true); }}
+                onClick={() => { setPaletteOpen(false); setArchiAiOpen(true); }}
               >
                 <BrainCircuit className="size-4" />
                 <span className="text-xs font-medium">IA</span>
@@ -465,7 +465,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {archiAiOpen && (
         <ArchiAI
           minThinkMs={2200}
-          onClose={() => setArchiAIOpen(false)}
+          onClose={() => setArchiAiOpen(false)}
           onSubmit={(question) =>
             `Démo : « ${question} ». Archi IA n'est pas encore connectée à un moteur d'IA.`
           }
