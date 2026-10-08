@@ -2,7 +2,6 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowRight,
   Bell,
-  Building2,
   CalendarDays,
   Construction,
   CalendarOff,
@@ -331,7 +330,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setPaletteOpen(true)}
                 className="ml-4 hidden h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 md:flex"
               >
-                <Building2 className="size-4 shrink-0" />
+                <BrainCircuit className="size-4 shrink-0" />
                 <span className="truncate">Rechercher un employé, un chantier…</span>
                 <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-[0.65rem]">⌘K</kbd>
               </button>
