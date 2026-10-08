@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FolderKanban, LayoutGrid, Map as MapIcon, Pencil, Plus, Rows3, Search } from "lucide-react";
+import { FolderKanban, LayoutGrid, Map as MapIcon, Pencil, Plus, Rows3, Search, Trash2 } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { ProjectDialog } from "@/components/forms/ProjectDialog";
@@ -26,7 +26,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChangeTimeline } from "@/components/kit/history";
 import { matches } from "@/lib/search";
 import { currency } from "@/data/demo";
-import { useProjects } from "@/data/hooks";
+import { useDeleteProject, useProjects } from "@/data/hooks";
+import { readSession } from "@/lib/auth";
 import type { Project } from "@/data/types";
 import { coordsFromLocation } from "@/lib/geo";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,6 +52,8 @@ const pct = (v: number) => `${(v * 100).toFixed(1).replace(".", ",")} %`;
 
 function Page() {
   const { data: projects } = useProjects();
+  const deleteProject = useDeleteProject();
+  const canDelete = readSession()?.role === "Direction";
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [mission, setMission] = useState("all");
@@ -359,7 +362,29 @@ function Page() {
                 <p className="text-[0.66rem] uppercase tracking-[0.16em] text-muted-foreground">Observations</p>
                 <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{selected.observations || "Aucune observation."}</p>
               </div>
-              <DialogFooter>
+              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                {canDelete ? (
+                  <Button
+                    variant="destructive"
+                    disabled={deleteProject.isPending}
+                    onClick={async () => {
+                      if (!selected) return;
+                      const confirmed = window.confirm(
+                        "Supprimer définitivement le projet « " + selected.name + " » ? Cette action est irréversible.",
+                      );
+                      if (!confirmed) return;
+                      try {
+                        await deleteProject.mutateAsync({ project: selected });
+                        setSelected(null);
+                      } catch (error) {
+                        window.alert(error instanceof Error ? error.message : "Impossible de supprimer le projet.");
+                      }
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                    {deleteProject.isPending ? "Suppression…" : "Supprimer"}
+                  </Button>
+                ) : <span />}
                 <Button onClick={() => openEdit(selected)}>
                   <Pencil className="size-4" /> Modifier ce projet
                 </Button>
