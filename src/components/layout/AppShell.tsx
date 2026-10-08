@@ -35,6 +35,7 @@ import { useEmployees, useProjects, useTasks } from "@/data/hooks";
 import { useManagedSites } from "@/data/siteActions";
 import { matches } from "@/lib/search";
 
+import MorphOrb from "@/components/ai/MorphOrb";
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
@@ -179,6 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [morphOrbOpen, setMorphOrbOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [constructionModule, setConstructionModule] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -233,9 +235,26 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+      const modifier = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      // Cmd/Ctrl + Shift + K opens MorphOrb without navigating away.
+      if (modifier && e.shiftKey && key === "k") {
         e.preventDefault();
-        setPaletteOpen((v) => !v);
+        setPaletteOpen(false);
+        setMorphOrbOpen((open) => !open);
+        return;
+      }
+
+      // Keep the existing Cmd/Ctrl + K global search shortcut unchanged.
+      if (modifier && !e.shiftKey && key === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
+
+      if (key === "escape") {
+        setMorphOrbOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -416,6 +435,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
       <GlobalJsonImport />
+
+      {morphOrbOpen && (
+        <MorphOrb
+          minThinkMs={2200}
+          onClose={() => setMorphOrbOpen(false)}
+          onSubmit={(question) =>
+            `Demo : « ${question} ». MorphOrb n'est pas encore connectée à une IA.`
+          }
+        />
+      )}
 
       <CommandDialog
         open={paletteOpen}
