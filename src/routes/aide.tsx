@@ -296,7 +296,7 @@ function HelpPage() {
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 print:hidden">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold">Prompt maître l’IA</h2>
+            <h2 className="text-xl font-semibold">Prompt maître pour l’IA</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               Copie ce prompt au début d'une nouvelle conversation. Ensuite, décris tes idées normalement : l’IA t’aidera à les structurer avant de générer le JSON.
             </p>
