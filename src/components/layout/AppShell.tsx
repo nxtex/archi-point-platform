@@ -36,7 +36,7 @@ import { useEmployees, useProjects, useTasks } from "@/data/hooks";
 import { useManagedSites } from "@/data/siteActions";
 import { matches } from "@/lib/search";
 
-import MorphOrb from "@/components/ai/MorphOrb";
+import ArchiAI from "@/components/ai/ArchiAI";
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
@@ -181,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [morphOrbOpen, setMorphOrbOpen] = useState(false);
+  const [archiAiOpen, setArchiAIOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [constructionModule, setConstructionModule] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -239,11 +239,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       const modifier = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
-      // Cmd/Ctrl + Option/Alt + M opens MorphOrb without navigating away.
-      if (modifier && e.altKey && !e.shiftKey && key === "m") {
+      // Mac: Cmd + Control + M. Windows/Linux: Ctrl + Alt + M.
+      // Use the physical key code so keyboard layout does not change the shortcut.
+      const archiAiShortcut = e.code === "KeyM" && !e.shiftKey && (
+        (e.metaKey && e.ctrlKey && !e.altKey) || (!e.metaKey && e.ctrlKey && e.altKey)
+      );
+      if (archiAiShortcut) {
         e.preventDefault();
         setPaletteOpen(false);
-        setMorphOrbOpen((open) => !open);
+        setArchiAIOpen((open) => !open);
         return;
       }
 
@@ -255,7 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
 
       if (key === "escape") {
-        setMorphOrbOpen(false);
+        setArchiAIOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -357,14 +361,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => { setPaletteOpen(false); setMorphOrbOpen(true); }}
+                onClick={() => { setPaletteOpen(false); setArchiAIOpen(true); }}
                 className="ml-1 hidden h-9 gap-2 border-primary/20 bg-primary/[0.04] px-3 text-sm text-primary shadow-none transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary md:inline-flex"
-                aria-label="Ouvrir MorphOrb, l’assistant IA"
-                title="Ouvrir l’assistant IA (⌘⌥M / Ctrl+Alt+M)"
+                aria-label="Ouvrir Archi IA"
+                title="Ouvrir Archi IA (⌘⌃M / Ctrl+Alt+M)"
               >
-                <Orbit className="size-4" />
-                <span>Assistant IA</span>
-                <kbd className="ml-1 rounded border border-primary/20 px-1.5 py-0.5 text-[0.62rem] opacity-75">⌘⌥M</kbd>
+                <BrainCircuit className="size-4" />
+                <span>IA</span>
               </Button>
             </div>
 
@@ -383,11 +386,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 variant="outline"
                 size="icon"
                 className="size-9 border-primary/20 bg-primary/[0.04] text-primary hover:bg-primary/10 hover:text-primary md:hidden"
-                aria-label="Ouvrir l’assistant IA MorphOrb"
-                title="Assistant IA"
-                onClick={() => { setPaletteOpen(false); setMorphOrbOpen(true); }}
+                aria-label="Ouvrir Archi IA"
+                title="Archi IA"
+                onClick={() => { setPaletteOpen(false); setArchiAIOpen(true); }}
               >
-                <Orbit className="size-4" />
+                <BrainCircuit className="size-4" />
               </Button>
               <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
                 {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
@@ -459,12 +462,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
       <GlobalJsonImport />
 
-      {morphOrbOpen && (
-        <MorphOrb
+      {archiAiOpen && (
+        <ArchiAI
           minThinkMs={2200}
-          onClose={() => setMorphOrbOpen(false)}
+          onClose={() => setArchiAIOpen(false)}
           onSubmit={(question) =>
-            `Demo : « ${question} ». MorphOrb n'est pas encore connectée à une IA.`
+            `Démo : « ${question} ». Archi IA n'est pas encore connectée à un moteur d'IA.`
           }
         />
       )}
