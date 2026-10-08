@@ -186,7 +186,7 @@ const R_CONDENSE: Track[] = [
   T("orb.alpha", 1, 0, 0, 250, E.out),
   T("sOp", 1, 0, 0, 250, E.out),
 ];
-const R_GREEN_OUT: Track[] = [T("oCore", 1, 0, 0, 120, E.out)];
+const R_CORE_OUT: Track[] = [T("oCore", 1, 0, 0, 120, E.out)];
 const rCardIn = (tw: number): Track[] => [
   T("oCard", 0, 1, 0, 250, E.out),
   T("hOp", 0, 1, 0, 250, E.out),
@@ -255,7 +255,7 @@ const COLORS: string[] = (() => {
   const out: string[] = [];
   for (let gi = 0; gi <= G_STEPS; gi++) {
     const g = gi / G_STEPS;
-    const r = Math.round(lerp(235, 52, g)), gg = Math.round(lerp(235, 211, g)), b = Math.round(lerp(235, 153, g));
+    const r = Math.round(lerp(235, 142, g)), gg = Math.round(lerp(235, 46, g)), b = Math.round(lerp(235, 71, g));
     for (let ai = 0; ai <= A_STEPS; ai++) out.push(`rgba(${r},${gg},${b},${(ai / A_STEPS).toFixed(3)})`);
   }
   return out;
@@ -674,7 +674,7 @@ function createRuntime(env: Env): Runtime {
         wDur = 250;
         wStagger = 0;
         env.ui.setAnswer(body);
-        await go(R_GREEN_OUT);
+        await go(R_CORE_OUT);
         setNow("w", geo.cw); setNow("h", CARD_H); setNow("r", 20); setNow("dotS", 1);
         await go(rCardIn(wDur));
       }
