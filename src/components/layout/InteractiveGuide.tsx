@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { HelpCircle, Sparkles } from "lucide-react";
+import { BookOpen, HelpCircle, PlayCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Tour, type TourStep } from "@/components/ui/product-tour";
@@ -73,6 +73,15 @@ export function InteractiveGuide({
   }, [forceOpen, uid]);
 
   React.useEffect(() => {
+    const openGuide = () => {
+      setIndex(0);
+      setOpen(true);
+    };
+    window.addEventListener("archipoint:open-guide", openGuide);
+    return () => window.removeEventListener("archipoint:open-guide", openGuide);
+  }, []);
+
+  React.useEffect(() => {
     if (!open || !PRESENCE_TOUR_INDICES.has(index)) return;
     const timer = window.setTimeout(() => {
       const el = document.querySelector(STEPS[index].target ?? "");
@@ -117,20 +126,46 @@ export function InteractiveGuide({
   );
 }
 
-export function GuideButton({ collapsed, onClick }: { collapsed: boolean; onClick: () => void }) {
+export function GuideButton({
+  collapsed,
+  onGuideClick,
+  onHelpClick,
+}: {
+  collapsed: boolean;
+  onGuideClick: () => void;
+  onHelpClick: () => void;
+}) {
   return (
-    <button
-      type="button"
-      data-guide="guide"
-      onClick={onClick}
-      className={cn(
-        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-all duration-200 hover:bg-primary/10 hover:text-primary",
-        collapsed && "justify-center px-0",
-      )}
-      aria-label="Ouvrir le guide ArchiPoint"
-    >
-      <HelpCircle className="size-4 shrink-0" />
-      {!collapsed && "Guide & aide"}
-    </button>
+    <div className={cn("flex gap-1.5", collapsed ? "flex-col items-center" : "w-full")}>
+      <button
+        type="button"
+        data-guide="guide"
+        onClick={onGuideClick}
+        className={cn(
+          "flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary",
+          !collapsed && "min-w-0 flex-1",
+          collapsed && "w-10 justify-center px-0",
+        )}
+        aria-label="Lancer la visite guidée ArchiPoint"
+        title={collapsed ? "Guide interactif" : undefined}
+      >
+        <PlayCircle className="size-4 shrink-0" />
+        {!collapsed && "Guide"}
+      </button>
+      <button
+        type="button"
+        onClick={onHelpClick}
+        className={cn(
+          "flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary",
+          !collapsed && "min-w-0 flex-1",
+          collapsed && "w-10 justify-center px-0",
+        )}
+        aria-label="Ouvrir le centre d'aide ArchiPoint"
+        title={collapsed ? "Aide" : undefined}
+      >
+        <BookOpen className="size-4 shrink-0" />
+        {!collapsed && "Aide"}
+      </button>
+    </div>
   );
 }
