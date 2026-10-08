@@ -25,7 +25,7 @@ export const Route = createFileRoute("/aide")({
   head: () => ({
     meta: [
       { title: "Aide & documentation — ArchiPoint" },
-      { name: "description", content: "Guides pratiques, visite interactive et préparation des imports JSON avec ChatGPT." },
+      { name: "description", content: "Guides pratiques, visite interactive et préparation des imports JSON avec l’IA de ton choix." },
     ],
   }),
   component: HelpPage,
@@ -79,7 +79,7 @@ const steps = [
   {
     number: "01",
     title: "Décris ton idée",
-    text: "Écris normalement ce que tu veux créer. Tu peux mélanger les idées au départ : ChatGPT t'aidera à les organiser.",
+    text: "Écris normalement ce que tu veux créer. Tu peux mélanger les idées au départ : l’IA t’aidera à les organiser.",
     icon: Lightbulb,
   },
   {
@@ -97,7 +97,7 @@ const steps = [
   {
     number: "04",
     title: "Copie le JSON",
-    text: "Après validation, ChatGPT fournit un seul bloc JSON prêt à copier pour un ou plusieurs éléments.",
+    text: "Après validation, l’IA fournit un seul bloc JSON prêt à copier pour un ou plusieurs éléments.",
     icon: FileJson,
   },
   {
@@ -115,7 +115,7 @@ function HelpPage() {
     try {
       await navigator.clipboard.writeText(JSON_PROMPT);
       setCopied(true);
-      toast.success("Prompt copié", { description: "Colle-le dans une nouvelle conversation ChatGPT." });
+      toast.success("Prompt copié", { description: "Colle-le dans une nouvelle conversation avec l’IA." });
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("Copie impossible", { description: "Sélectionne le texte du prompt et copie-le manuellement." });
@@ -139,7 +139,7 @@ function HelpPage() {
           </div>
           <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">De tes idées à ArchiPoint.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Prépare des chantiers, projets et tâches avec ChatGPT. Organise tes idées, vérifie une prévisualisation, puis importe les données dans ArchiPoint.
+            Prépare des chantiers, projets et tâches avec l’IA de ton choix. Organise tes idées, vérifie une prévisualisation, puis importe les données dans ArchiPoint.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 print:hidden">
             <Button onClick={copyPrompt} className="min-h-11">
@@ -160,7 +160,7 @@ function HelpPage() {
           </div>
           <div className="mt-5 rounded-xl border border-border bg-background/70 p-3 text-xs leading-5 text-muted-foreground print:hidden">
             <Sparkles className="mr-1 inline size-3.5 text-primary" />
-            Astuce : le prompt maître demande à ChatGPT de montrer les éléments prévus avant de générer le JSON. Tu peux corriger l'aperçu avant de le valider.
+            Astuce : le prompt maître demande à l’IA de montrer les éléments prévus avant de générer le JSON. Tu peux corriger l'aperçu avant de le valider.
           </div>
         </div>
       </section>
@@ -203,7 +203,7 @@ function HelpPage() {
             <Button variant="outline" className="mt-4 w-full" onClick={() => window.dispatchEvent(new CustomEvent("archipoint:open-guide"))}>Lancer le tour</Button>
           </article>
           <article className="rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-center gap-3"><FileJson className="size-5 text-primary" /><h3 className="font-semibold">Import JSON avec ChatGPT</h3></div>
+            <div className="flex items-center gap-3"><FileJson className="size-5 text-primary" /><h3 className="font-semibold">Import JSON avec l’IA de ton choix</h3></div>
             <p className="mt-2 text-sm leading-5 text-muted-foreground">Structure les idées, vérifie un aperçu puis prépare un lot JSON.</p>
             <a href="#json-workflow" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">Voir le guide <ArrowRight className="size-4" /></a>
           </article>
@@ -243,7 +243,7 @@ function HelpPage() {
             « Prépare un chantier à Oran, dirigé par Samir. Je veux organiser les travaux en plusieurs tâches : vérifier les plans, préparer les achats et planifier le démarrage. Aide-moi à structurer tout ça et montre-moi ce que tu proposes avant de créer le JSON. »
           </blockquote>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
-            ChatGPT doit clarifier les informations indispensables, proposer une organisation, présenter les éléments à ajouter, puis attendre ta validation.
+            l’IA doit clarifier les informations indispensables, proposer une organisation, présenter les éléments à ajouter, puis attendre ta validation.
           </p>
         </article>
         <article className="rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -259,7 +259,7 @@ function HelpPage() {
               "Les noms et les responsables sont corrects.",
               "Les tâches sont liées au bon projet si l'association est connue.",
               "Les dates et priorités correspondent à ton besoin.",
-              "Les propositions de ChatGPT ne sont pas présentées comme des faits.",
+              "Les propositions de l’IA ne sont pas présentées comme des faits.",
               "Tu sais quels types sont réellement importables.",
             ].map((item) => <li key={item} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span>{item}</span></li>)}
           </ul>
@@ -269,7 +269,7 @@ function HelpPage() {
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-xl font-semibold">Ce qui est importable aujourd'hui</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          L'import JSON de l'application prend actuellement en charge les chantiers, projets et tâches. Les employés, présences, congés et événements peuvent être préparés avec ChatGPT, mais leur import effectif n'est pas encore activé par cet outil.
+          L'import JSON de l'application prend actuellement en charge les chantiers, projets et tâches. Les employés, présences, congés et événements peuvent être préparés avec l’IA de ton choix, mais leur import effectif n'est pas encore activé par cet outil.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
@@ -296,9 +296,9 @@ function HelpPage() {
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 print:hidden">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold">Prompt maître ChatGPT</h2>
+            <h2 className="text-xl font-semibold">Prompt maître l’IA</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Copie ce prompt au début d'une nouvelle conversation. Ensuite, décris tes idées normalement : ChatGPT t'aidera à les structurer avant de générer le JSON.
+              Copie ce prompt au début d'une nouvelle conversation. Ensuite, décris tes idées normalement : l’IA t’aidera à les structurer avant de générer le JSON.
             </p>
           </div>
           <Button variant="outline" onClick={copyPrompt}><Copy className="size-4" /> Copier le prompt</Button>
