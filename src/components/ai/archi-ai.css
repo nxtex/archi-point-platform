@@ -75,7 +75,7 @@
   --oHalo: 0;
   --oPill: 1;
   --oBall: 0;
-  --oGreen: 0;
+  --oCore: 0;
   --oCard: 0;
   --oRing: 1;
   --oInput: 1;
@@ -107,7 +107,7 @@
   filter: blur(18px);
   pointer-events: none;
 }
-.ai-halo-green {
+.ai-halo-core {
   position: absolute;
   z-index: -1;
   inset: -38px;
@@ -150,12 +150,12 @@
   box-shadow: inset 0 0 30px rgba(139, 35, 59, .08), 0 0 40px rgba(139, 35, 59, .05);
   pointer-events: none;
 }
-.ai-green {
+.ai-core {
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  opacity: var(--oGreen);
+  opacity: var(--oCore);
   background: radial-gradient(circle at 35% 25%, #f0c5cd, #8e2e47 42%, #32121d 100%);
   box-shadow: 0 0 65px rgba(139, 35, 59, .15), inset 0 1px rgba(255,245,245,.24);
   pointer-events: none;
