@@ -15,7 +15,7 @@ const COPY = {
 
 type Phase = "idle" | "launch" | "assemble" | "think" | "resolve" | "condense" | "unfold" | "answered" | "reset";
 
-export interface MorphOrbProps {
+export interface ArchiAIProps {
   onSubmit?: (text: string) => Promise<string> | string;
   minThinkMs?: number;
   speed?: number;
@@ -144,7 +144,7 @@ const CONDENSE: Track[] = [
   T("sTy", 0, -6, 0, 160, E.in),
   T("orb.k", 1, 0, 120, 640, E.vortex),
   T("orb.vortex", 0, 1.6, 120, 640, E.vortex),
-  T("oGreen", 0, 1, 260, 700, E.spring),
+  T("oCore", 0, 1, 260, 700, E.spring),
   T("gs", 0.55, 1, 260, 700, E.spring),
   T("pulse", 0, 1, 320, 760, E.out),
   T("oHalo", 0, 0.35, 380, 700, E.out),
@@ -157,7 +157,7 @@ const unfoldTracks = (g: Geo, tw: number): Track[] => [
   T("w", 124, g.cw, 90, 700, E.card),
   T("h", 124, CARD_H, 90, 700, E.out),
   T("r", ORB_D / 2, 20, 90, 700, E.io),
-  T("oGreen", 1, 0, 200, 560, E.out),
+  T("oCore", 1, 0, 200, 560, E.out),
   T("oCard", 0, 1, 200, 560, E.out),
   T("oHalo", 0.35, 0, 300, 700, E.out),
   T("cHalo", 0.6, 0.22, 300, 700, E.out),
@@ -182,11 +182,11 @@ const R_IN: Track[] = [
 ];
 const R_RESOLVE: Track[] = [T("orb.sweep", 0, 1, 0, 250, E.io), T("orb.floor", 0, 0.95, 0, 250, E.out)];
 const R_CONDENSE: Track[] = [
-  T("oGreen", 0, 1, 0, 250, E.out),
+  T("oCore", 0, 1, 0, 250, E.out),
   T("orb.alpha", 1, 0, 0, 250, E.out),
   T("sOp", 1, 0, 0, 250, E.out),
 ];
-const R_GREEN_OUT: Track[] = [T("oGreen", 1, 0, 0, 120, E.out)];
+const R_GREEN_OUT: Track[] = [T("oCore", 1, 0, 0, 120, E.out)];
 const rCardIn = (tw: number): Track[] => [
   T("oCard", 0, 1, 0, 250, E.out),
   T("hOp", 0, 1, 0, 250, E.out),
@@ -194,10 +194,10 @@ const rCardIn = (tw: number): Track[] => [
   T("bloom", 1, 0.625, 0, 250, E.out),
 ];
 
-const FADE = ["oGlow", "oAur", "oPill", "oBall", "oGreen", "oCard", "oRing", "oInput", "oHalo", "sOp", "orb.alpha", "trail"];
+const FADE = ["oGlow", "oAur", "oPill", "oBall", "oCore", "oCard", "oRing", "oInput", "oHalo", "sOp", "orb.alpha", "trail"];
 
 const INIT: Record<string, number> = {
-  h: PILL_H, r: 999, oGlow: 1, oHalo: 0, oPill: 1, oBall: 0, oGreen: 0, oCard: 0, oRing: 1, oInput: 1, inScale: 1, oAur: 1,
+  h: PILL_H, r: 999, oGlow: 1, oHalo: 0, oPill: 1, oBall: 0, oCore: 0, oCard: 0, oRing: 1, oInput: 1, inScale: 1, oAur: 1,
   gs: 0.55, cs: 1, hOp: 0, dotS: 0, bloom: 1, u: 0, yOff: 0, trail: 0, pulse: -1, sOp: 0, sTy: 6, cHalo: 0, wp: 0,
   "orb.k": 0, "orb.alpha": 0, "orb.spin": 0, "orb.pop": 1, "orb.sweep": 0, "orb.vortex": 0, "orb.gain": 1, "orb.floor": 0, "orb.rad": 0,
 };
@@ -526,7 +526,7 @@ function createRuntime(env: Env): Runtime {
   };
 
   /* ── channels ── */
-  ["oGlow", "oHalo", "oPill", "oBall", "oGreen", "oCard", "oRing", "oInput", "oAur", "gs", "cs", "hOp", "dotS", "bloom"].forEach((n) => {
+  ["oGlow", "oHalo", "oPill", "oBall", "oCore", "oCard", "oRing", "oInput", "oAur", "gs", "cs", "hOp", "dotS", "bloom"].forEach((n) => {
     CH[n] = (v) => actor.style.setProperty("--" + n, fmt(v));
   });
   ["w", "h", "r"].forEach((n) => {
@@ -792,7 +792,7 @@ function createRuntime(env: Env): Runtime {
 /* ───────────────────────────── component ───────────────────────────── */
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-export default function MorphOrb(props: MorphOrbProps) {
+export default function ArchiAI(props: ArchiAIProps) {
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [value, setValue] = useState("");
   const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
@@ -969,12 +969,12 @@ export default function MorphOrb(props: MorphOrbProps) {
 
         <div className="ai-actor" ref={actorRef}>
           <div className="ai-underglow" aria-hidden="true" />
-          <div className="ai-halo-green" aria-hidden="true" />
+          <div className="ai-halo-core" aria-hidden="true" />
           <div className="ai-surface" aria-hidden="true">
             <div className="ai-aurora"><i /><i /><i /><i /></div>
           </div>
           <div className="ai-ball" aria-hidden="true" />
-          <div className="ai-green" aria-hidden="true" />
+          <div className="ai-core" aria-hidden="true" />
           <div className="ai-card" aria-hidden="true" />
           <div className="ai-ring" aria-hidden="true" />
 
