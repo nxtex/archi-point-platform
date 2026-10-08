@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BookOpen, HelpCircle, PlayCircle, Sparkles } from "lucide-react";
+import { BookOpen, PlayCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Tour, type TourStep } from "@/components/ui/product-tour";
