@@ -295,8 +295,10 @@ export async function saveTask(
   item: Task,
   actorUid: string,
 ): Promise<Task> {
-  const [existingSnap, employeeSnap, projectSnap] = await Promise.all([
-    getDoc(doc(db, "tasks", item.id)),
+  // Do not read the task document before writing it: a new task does not exist yet,
+  // and the Firestore read rule cannot authorize a getDoc() against a missing resource.
+  // The form/import already carries createdByUid for existing tasks; for new tasks we use actorUid.
+  const [employeeSnap, projectSnap] = await Promise.all([
     getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
     getDocs(query(collection(db, "projects"), where("organizationId", "==", organizationId))),
   ]);
@@ -310,13 +312,12 @@ export async function saveTask(
     item.projectId
       ? projects.find((entry) => entry.id === item.projectId)
       : projects.find((entry) => String(entry.data.name ?? "") === item.project.trim());
-  const existing = existingSnap.exists() ? (existingSnap.data() as Record<string, unknown>) : {};
   const payload = {
     ...item,
     organizationId,
     assigneeId: assigneeEntry?.id ?? null,
     projectId: projectEntry?.id ?? null,
-    createdByUid: typeof existing.createdByUid === "string" ? existing.createdByUid : (item.createdByUid ?? actorUid),
+    createdByUid: item.createdByUid ?? actorUid,
     updatedBy: actorUid,
   };
   await setDoc(doc(db, "tasks", item.id), payload, { merge: true });
