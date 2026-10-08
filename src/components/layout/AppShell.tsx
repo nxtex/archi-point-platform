@@ -22,7 +22,6 @@ import {
   FileDown,
   Search,
   BrainCircuit,
-  Orbit,
   Settings,
   Sun,
   Upload,
@@ -385,12 +384,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button
                 variant="outline"
                 size="icon"
-                className="size-9 border-primary/20 bg-primary/[0.04] text-primary hover:bg-primary/10 hover:text-primary md:hidden"
+                className="h-9 gap-1.5 border-primary/20 bg-primary/[0.04] px-2.5 text-primary hover:bg-primary/10 hover:text-primary md:hidden"
                 aria-label="Ouvrir Archi IA"
                 title="Archi IA"
                 onClick={() => { setPaletteOpen(false); setArchiAIOpen(true); }}
               >
                 <BrainCircuit className="size-4" />
+                <span className="text-xs font-medium">IA</span>
               </Button>
               <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
                 {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
