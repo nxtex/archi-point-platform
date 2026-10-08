@@ -1,4 +1,4 @@
-// component.tsx
+// ArchiAI.tsx
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./archi-ai.css";
 
@@ -513,7 +513,7 @@ function createRuntime(env: Env): Runtime {
   const applyWords = (v: number) => {
     const body = env.getBody();
     if (!body) return;
-    const nodes = body.querySelectorAll<HTMLElement>(".mo-w");
+    const nodes = body.querySelectorAll<HTMLElement>(".ai-w");
     const total = (nodes.length - 1) * wStagger + wDur;
     const time = v * total;
     const reduced = env.isReduced();
@@ -942,50 +942,50 @@ export default function MorphOrb(props: MorphOrbProps) {
 
   const labelInner = (name: string) =>
     name === COPY.done ? (
-      <span className="mo-lab-done">{name}</span>
+      <span className="ai-lab-done">{name}</span>
     ) : (
       <>
-        <span className="mo-lab-t">{name}</span>
-        <span className="mo-dots" aria-hidden="true"><i /><i /><i /></span>
+        <span className="ai-lab-t">{name}</span>
+        <span className="ai-dots" aria-hidden="true"><i /><i /><i /></span>
       </>
     );
 
   return (
-    <div className="mo-root" data-phase={phase} ref={rootRef}>
+    <div className="ai-root" data-phase={phase} ref={rootRef}>
       {props.onClose && (
-        <button type="button" className="mo-close" onClick={props.onClose} aria-label="Fermer Archi IA">
+        <button type="button" className="ai-close" onClick={props.onClose} aria-label="Fermer Archi IA">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
       )}
-      <div className="mo-bg" aria-hidden="true" />
-      <div className="mo-halo" aria-hidden="true" />
+      <div className="ai-bg" aria-hidden="true" />
+      <div className="ai-halo" aria-hidden="true" />
 
-      <div className="mo-mover" ref={moverRef}>
+      <div className="ai-mover" ref={moverRef}>
         {Array.from({ length: 6 }).map((_, i) => (
-          <span key={i} className="mo-trail" aria-hidden="true" ref={(el) => { ghostRefs.current[i] = el; }} />
+          <span key={i} className="ai-trail" aria-hidden="true" ref={(el) => { ghostRefs.current[i] = el; }} />
         ))}
 
-        <div className="mo-actor" ref={actorRef}>
-          <div className="mo-underglow" aria-hidden="true" />
-          <div className="mo-halo-green" aria-hidden="true" />
-          <div className="mo-surface" aria-hidden="true">
-            <div className="mo-aurora"><i /><i /><i /><i /></div>
+        <div className="ai-actor" ref={actorRef}>
+          <div className="ai-underglow" aria-hidden="true" />
+          <div className="ai-halo-green" aria-hidden="true" />
+          <div className="ai-surface" aria-hidden="true">
+            <div className="ai-aurora"><i /><i /><i /><i /></div>
           </div>
-          <div className="mo-ball" aria-hidden="true" />
-          <div className="mo-green" aria-hidden="true" />
-          <div className="mo-card" aria-hidden="true" />
-          <div className="mo-ring" aria-hidden="true" />
+          <div className="ai-ball" aria-hidden="true" />
+          <div className="ai-green" aria-hidden="true" />
+          <div className="ai-card" aria-hidden="true" />
+          <div className="ai-ring" aria-hidden="true" />
 
-          <form className="mo-input" ref={formRef} onSubmit={onFormSubmit} autoComplete="off">
-            <svg className="mo-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <form className="ai-input" ref={formRef} onSubmit={onFormSubmit} autoComplete="off">
+            <svg className="ai-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M10 3.5l1.7 4.8 4.8 1.7-4.8 1.7L10 16.5l-1.7-4.8L3.5 10l4.8-1.7L10 3.5z" />
               <path d="M18 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
             </svg>
             <input
               ref={inputRef}
-              className="mo-field"
+              className="ai-field"
               type="text"
               value={value}
               maxLength={200}
@@ -995,7 +995,7 @@ export default function MorphOrb(props: MorphOrbProps) {
               onChange={onChange}
               onKeyDown={onKeyDown}
             />
-            <button type="submit" className="mo-send" aria-label={COPY.send} data-ready={ready ? "" : undefined}>
+            <button type="submit" className="ai-send" aria-label={COPY.send} data-ready={ready ? "" : undefined}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5" />
                 <path d="M5.5 11.5L12 5l6.5 6.5" />
@@ -1003,18 +1003,18 @@ export default function MorphOrb(props: MorphOrbProps) {
             </button>
           </form>
 
-          <canvas className="mo-orb" ref={canvasRef} aria-hidden="true" />
-          <div className="mo-pulse" ref={pulseRef} aria-hidden="true" />
+          <canvas className="ai-orb" ref={canvasRef} aria-hidden="true" />
+          <div className="ai-pulse" ref={pulseRef} aria-hidden="true" />
 
-          <div className="mo-answer" ref={answerRef} tabIndex={-1} role="group" aria-label={COPY.answerTitle}>
-            <div className="mo-a-head">
-              <i className="mo-a-dot" aria-hidden="true" />
+          <div className="ai-answer" ref={answerRef} tabIndex={-1} role="group" aria-label={COPY.answerTitle}>
+            <div className="ai-a-head">
+              <i className="ai-a-dot" aria-hidden="true" />
               <span>{COPY.answerTitle}</span>
             </div>
-            <p className="mo-a-body" ref={bodyRef}>
+            <p className="ai-a-body" ref={bodyRef}>
               {words.map((w, i) => (
                 <React.Fragment key={i}>
-                  <span className="mo-w">{w}</span>{" "}
+                  <span className="ai-w">{w}</span>{" "}
                 </React.Fragment>
               ))}
             </p>
@@ -1022,20 +1022,20 @@ export default function MorphOrb(props: MorphOrbProps) {
         </div>
       </div>
 
-      <div className="mo-status" ref={statusRef} aria-hidden="true">
+      <div className="ai-status" ref={statusRef} aria-hidden="true">
         {lbl.prev !== null && (
-          <span key={"p" + lbl.n} className="mo-lab mo-out">{labelInner(lbl.prev)}</span>
+          <span key={"p" + lbl.n} className="ai-lab ai-out">{labelInner(lbl.prev)}</span>
         )}
-        <span key={"c" + lbl.n} className="mo-lab mo-in">{labelInner(lbl.cur)}</span>
+        <span key={"c" + lbl.n} className="ai-lab ai-in">{labelInner(lbl.cur)}</span>
       </div>
 
-      <button type="button" className="mo-reset" onClick={onReset}>{COPY.reset}</button>
+      <button type="button" className="ai-reset" onClick={onReset}>{COPY.reset}</button>
 
-      <div className="mo-live" ref={liveRef} role="status" aria-live="polite" />
+      <div className="ai-live" ref={liveRef} role="status" aria-live="polite" />
 
       {debug && (
-        <div className="mo-debug">
-          <span className="mo-chip">{phase}</span>
+        <div className="ai-debug">
+          <span className="ai-chip">{phase}</span>
           <label>
             <span>{dbgSpeed.toFixed(2)}×</span>
             <input
