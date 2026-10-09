@@ -18,6 +18,8 @@ export function ArchiSiteResults({ question }: { question: string }) {
   const asksTasks = /\b(tache|taches|reste|restant|restantes|a faire|retard|echeance|avancement)\b/.test(q);
   if (!asksPresence && !asksTasks) return null;
 
+  if (!canSee("chantiers")) return <p className="text-sm text-[#eadde0]">Ton rôle ne permet pas de consulter les données des chantiers.</p>;
+
   const site = sites.find((item) => normalize(item.name).length > 2 && q.includes(normalize(item.name)))
     ?? sites.find((item) => normalize(item.city).length > 2 && q.includes(normalize(item.city)));
   const statusLabels: Record<string, string> = { active: "En cours", paused: "En pause", study: "À l’étude", delivered: "Livré" };
@@ -58,8 +60,6 @@ export function ArchiSiteResults({ question }: { question: string }) {
       </div>
     );
   }
-
-  if (!canSee("chantiers")) return <p className="text-sm text-[#eadde0]">Ton rôle ne permet pas de consulter les données des chantiers.</p>;
 
   const siteName = normalize(site.name);
   const siteCity = normalize(site.city);
