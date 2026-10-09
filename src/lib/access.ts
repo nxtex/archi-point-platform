@@ -44,7 +44,7 @@ const ACCESS: Record<Role, ModuleKey[] | "all"> = {
     "pointeuse", "projets", "taches", "documents", "notifications", "parametres",
   ],
   Consultation: [
-    "dashboard", "rapports", "contributions", "calendrier", "chantiers, "projets", "taches", "documents", "notifications", "parametres",
+    "dashboard", "rapports", "contributions", "calendrier", "chantiers", "projets", "taches", "documents", "notifications", "parametres",
   ],
 };
 
