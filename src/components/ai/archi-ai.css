@@ -534,3 +534,35 @@
     font-size: 11px;
   }
 }
+
+
+/* Mobile search ergonomics: keep shortcuts visible, and lift the composer above
+   the native keyboard only after the user explicitly focuses the input. */
+@media (max-width: 640px) {
+  .ai-root[data-input-focused] .ai-input {
+    position: fixed;
+    z-index: 130;
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--ai-keyboard-inset, 0px) + max(10px, env(safe-area-inset-bottom)));
+    top: auto;
+    width: auto;
+    height: 58px;
+    padding: 0 13px 0 16px;
+    border: 1px solid rgba(215, 199, 165, .48);
+    border-radius: 20px;
+    background: rgba(20, 16, 18, .98);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .42), 0 0 0 1px rgba(215, 199, 165, .08);
+    opacity: 1;
+    transform: none;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .ai-root[data-input-focused] .ai-demo-prompts {
+    bottom: calc(var(--ai-keyboard-inset, 0px) + 82px + env(safe-area-inset-bottom));
+    max-height: min(34dvh, 260px);
+  }
+  .ai-root[data-input-focused] .ai-demo-title {
+    display: block;
+  }
+}
