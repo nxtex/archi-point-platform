@@ -797,6 +797,7 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : use
 export default function ArchiAI(props: ArchiAIProps) {
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [value, setValue] = useState("");
+  const [inputFocused, setInputFocused] = useState(false);
   const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
   const [answer, setAnswer] = useState("");
   const [dbgSpeed, setDbgSpeed] = useState(1);
@@ -849,7 +850,7 @@ export default function ArchiAI(props: ArchiAIProps) {
         clearInput: () => setValue(""),
         live: (s) => { if (liveRef.current) liveRef.current.textContent = s; },
         lock: (on) => { form.toggleAttribute("inert", on); },
-        idleReady: () => { inputRef.current?.focus({ preventScroll: true }); },
+        idleReady: () => { /* Keep the mobile keyboard closed until the user taps the search field. */ },
         focusAnswer: () => { answerRef.current?.focus({ preventScroll: true }); },
       },
     });
@@ -862,15 +863,24 @@ export default function ArchiAI(props: ArchiAIProps) {
       }
     };
     const onResize = () => {
-      if (phaseRef.current === "idle" && !rt.busy()) rt.home();
+      if (document.activeElement !== inputRef.current && phaseRef.current === "idle" && !rt.busy()) rt.home();
     };
+    const updateVisualViewport = () => {
+      const viewport = window.visualViewport;
+      const keyboardInset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      root.style.setProperty("--ai-keyboard-inset", `${keyboardInset}px`);
+    };
+    updateVisualViewport();
+    window.visualViewport?.addEventListener("resize", updateVisualViewport);
+    window.visualViewport?.addEventListener("scroll", updateVisualViewport);
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
-    inputRef.current?.focus({ preventScroll: true });
 
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", updateVisualViewport);
+      window.visualViewport?.removeEventListener("scroll", updateVisualViewport);
       mq.removeEventListener("change", onMq);
       window.clearTimeout(timers.current.typing);
       window.clearTimeout(timers.current.shake);
@@ -963,7 +973,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     );
 
   return (
-    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} ref={rootRef}>
+    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} data-input-focused={inputFocused ? "" : undefined} ref={rootRef}>
       {props.onClose && (
         <button type="button" className="ai-close" onClick={props.onClose} aria-label="Fermer Archi IA">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -1004,6 +1014,8 @@ export default function ArchiAI(props: ArchiAIProps) {
               placeholder={COPY.placeholder}
               aria-label="Posez votre question"
               spellCheck={false}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               onChange={onChange}
               onKeyDown={onKeyDown}
             />
