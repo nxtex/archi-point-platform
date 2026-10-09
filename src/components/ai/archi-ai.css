@@ -269,6 +269,7 @@
 .ai-a-body { margin: 0; overflow: hidden; color: rgba(250, 242, 240, .9); font-size: 12px; line-height: 1.6; }
 .ai-w { display: inline-block; opacity: 0; }
 .ai-status {
+  display: none !important; /* Hide the artificial thinking/search progress labels entirely. */
   position: absolute;
   top: calc(46% + 104px);
   left: 50%;
