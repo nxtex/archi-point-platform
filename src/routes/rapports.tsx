@@ -41,6 +41,10 @@ export const Route = createFileRoute("/rapports")({
 const PIE_COLORS = ["var(--color-success)", "var(--color-warning)", "var(--color-primary)", "var(--color-destructive)"];
 
 function Page() {
+  const { user } = useAuth();
+  const { data: projects } = useProjects();
+  const [contributionRows, setContributionRows] = useState<Array<{ id: string; employeeName: string; date: string; allocations: Record<string, number> }>>([]);
+  const [contributionsLoading, setContributionsLoading] = useState(false);
   const { data: metrics } = useDashboard();
   const { data: employees } = useEmployees();
   const [department, setDepartment] = useState("all");
@@ -51,7 +55,30 @@ function Page() {
     [employees, department],
   );
 
-  const departments = useMemo(() => [...new Set((employees ?? []).map((e) => e.department))], [employees]);\n  useEffect(() => {\n    if (!user || !["Direction", "RH"].includes(user.role) || !firebaseConfigured || !user.organizationId) { setContributionRows([]); return; }\n    let active = true;\n    setContributionsLoading(true);\n    const now = new Date();\n    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;\n    void getDocs(query(collection(requireFirebase().db, "projectContributions"), where("organizationId", "==", user.organizationId), where("date", ">=", `${month}-01`), where("date", "<=", `${month}-31`)))\n      .then((snapshot) => { if (active) setContributionRows(snapshot.docs.map((item) => ({ id: item.id, employeeName: String(item.data().employeeName ?? "Collaborateur"), date: String(item.data().date ?? ""), allocations: (item.data().allocations ?? {}) as Record<string, number> }))); })\n      .catch((error) => { if (active) toast.error("Impossible de charger les contributions pour le rapport", { description: error instanceof Error ? error.message : "Erreur de lecture." }); })\n      .finally(() => { if (active) setContributionsLoading(false); });\n    return () => { active = false; };\n  }, [user]);\n\n  const contributionSummary = useMemo(() => {\n    const summary = new Map<string, { projectId: string; name: string; percentTotal: number; declarations: number; employees: Set<string> }>();\n    contributionRows.forEach((row) => Object.entries(row.allocations).forEach(([projectId, percent]) => {\n      const name = projects?.find((project) => project.id === projectId)?.name ?? "Projet archivé";\n      const item = summary.get(projectId) ?? { projectId, name, percentTotal: 0, declarations: 0, employees: new Set<string>() };\n      item.percentTotal += Number(percent) || 0; item.declarations += 1; item.employees.add(row.employeeName); summary.set(projectId, item);\n    }));\n    return [...summary.values()].sort((a, b) => b.percentTotal - a.percentTotal);\n  }, [contributionRows, projects]);\n
+  const departments = useMemo(() => [...new Set((employees ?? []).map((e) => e.department))], [employees]);
+  useEffect(() => {
+    if (!user || !["Direction", "RH"].includes(user.role) || !firebaseConfigured || !user.organizationId) { setContributionRows([]); return; }
+    let active = true;
+    setContributionsLoading(true);
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    void getDocs(query(collection(requireFirebase().db, "projectContributions"), where("organizationId", "==", user.organizationId)))
+      .then((snapshot) => { if (active) setContributionRows(snapshot.docs.map((item) => ({ id: item.id, employeeName: String(item.data().employeeName ?? "Collaborateur"), date: String(item.data().date ?? ""), allocations: (item.data().allocations ?? {}) as Record<string, number> })).filter((row) => row.date.startsWith(month))); })
+      .catch((error) => { if (active) toast.error("Impossible de charger les contributions pour le rapport", { description: error instanceof Error ? error.message : "Erreur de lecture." }); })
+      .finally(() => { if (active) setContributionsLoading(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  const contributionSummary = useMemo(() => {
+    const summary = new Map<string, { projectId: string; name: string; percentTotal: number; declarations: number; employees: Set<string> }>();
+    contributionRows.forEach((row) => Object.entries(row.allocations).forEach(([projectId, percent]) => {
+      const name = projects?.find((project) => project.id === projectId)?.name ?? "Projet archivé";
+      const item = summary.get(projectId) ?? { projectId, name, percentTotal: 0, declarations: 0, employees: new Set<string>() };
+      item.percentTotal += Number(percent) || 0; item.declarations += 1; item.employees.add(row.employeeName); summary.set(projectId, item);
+    }));
+    return [...summary.values()].sort((a, b) => b.percentTotal - a.percentTotal);
+  }, [contributionRows, projects]);
+
 
   async function exportExcel() {
     setBusy("xlsx");
@@ -70,7 +97,11 @@ function Page() {
       })),
     );
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, sheet, "Presences");\n    if (user && ["Direction", "RH"].includes(user.role)) {\n      const contributionsSheet = XLSX.utils.json_to_sheet(contributionRows.map((row) => ({ Date: row.date, Collaborateur: row.employeeName, ...Object.fromEntries(Object.entries(row.allocations).map(([id, percent]) => [projects?.find((p) => p.id === id)?.name ?? id, percent])) })));\n      XLSX.utils.book_append_sheet(wb, contributionsSheet, "Contributions");\n    }
+    XLSX.utils.book_append_sheet(wb, sheet, "Presences");
+    if (user && ["Direction", "RH"].includes(user.role)) {
+      const contributionsSheet = XLSX.utils.json_to_sheet(contributionRows.map((row) => ({ Date: row.date, Collaborateur: row.employeeName, ...Object.fromEntries(Object.entries(row.allocations).map(([id, percent]) => [projects?.find((p) => p.id === id)?.name ?? id, percent])) })));
+      XLSX.utils.book_append_sheet(wb, contributionsSheet, "Contributions");
+    }
     XLSX.writeFile(wb, `archipoint-rapport-presences.xlsx`);
     setBusy(null);
     toast.success("Export Excel généré");
@@ -103,7 +134,12 @@ function Page() {
       doc.text(`${e.attendanceRate} %`, 460, y);
       y += 16;
     });
-    if (user && ["Direction", "RH"].includes(user.role)) {\n      doc.addPage(); doc.setFontSize(18); doc.text("Contributions par projet", 40, 50); doc.setFontSize(10);\n      let cy = 82; doc.text("Projet", 40, cy); doc.text("Somme des %", 300, cy); doc.text("Collaborateurs", 420, cy); cy += 18;\n      contributionSummary.forEach((item) => { if (cy > 780) { doc.addPage(); cy = 60; } doc.text(item.name.slice(0, 45), 40, cy); doc.text(String(item.percentTotal), 300, cy); doc.text(String(item.employees.size), 420, cy); cy += 16; });\n    }\n    doc.save("archipoint-rapport-presences.pdf");
+    if (user && ["Direction", "RH"].includes(user.role)) {
+      doc.addPage(); doc.setFontSize(18); doc.text("Contributions par projet", 40, 50); doc.setFontSize(10);
+      let cy = 82; doc.text("Projet", 40, cy); doc.text("Somme des %", 300, cy); doc.text("Collaborateurs", 420, cy); cy += 18;
+      contributionSummary.forEach((item) => { if (cy > 780) { doc.addPage(); cy = 60; } doc.text(item.name.slice(0, 45), 40, cy); doc.text(String(item.percentTotal), 300, cy); doc.text(String(item.employees.size), 420, cy); cy += 16; });
+    }
+    doc.save("archipoint-rapport-presences.pdf");
     setBusy(null);
     toast.success("Export PDF généré");
   }
