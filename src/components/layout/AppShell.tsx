@@ -387,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 variant="outline"
                 className="h-9 gap-1.5 border-primary/20 bg-primary/[0.04] px-2.5 text-primary hover:bg-primary/10 hover:text-primary md:hidden"
                 aria-label="Ouvrir Archi IA"
-                title="Archi IA"
+                title="Archi IA — Ctrl + Shift + Espace"
                 onClick={() => { setPaletteOpen(false); setArchiAiOpen(true); }}
               >
                 <BrainCircuit className="size-4" />
@@ -471,7 +471,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           renderAnswer={(question) => <ArchiSiteResults question={question} />}
           demoQuestions={[
             "DEMO: Qui est présent au chantier d’Oran et quelles tâches restent ?",
-            "DEMO: Fais le point sur le chantier d’Alger",
+            "DEMO: Qui est présent au chantier d’Alger et quelles tâches restent ?",
             "DEMO: Quelles tâches sont en retard à Oran ?",
           ]}
         />
