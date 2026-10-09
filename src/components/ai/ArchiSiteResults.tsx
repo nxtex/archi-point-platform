@@ -20,9 +20,12 @@ export function ArchiSiteResults({ question }: { question: string }) {
 
   const site = sites.find((item) => normalize(item.name).length > 2 && q.includes(normalize(item.name)))
     ?? sites.find((item) => normalize(item.city).length > 2 && q.includes(normalize(item.city)));
-  const statusLabel = (status: string) => ({ active: "En cours", paused: "En pause", study: "À l’étude", delivered: "Livré" }[status] ?? status);
-  const taskStatus = (status: string) => ({ todo: "À faire", doing: "En cours", review: "À vérifier", done: "Terminée" }[status] ?? status);
-  const priorityLabel = (priority: string) => ({ critique: "Critique", haute: "Haute", normale: "Normale", basse: "Basse" }[priority] ?? priority);
+  const statusLabels: Record<string, string> = { active: "En cours", paused: "En pause", study: "À l’étude", delivered: "Livré" };
+  const taskStatuses: Record<string, string> = { todo: "À faire", doing: "En cours", review: "À vérifier", done: "Terminée" };
+  const priorities: Record<string, string> = { critique: "Critique", haute: "Haute", normale: "Normale", basse: "Basse" };
+  const statusLabel = (status: string) => statusLabels[status] ?? status;
+  const taskStatus = (status: string) => taskStatuses[status] ?? status;
+  const priorityLabel = (priority: string) => priorities[priority] ?? priority;
   const initials = (firstName: string, lastName: string) => (String(firstName || "").slice(0, 1) + String(lastName || "").slice(0, 1)).toUpperCase() || "AP";
   const today = (() => {
     const d = new Date();
