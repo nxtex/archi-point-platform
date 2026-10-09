@@ -369,44 +369,6 @@ function ImportsPage() {
         }
       />
 
-      <Panel title="Pilotage d’émission — importer le JSON généré par ChatGPT" description="Colle ici le JSON que ChatGPT a préparé à partir de ton tableau Excel. Le tableau Excel ne se colle pas dans cette zone.">
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">Parcours conseillé : Excel → ChatGPT → JSON → cette zone → prévisualisation → confirmation.</p>
-          <Textarea
-            value={emissionText}
-            onChange={(event) => { setEmissionText(event.target.value); setEmissionPreview([]); }}
-            placeholder={'Colle ici le JSON généré par ChatGPT…\n{ "type": "pilotage_emission_import", "version": "1.0", "items": [...] }'}
-            className="min-h-48 font-mono text-xs"
-            aria-label="JSON de pilotage d’émission"
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={prepareEmissionPaste} disabled={!emissionText.trim()}>
-              <ClipboardPaste className="size-4" /> Analyser le JSON
-            </Button>
-            <Button variant="outline" onClick={() => { setEmissionText(""); setEmissionPreview([]); }}>Effacer</Button>
-          </div>
-          {emissionPreview.length > 0 && (
-            <Panel title="Prévisualisation du pilotage d’émission" description={`${emissionPreview.length} projet(s) — aucune donnée n’est enregistrée avant confirmation.`}>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr className="border-b border-border text-left text-xs text-muted-foreground">
-                    <th className="px-3 py-2">Code</th><th className="px-3 py-2">Projet</th><th className="px-3 py-2">Mission</th><th className="px-3 py-2">Lot</th><th className="px-3 py-2">Taux global</th><th className="px-3 py-2">Prochaine émission</th><th className="px-3 py-2">Responsable</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-border">
-                    {emissionPreview.map((project) => <tr key={project.id}>
-                      <td className="px-3 py-2">{project.code}</td><td className="px-3 py-2">{project.name}</td><td className="px-3 py-2">{project.mission}</td><td className="px-3 py-2">{project.lot || "—"}</td><td className="px-3 py-2">{Math.round(project.globalRate * 100)}%</td><td className="px-3 py-2">{project.nextDeposit || "—"}</td><td className="px-3 py-2">{project.manager || "—"}</td>
-                    </tr>)}
-                  </tbody>
-                </table>
-              </div>
-              <Button className="mt-4" onClick={() => void confirmEmissionImport()} disabled={!can("write") || emissionBusy}>
-                {emissionBusy ? "Intégration…" : "Confirmer l’intégration"}
-              </Button>
-            </Panel>
-          )}
-        </div>
-      </Panel>
-
       <input
         ref={inputRef}
         type="file"
