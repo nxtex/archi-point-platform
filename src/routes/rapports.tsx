@@ -281,6 +281,19 @@ function Page() {
           </div>
         )}
       </Panel>
+
+      {user && ["Direction", "RH"].includes(user.role) && (
+        <Panel title="Contributions par projet" description="Déclarations enregistrées ce mois-ci. Les pourcentages cumulés correspondent aux contributions déclarées, pas à l'avancement du projet." bodyClassName="p-0">
+          {contributionsLoading ? <div className="p-5"><TableSkeleton rows={4} cols={3} /></div> : contributionSummary.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead><tr className="border-b border-border text-left text-[0.68rem] uppercase tracking-[0.14em] text-muted-foreground"><th className="px-5 py-3 font-normal">Projet</th><th className="px-5 py-3 font-normal">Contributions cumulées (%)</th><th className="px-5 py-3 font-normal">Collaborateurs</th><th className="px-5 py-3 font-normal">Déclarations</th></tr></thead>
+                <tbody className="divide-y divide-border">{contributionSummary.map((item) => <tr key={item.projectId}><td className="px-5 py-3 font-medium">{item.name}</td><td className="px-5 py-3 tabular-nums">{item.percentTotal}%</td><td className="px-5 py-3 tabular-nums">{item.employees.size}</td><td className="px-5 py-3 tabular-nums">{item.declarations}</td></tr>)}</tbody>
+              </table>
+            </div>
+          ) : <p className="p-6 text-sm text-muted-foreground">Aucune contribution enregistrée ce mois-ci.</p>}
+        </Panel>
+      )}
     </div>
   );
 }
