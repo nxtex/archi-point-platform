@@ -475,6 +475,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             "DEMO: Qui est présent au chantier d’Oran et quelles tâches restent ?",
             "DEMO: Qui est présent au chantier d’Alger et quelles tâches restent ?",
             "DEMO: Quelles tâches sont en retard à Oran ?",
+            "DEMO: Quelles tâches sont en retard à Alger ?",
+            "DEMO: Montre-moi les personnes présentes à Oran.",
+            "DEMO: Affiche les tâches restantes à Oran.",
+            "DEMO: Fais le point sur la présence et les tâches à Alger.",
+            "DEMO: Quelles tâches prioritaires restent à Oran ?",
+            "DEMO: Résume les présences et les retards du chantier d’Oran.",
+            "DEMO: Fais un bilan visuel du chantier d’Alger.",
+            "DEMO: Qui est sur site à Alger et quelles tâches sont ouvertes ?",
+            "DEMO: Affiche les tâches critiques à Alger.",
           ]}
         />
       )}
