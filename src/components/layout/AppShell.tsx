@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { useAttendance, useEmployees, useProjects, useTasks } from "@/data/hooks";
+import { useEmployees, useProjects, useTasks } from "@/data/hooks";
 import { useManagedSites } from "@/data/siteActions";
 import { matches } from "@/lib/search";
 
@@ -189,7 +189,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const { user, setRole, signOut, can, canSee } = useAuth();
   const { data: searchEmployees = [] } = useEmployees();
-  const { data: searchAttendance = [] } = useAttendance();
   const { data: searchSites = [] } = useManagedSites();
   const { data: searchProjects = [] } = useProjects();
   const { data: searchTasks = [] } = useTasks();
