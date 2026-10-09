@@ -20,6 +20,7 @@ export interface ArchiAIProps {
   minThinkMs?: number;
   speed?: number;
   onClose?: () => void;
+  renderAnswer?: (question: string) => React.ReactNode;
 }
 
 /* ─────────────────────────── geometry ─────────────────────────── */
@@ -939,6 +940,8 @@ export default function ArchiAI(props: ArchiAIProps) {
 
   const ready = value.trim().length > 0;
   const words = answer.split(/\s+/).filter(Boolean);
+  const richAnswer = props.renderAnswer?.(lastTextRef.current);
+  const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
 
   const labelInner = (name: string) =>
     name === COPY.done ? (
@@ -951,7 +954,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     );
 
   return (
-    <div className="ai-root" data-phase={phase} ref={rootRef}>
+    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} ref={rootRef}>
       {props.onClose && (
         <button type="button" className="ai-close" onClick={props.onClose} aria-label="Fermer Archi IA">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -1021,6 +1024,12 @@ export default function ArchiAI(props: ArchiAIProps) {
           </div>
         </div>
       </div>
+
+      {hasRichAnswer && (
+        <section className="ai-rich-results" aria-label="Résultats Archi IA">
+          {richAnswer}
+        </section>
+      )}
 
       <div className="ai-status" ref={statusRef} aria-hidden="true">
         {lbl.prev !== null && (
