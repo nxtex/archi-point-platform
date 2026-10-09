@@ -50,6 +50,12 @@ export function ArchiSiteResults({ question }: { question: string }) {
           { title: "Mettre à jour le plan HSE", assignee: "Rania Belkacem", status: "À faire", priority: "Haute", due: "Hier", late: true },
         ];
     const demoInitials = (first: string, last: string) => first.slice(0, 1) + last.slice(0, 1);
+    const doingCount = demoTasks.filter((task) => task.status === "En cours").length;
+    const reviewCount = demoTasks.filter((task) => task.status === "À vérifier").length;
+    const todoCount = demoTasks.filter((task) => task.status === "À faire").length;
+    const criticalCount = demoTasks.filter((task) => task.priority === "Critique").length;
+    const highCount = demoTasks.filter((task) => task.priority === "Haute").length;
+    const taskTotal = Math.max(1, demoTasks.length);
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -67,6 +73,51 @@ export function ArchiSiteResults({ question }: { question: string }) {
           <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><UsersRound className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoPeople.length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">Présents aujourd’hui</p></div>
           <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><ListTodo className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoTasks.length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">Tâches ouvertes</p></div>
           <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><CircleAlert className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoTasks.filter((task) => task.late).length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">En retard</p></div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-[1.2fr_.8fr]">
+          <section className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[.18em] text-[#bcaeb2]">Avancement opérationnel</p>
+                <h3 className="mt-1 text-sm font-semibold text-[#fff7f4]">Répartition des tâches</h3>
+              </div>
+              <span className="rounded-full bg-white/[.06] px-2 py-1 text-[10px] text-[#c9b9bd]">{demoTasks.length} tâches</span>
+            </div>
+            <div className="space-y-3">
+              {[
+                { label: "À faire", count: todoCount, color: "#d8a0ad" },
+                { label: "En cours", count: doingCount, color: "#b8758a" },
+                { label: "À vérifier", count: reviewCount, color: "#8e5267" },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="text-[#e7d9dc]">{item.label}</span>
+                    <span className="tabular-nums text-[#c9b9bd]">{item.count}</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-white/[.07]">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${(item.count / taskTotal) * 100}%`, background: item.color }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="rounded-2xl border border-[#d8a0ad]/15 bg-gradient-to-br from-[#7d263e]/20 to-white/[.02] p-4">
+            <p className="text-[10px] uppercase tracking-[.18em] text-[#bcaeb2]">Points de vigilance</p>
+            <h3 className="mt-1 text-sm font-semibold text-[#fff7f4]">Priorités à surveiller</h3>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-white/[.08] bg-black/10 p-3">
+                <CircleAlert className="mb-2 size-4 text-[#e6a0ae]" />
+                <p className="text-xl font-semibold text-[#fff7f4]">{criticalCount}</p>
+                <p className="text-[10px] text-[#c9b9bd]">Critiques</p>
+              </div>
+              <div className="rounded-xl border border-white/[.08] bg-black/10 p-3">
+                <Clock3 className="mb-2 size-4 text-[#d8a4b0]" />
+                <p className="text-xl font-semibold text-[#fff7f4]">{highCount}</p>
+                <p className="text-[10px] text-[#c9b9bd]">Priorité haute</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-[#c9b9bd]">À traiter en premier : les tâches en retard, puis les éléments critiques ou à priorité haute.</p>
+          </section>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[.025] p-3.5 sm:p-4">
