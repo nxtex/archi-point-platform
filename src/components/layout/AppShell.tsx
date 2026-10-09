@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { useEmployees, useProjects, useTasks } from "@/data/hooks";
+import { useAttendance, useEmployees, useProjects, useTasks } from "@/data/hooks";
 import { useManagedSites } from "@/data/siteActions";
 import { matches } from "@/lib/search";
 
@@ -187,6 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const { user, setRole, signOut, can, canSee } = useAuth();
   const { data: searchEmployees = [] } = useEmployees();
+  const { data: searchAttendance = [] } = useAttendance();
   const { data: searchSites = [] } = useManagedSites();
   const { data: searchProjects = [] } = useProjects();
   const { data: searchTasks = [] } = useTasks();
@@ -235,6 +236,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Ignore held-key repeats so a long press cannot rapidly toggle the overlay.
+      if (e.repeat || e.isComposing) return;
       const modifier = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
@@ -243,6 +246,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         e.code === "KeyA" && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey;
       if (archiAiShortcut) {
         e.preventDefault();
+        e.stopPropagation();
         setPaletteOpen(false);
         setArchiAiOpen((open) => !open);
         return;
