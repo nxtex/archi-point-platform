@@ -21,6 +21,7 @@ export interface ArchiAIProps {
   speed?: number;
   onClose?: () => void;
   renderAnswer?: (question: string) => React.ReactNode;
+  demoQuestions?: string[];
 }
 
 /* ─────────────────────────── geometry ─────────────────────────── */
@@ -928,6 +929,14 @@ export default function ArchiAI(props: ArchiAIProps) {
     if (phaseRef.current === "answered") rtRef.current?.reset();
   };
 
+  const runDemoQuestion = (text: string) => {
+    const rt = rtRef.current;
+    if (!rt || rt.busy() || phaseRef.current !== "idle") return;
+    setValue(text);
+    lastTextRef.current = text;
+    rt.start(text, makeCfg());
+  };
+
   const replay = () => {
     const rt = rtRef.current;
     if (!rt) return;
@@ -1028,6 +1037,22 @@ export default function ArchiAI(props: ArchiAIProps) {
       {hasRichAnswer && (
         <section className="ai-rich-results" aria-label="Résultats Archi IA">
           {richAnswer}
+        </section>
+      )}
+
+      {phase === "idle" && props.demoQuestions && props.demoQuestions.length > 0 && (
+        <section className="ai-demo-prompts" aria-label="Exemples de recherche">
+          <p className="ai-demo-title">ESSAYER UNE RECHERCHE</p>
+          <div className="ai-demo-grid">
+            {props.demoQuestions.map((question) => (
+              <button key={question} type="button" className="ai-demo-prompt" onClick={() => runDemoQuestion(question)}>
+                <span>{question.replace(/^DEMO:\s*/i, "")}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            ))}
+          </div>
         </section>
       )}
 
