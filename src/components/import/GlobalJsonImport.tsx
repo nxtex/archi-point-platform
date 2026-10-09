@@ -272,8 +272,68 @@ export function GlobalJsonImport() {
       .map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value)] as const);
   }, [current]);
 
-  if (!current || !state) return (pastePromptOpen || motionPermissionNeeded) ? (
-    <div className="fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[90] flex flex-wrap justify-center gap-2 px-4">\n      {motionPermissionNeeded && !pastePromptOpen && <Button variant="outline" className="min-h-11 rounded-full bg-card px-4 shadow-lg" onClick={async () => {\n        try {\n          const motionApi = DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> };\n          if (motionApi.requestPermission) {\n            const permission = await motionApi.requestPermission();\n            if (permission !== "granted") throw new Error("Autorisation de mouvement refusée.");\n          }\n          setMotionPermissionNeeded(false);\n          toast.success("Détection de secousse activée");\n        } catch (error) { toast.error("Détection non activée", { description: error instanceof Error ? error.message : "Autorise les capteurs de mouvement dans Safari." }); }\n      }}>Activer la secousse</Button>}\n      {pastePromptOpen && <Button className="min-h-12 rounded-full px-6 shadow-xl" onClick={async () => {\n        try {\n          if (!navigator.clipboard?.readText) throw new Error("La lecture du presse-papiers n’est pas disponible dans ce navigateur.");\n          const text = await navigator.clipboard.readText();\n          if (!text.trim()) throw new Error("Le presse-papiers est vide.");\n          window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: text }));\n          toast.success("Contenu du presse-papiers récupéré");\n        } catch (error) { toast.error("Impossible de coller le JSON", { description: error instanceof Error ? error.message : "Vérifie les autorisations du navigateur." }); }\n      }}>\n        <ClipboardPaste className="size-4" /> Coller le JSON\n      </Button>}\n      {pastePromptOpen && <Button variant="ghost" size="icon" className="rounded-full bg-card shadow" onClick={() => setPastePromptOpen(false)} aria-label="Fermer le bouton Coller"><X className="size-4" /></Button>}\n    </div>\n  ) : null;
+  if (!current || !state) {
+    if (!pastePromptOpen && !motionPermissionNeeded) return null;
+    return (
+      <div className="fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[90] flex flex-wrap justify-center gap-2 px-4">
+        {motionPermissionNeeded && !pastePromptOpen && (
+          <Button
+            variant="outline"
+            className="min-h-11 rounded-full bg-card px-4 shadow-lg"
+            onClick={async () => {
+              try {
+                const motionApi = DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> };
+                if (motionApi.requestPermission) {
+                  const permission = await motionApi.requestPermission();
+                  if (permission !== "granted") throw new Error("Autorisation de mouvement refusée.");
+                }
+                setMotionPermissionNeeded(false);
+                toast.success("Détection de secousse activée");
+              } catch (error) {
+                toast.error("Détection non activée", {
+                  description: error instanceof Error ? error.message : "Autorise les capteurs de mouvement dans Safari.",
+                });
+              }
+            }}
+          >
+            Activer la secousse
+          </Button>
+        )}
+        {pastePromptOpen && (
+          <>
+            <Button
+              className="min-h-12 rounded-full px-6 shadow-xl"
+              onClick={async () => {
+                try {
+                  if (!navigator.clipboard?.readText) {
+                    throw new Error("La lecture du presse-papiers n’est pas disponible dans ce navigateur.");
+                  }
+                  const text = await navigator.clipboard.readText();
+                  if (!text.trim()) throw new Error("Le presse-papiers est vide.");
+                  window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: text }));
+                } catch (error) {
+                  toast.error("Impossible de coller le JSON", {
+                    description: error instanceof Error ? error.message : "Vérifie les autorisations du navigateur.",
+                  });
+                }
+              }}
+            >
+              <ClipboardPaste className="size-4" /> Coller le JSON
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full bg-card shadow"
+              onClick={() => setPastePromptOpen(false)}
+              aria-label="Fermer le bouton Coller"
+            >
+              <X className="size-4" />
+            </Button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   async function addCurrent() {
     setBusy(true);
