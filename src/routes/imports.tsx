@@ -152,7 +152,7 @@ function ImportsPage() {
       code: find("code projet", "code", "numero projet", "n°"),
       mission: find("mission", "phase"),
       lot: find("lot", "lot technique"),
-      name: find("nom projet", "projet", "intitule", "operation", "opération"),
+      name: headers.findIndex((h) => ["nom projet", "projet", "intitule", "operation", "opération"].some((a) => h === normalize(a) || h.startsWith(normalize(a) + " "))),
       location: find("localisation", "lieu", "ville", "site"),
       owner: find("maitre ouvrage", "maître d'ouvrage", "client", "donneur ordre"),
       client: find("client", "maitre ouvrage", "maître d'ouvrage"),
@@ -183,6 +183,10 @@ function ImportsPage() {
       return value.includes("%") && n > 1 ? n / 100 : n;
     };
     const date = (value: string) => toIsoDate(value) ?? value;
+    const rate = (value: string, fallback = 0) => {
+      const parsed = number(value, fallback);
+      return value.includes("%") || parsed > 1 ? parsed / 100 : parsed;
+    };
     const next: Project[] = lines.slice(1).map(split).filter((row) => row.some(Boolean)).map((row, i) => {
       const name = val(row, "name") || [val(row, "code"), val(row, "mission"), val(row, "lot")].filter(Boolean).join(" · ");
       const existing = projects.find((p) => (val(row, "code") && String(p.code) === val(row, "code")) || normalize(p.name) === normalize(name));
@@ -198,7 +202,7 @@ function ImportsPage() {
         id, code: Number(val(row, "code")) || existing?.code || (i + 1), mission, lot: val(row, "lot") || existing?.lot || "",
         location: val(row, "location") || existing?.location || "", owner: val(row, "owner") || existing?.owner || "",
         odsDate: date(val(row, "ods")) || existing?.odsDate || "", currentMission: val(row, "current") || existing?.currentMission || "",
-        missionRate: number(val(row, "missionRate"), existing?.missionRate ?? 0), globalRate, previousGlobalRate: existing?.previousGlobalRate,
+        missionRate: rate(val(row, "missionRate"), existing?.missionRate ?? 0), globalRate: rate(val(row, "globalRate"), existing?.globalRate ?? 0), previousGlobalRate: existing?.previousGlobalRate,
         monthProgress: number(val(row, "monthDone"), existing?.monthProgress ?? 0),
         objectiveDate: date(val(row, "objectiveDate")) || existing?.objectiveDate,
         objectiveMission: val(row, "objectiveMission") || existing?.objectiveMission,
