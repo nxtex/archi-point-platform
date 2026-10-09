@@ -20,6 +20,84 @@ export function ArchiSiteResults({ question }: { question: string }) {
 
   if (!canSee("chantiers")) return <p className="text-sm text-[#eadde0]">Ton rôle ne permet pas de consulter les données des chantiers.</p>;
 
+  const demoMode = /^demo:\\s*/i.test(question.trim());
+  if (demoMode) {
+    const alger = q.includes("alger") && !q.includes("oran");
+    const demoSite = alger ? "Chantier d’Alger — Bab Ezzouar" : "Chantier d’Oran — Bir El Djir";
+    const demoCity = alger ? "Alger" : "Oran";
+    const demoPeople = alger
+      ? [
+          { first: "Nadia", last: "Boukhalfa", role: "Cheffe de chantier", initials: "NB", time: "07:42" },
+          { first: "Amine", last: "Kaci", role: "Ingénieur travaux", initials: "AK", time: "07:51" },
+          { first: "Yacine", last: "Meziane", role: "Électricien", initials: "YM", time: "08:03" },
+        ]
+      : [
+          { first: "Samir", last: "Benaïssa", role: "Chef de chantier", initials: "SB", time: "07:38" },
+          { first: "Yasmine", last: "Haddad", role: "Ingénieure travaux", initials: "YH", time: "07:46" },
+          { first: "Karim", last: "Mansouri", role: "Électricien", initials: "KM", time: "08:02" },
+          { first: "Rania", last: "Belkacem", role: "Technicienne HSE", initials: "RB", time: "08:09" },
+        ];
+    const demoTasks = alger
+      ? [
+          { title: "Valider le plan de câblage", assignee: "Amine Kaci", status: "À vérifier", priority: "Haute", due: "Aujourd’hui", late: false },
+          { title: "Installer les chemins de câbles", assignee: "Yacine Meziane", status: "En cours", priority: "Normale", due: "Aujourd’hui", late: false },
+          { title: "Réceptionner les luminaires", assignee: "Nadia Boukhalfa", status: "À faire", priority: "Critique", due: "Hier", late: true },
+        ]
+      : [
+          { title: "Terminer le coffrage du niveau 1", assignee: "Karim Mansouri", status: "En cours", priority: "Haute", due: "Aujourd’hui", late: false },
+          { title: "Contrôler les réservations électriques", assignee: "Yasmine Haddad", status: "À vérifier", priority: "Normale", due: "Aujourd’hui", late: false },
+          { title: "Réceptionner les matériaux", assignee: "Samir Benaïssa", status: "À faire", priority: "Critique", due: "Hier", late: true },
+          { title: "Mettre à jour le plan HSE", assignee: "Rania Belkacem", status: "À faire", priority: "Haute", due: "Hier", late: true },
+        ];
+    const demoInitials = (first: string, last: string) => first.slice(0, 1) + last.slice(0, 1);
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#d8a4b0]">Aperçu des résultats</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#fff7f4] sm:text-2xl">{demoSite}</h2>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#c9b9bd]"><MapPin className="size-3.5" />{demoCity}, Algérie · Données simulées</p>
+          </div>
+          <span className="rounded-full border border-[#d8a4b0]/25 bg-[#7d263e]/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#f0c9d1]">Mode démo</span>
+        </div>
+        <div className="rounded-xl border border-[#d8a4b0]/20 bg-[#7d263e]/15 px-3 py-2 text-[11px] leading-relaxed text-[#efd6dc]">
+          Exemple visuel uniquement : les noms, pointages et tâches ci-dessous sont fictifs et ne proviennent pas de Firestore.
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><UsersRound className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoPeople.length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">Présents aujourd’hui</p></div>
+          <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><ListTodo className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoTasks.length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">Tâches ouvertes</p></div>
+          <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><CircleAlert className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoTasks.filter((task) => task.late).length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">En retard</p></div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[.025] p-3.5 sm:p-4">
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold text-[#fff7f4]"><UsersRound className="size-4 text-[#d8a4b0]" />Qui est sur site ?</h3><span className="rounded-full bg-[#7d263e]/40 px-2 py-0.5 text-xs text-[#f0c9d1]">{demoPeople.length}</span></div>
+            <div className="space-y-2">
+              {demoPeople.map((person) => (
+                <div key={person.initials} className="flex items-center gap-2.5 rounded-xl border border-white/[.07] bg-black/10 p-2">
+                  <Avatar className="size-9 border border-white/10"><AvatarFallback className="bg-[#7d263e]/45 text-[10px] text-[#fff7f4]">{demoInitials(person.first, person.last)}</AvatarFallback></Avatar>
+                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#fff7f4]">{person.first} {person.last}</p><p className="truncate text-[10px] text-[#bcaeb2]">{person.role}</p></div>
+                  <span className="shrink-0 text-[10px] text-[#c9b9bd]">{person.time}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[.025] p-3.5 sm:p-4">
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold text-[#fff7f4]"><ListTodo className="size-4 text-[#d8a4b0]" />Tâches restantes</h3><span className="rounded-full bg-[#7d263e]/40 px-2 py-0.5 text-xs text-[#f0c9d1]">{demoTasks.length}</span></div>
+            <div className="space-y-2">
+              {demoTasks.map((task) => (
+                <div key={task.title} className="rounded-xl border border-white/[.07] bg-black/10 p-2.5">
+                  <div className="flex items-start gap-2"><span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-[#7d263e]/35 text-[#e7b8c3]">{task.status === "En cours" ? <Clock3 className="size-3.5" /> : task.status === "À vérifier" ? <CheckCircle2 className="size-3.5" /> : <ListTodo className="size-3.5" />}</span><div className="min-w-0 flex-1"><p className="text-xs font-medium leading-snug text-[#fff7f4]">{task.title}</p><p className="mt-1 truncate text-[10px] text-[#bcaeb2]">{task.assignee} · {task.status}</p></div></div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[.07] pt-2"><span className={task.priority === "Critique" || task.priority === "Haute" ? "rounded-full bg-[#7d263e]/45 px-2 py-0.5 text-[10px] text-[#f0c9d1]" : "rounded-full bg-white/[.06] px-2 py-0.5 text-[10px] text-[#c9b9bd]"}>{task.priority}</span><span className={task.late ? "flex items-center gap-1 text-[10px] text-[#e6a0ae]" : "flex items-center gap-1 text-[10px] text-[#c9b9bd]"}><CalendarClock className="size-3" />{task.late ? "En retard · " : ""}{task.due}</span></div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+        <p className="border-t border-white/10 pt-3 text-[10px] leading-relaxed text-[#bcaeb2]">La version connectée affichera les pointages ouverts du jour et les tâches réelles associées au chantier. Ici, tout est fictif pour illustrer la présentation.</p>
+      </div>
+    );
+  }
+
   const site = sites.find((item) => normalize(item.name).length > 2 && q.includes(normalize(item.name)))
     ?? sites.find((item) => normalize(item.city).length > 2 && q.includes(normalize(item.city)));
   const statusLabels: Record<string, string> = { active: "En cours", paused: "En pause", study: "À l’étude", delivered: "Livré" };
