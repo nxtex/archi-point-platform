@@ -1,8 +1,8 @@
-# Guide pratique — Import JSON avec l’IA de ton choix et ArchiPoint
+# Guide pratique — Import JSON et pilotage d’émission Excel dans ArchiPoint
 
 **ArchiPoint · by Archimed**
 
-Ce guide explique comment transformer une idée en chantiers, projets et tâches structurés, puis préparer un import JSON.
+Ce guide explique comment préparer un import JSON et intégrer un tableau Excel de pilotage d’émission directement dans ArchiPoint.
 
 ## Le principe
 
@@ -15,6 +15,33 @@ Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel 
 3. **Décris tes idées librement.** Par exemple : « Je veux un chantier à Oran, dirigé par Samir, et trois tâches pour préparer les plans, les achats et le démarrage. »
 4. **Relis la prévisualisation.** Vérifie les noms, responsables, dates, priorités et liens entre projets et tâches. Demande des corrections si nécessaire.
 5. **Valide et copie le JSON.** Colle le bloc JSON complet dans ArchiPoint. Vérifie chaque élément affiché, puis clique sur « Ajouter ». L'importateur actuel traite les éléments un par un.
+
+## Importer un pilotage d’émission depuis Excel
+
+Tu peux copier les cellules d’un tableau Excel et les coller directement dans **Imports → Pilotage d’émission**.
+
+1. Ouvre le fichier Excel et sélectionne le tableau avec sa ligne d’en-tête.
+2. Copie les cellules, puis ouvre ArchiPoint → Imports.
+3. Colle le tableau dans la zone **Pilotage d’émission — coller depuis Excel**.
+4. Clique sur **Analyser le tableau collé**.
+5. Vérifie la prévisualisation, notamment les codes projet, missions, lots, taux d’avancement et prochaines émissions.
+6. Clique sur **Confirmer l’intégration** uniquement après vérification.
+
+Le système reconnaît les colonnes à partir de leurs en-têtes courants. Les colonnes séparées par tabulations (format habituel lors d’un copier-coller depuis Excel) sont prises en charge. Le code projet ou le nom du projet sert à retrouver une fiche existante ; si aucune correspondance n’est trouvée, une nouvelle fiche projet est préparée.
+
+### Colonnes reconnues
+
+- Code projet, mission, lot et nom/intitulé du projet
+- Localisation, client/maître d’ouvrage et chef de projet
+- ODS (ordre de service), mission en cours, taux mission et taux global
+- Prochaine émission ou prochain dépôt
+- Réalisé du mois, objectif du mois suivant et observations
+- Date objectif, objectif de mission, taux objectifs et progression requise
+- Statut, priorité, échéance, budget et dépenses lorsque ces colonnes sont présentes
+
+Les intitulés peuvent varier. Vérifie toujours l’aperçu : une colonne non reconnue ou une donnée ambiguë ne doit pas être interprétée au hasard. Les taux peuvent être exprimés en pourcentage (45 %) ou sous forme décimale (0,45). Les dates doivent être contrôlées avant confirmation.
+
+**Important :** la prévisualisation ne modifie rien. Les données sont enregistrées uniquement après avoir confirmé l’intégration. Les lignes importées deviennent des fiches projet visibles dans le pilotage des missions.
 
 ## Exemple de demande
 
