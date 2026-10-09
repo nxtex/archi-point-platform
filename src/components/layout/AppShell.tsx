@@ -241,9 +241,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       const modifier = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
 
-      // Use Alt/Option + Shift + A on every platform; physical key code avoids layout-dependent characters.
+      // Ctrl + Shift + Space avoids the OS-level Alt+Shift keyboard-layout switch.
       const archiAiShortcut =
-        e.code === "KeyA" && e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey;
+        e.code === "Space" && e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey;
       if (archiAiShortcut) {
         e.preventDefault();
         e.stopPropagation();
@@ -365,7 +365,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => { setPaletteOpen(false); setArchiAiOpen(true); }}
                 className="ml-1 hidden h-9 gap-2 border-primary/20 bg-primary/[0.04] px-3 text-sm text-primary shadow-none transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary md:inline-flex"
                 aria-label="Ouvrir Archi IA"
-                title="Ouvrir Archi IA (Alt/Option + Shift + A)"
+                title="Ouvrir Archi IA (Ctrl + Shift + Espace)"
               >
                 <BrainCircuit className="size-4" />
                 <span>IA</span>
@@ -469,6 +469,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           onClose={() => setArchiAiOpen(false)}
           onSubmit={(question) => "Recherche ArchiPoint : " + question.trim() + ". Résultats préparés à partir des données disponibles."}
           renderAnswer={(question) => <ArchiSiteResults question={question} />}
+          demoQuestions={[
+            "DEMO: Qui est présent au chantier d’Oran et quelles tâches restent ?",
+            "DEMO: Fais le point sur le chantier d’Alger",
+            "DEMO: Quelles tâches sont en retard à Oran ?",
+          ]}
         />
       )}
 
