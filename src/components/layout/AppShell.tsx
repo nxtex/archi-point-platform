@@ -221,7 +221,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavLinks collapsed={collapsed} onConstruction={setConstructionModule} can={can} canSee={canSee} />
         </div>
         <div className="border-t border-sidebar-border p-3 space-y-1">
-          <GuideButton collapsed={collapsed} onClick={() => setGuideOpen(true)} />
+          <GuideButton
+            collapsed={collapsed}
+            onGuideClick={() => setGuideOpen(true)}
+            onHelpClick={() => { void navigate({ to: "/aide" as never }); }}
+          />
           <button
             onClick={() => setCollapsed((v) => !v)}
             className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
@@ -264,7 +268,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       canSee={canSee}
                     />
                     <div className="border-t border-sidebar-border pt-3">
-                      <GuideButton collapsed={false} onClick={() => setGuideOpen(true)} />
+                      <GuideButton
+                        collapsed={false}
+                        onGuideClick={() => setGuideOpen(true)}
+                        onHelpClick={() => {
+                          setMobileOpen(false);
+                          void navigate({ to: "/aide" as never });
+                        }}
+                      />
                     </div>
                     <div className="h-6" />
                   </div>
