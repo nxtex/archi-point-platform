@@ -37,7 +37,6 @@ import { matches } from "@/lib/search";
 
 import ArchiAI from "@/components/ai/ArchiAI";
 import { ArchiSiteResults } from "@/components/ai/ArchiSiteResults";
-import { ArchiSiteResults } from "@/components/ai/ArchiSiteResults";
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
