@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Activity, Check, LockKeyhole, RefreshCw, Save, Users } from "lucide-react";
+import { Activity, LockKeyhole, RefreshCw, Save, Users } from "lucide-react";
 
 import { KpiCard, PageHeader, Panel, TableSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
@@ -151,6 +151,7 @@ function Page() {
           </Panel>
           <Panel title="Déclarations de l'équipe" description="La direction et les RH consultent les déclarations sans les saisir à la place des collaborateurs.">
             {loading ? <TableSkeleton rows={5} cols={3} /> : records.length ? <div className="divide-y divide-border">{records.map((record) => <div key={record.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><span className="font-medium">{record.employeeName}</span><span className="text-sm text-muted-foreground">{Object.entries(record.allocations ?? {}).map(([id, value]) => `${activeProjects.find((p) => p.id === id)?.name ?? "Projet"} ${value}%`).join(" · ")}</span></div>)}</div> : <p className="py-8 text-center text-sm text-muted-foreground">Les contributions apparaîtront ici après leur enregistrement.</p>}
+          </Panel>
         </>
       ) : (
         <>
