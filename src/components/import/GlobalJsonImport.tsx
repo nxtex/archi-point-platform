@@ -191,39 +191,68 @@ export function GlobalJsonImport() {
   const saveTask = useSaveTask();
   const [state, setState] = useState<ImportState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pastePromptOpen, setPastePromptOpen] = useState(false);
 
   const current = state?.items[state.index];
   const total = state?.items.length ?? 0;
   const progress = total ? ((state!.index) / total) * 100 : 0;
 
   useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      if (!event.clipboardData) return;
-      const text = event.clipboardData.getData("text/plain").trim();
-      if (!text.startsWith("{")) return;
-
+    const openFromText = (rawText: string) => {
+      const text = rawText.trim();
+      if (!text.startsWith("{")) return false;
       let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        return;
-      }
-
-      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && parsed.type !== "pilotage_emission_import" && !(typeof parsed.type === "string" && parsed.type in ROUTES))) {
-        return;
-      }
-
-      event.preventDefault();
+      try { parsed = JSON.parse(text); } catch { return false; }
+      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && parsed.type !== "pilotage_emission_import" && !(typeof parsed.type === "string" && parsed.type in ROUTES))) return false;
       try {
         const items = parsePayload(parsed);
         setState({ items, index: 0 });
+        setPastePromptOpen(false);
+        return true;
       } catch (error) {
         toast.error("JSON ArchiPoint invalide", { description: error instanceof Error ? error.message : "Format non reconnu." });
+        return true;
       }
     };
-
+    const onPaste = (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData("text/plain");
+      if (text && openFromText(text)) event.preventDefault();
+    };
+    const onImportText = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === "string") openFromText(detail);
+    };
+    let lastShake = 0;
+    let shakePeak = 0;
+    let shakeCount = 0;
+    let shakeWindowStart = 0;
+    const onMotion = (event: DeviceMotionEvent) => {
+      const acc = event.accelerationIncludingGravity;
+      if (!acc) return;
+      const magnitude = Math.sqrt((acc.x ?? 0) ** 2 + (acc.y ?? 0) ** 2 + (acc.z ?? 0) ** 2);
+      const now = Date.now();
+      if (magnitude > 22) {
+        shakePeak = Math.max(shakePeak, magnitude);
+        if (now - shakeWindowStart > 900) { shakeWindowStart = now; shakeCount = 0; }
+        shakeCount += 1;
+        if (shakeCount >= 2 && now - lastShake > 2200) {
+          lastShake = now;
+          shakeCount = 0;
+          shakePeak = 0;
+          setPastePromptOpen(true);
+        }
+      } else if (magnitude < 13) {
+        shakePeak = 0;
+      }
+    };
     window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
+    window.addEventListener("archipoint:import-json", onImportText as EventListener);
+    window.addEventListener("devicemotion", onMotion);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("archipoint:import-json", onImportText as EventListener);
+      window.removeEventListener("devicemotion", onMotion);
+    };
   }, []);
 
   useEffect(() => {
@@ -240,7 +269,7 @@ export function GlobalJsonImport() {
       .map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value)] as const);
   }, [current]);
 
-  if (!current || !state) return null;
+  if (!current || !state) return pastePromptOpen ? (\n    <div className="fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[90] flex justify-center px-4">\n      <Button className="min-h-12 rounded-full px-6 shadow-xl" onClick={async () => {\n        try {\n          if (!navigator.clipboard?.readText) throw new Error("La lecture du presse-papiers n’est pas disponible dans ce navigateur.");\n          const text = await navigator.clipboard.readText();\n          if (!text.trim()) throw new Error("Le presse-papiers est vide.");\n          window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: text }));\n          toast.success("Contenu du presse-papiers récupéré");\n        } catch (error) { toast.error("Impossible de coller le JSON", { description: error instanceof Error ? error.message : "Vérifie les autorisations du navigateur." }); }\n      }}>\n        <ClipboardPaste className="size-4" /> Coller le JSON\n      </Button>\n      <Button variant="ghost" size="icon" className="ml-2 rounded-full bg-card shadow" onClick={() => setPastePromptOpen(false)} aria-label="Fermer le bouton Coller"><X className="size-4" /></Button>\n    </div>\n  ) : null;
 
   async function addCurrent() {
     setBusy(true);
