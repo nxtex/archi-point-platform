@@ -20,7 +20,7 @@ export function ArchiSiteResults({ question }: { question: string }) {
 
   if (!canSee("chantiers")) return <p className="text-sm text-[#eadde0]">Ton rôle ne permet pas de consulter les données des chantiers.</p>;
 
-  const demoMode = /^demo:\\s*/i.test(question.trim());
+  const demoMode = /^demo:\s*/i.test(question.trim());
   if (demoMode) {
     const alger = q.includes("alger") && !q.includes("oran");
     const demoSite = alger ? "Chantier d’Alger — Bab Ezzouar" : "Chantier d’Oran — Bir El Djir";
@@ -63,7 +63,7 @@ export function ArchiSiteResults({ question }: { question: string }) {
         <div className="rounded-xl border border-[#d8a4b0]/20 bg-[#7d263e]/15 px-3 py-2 text-[11px] leading-relaxed text-[#efd6dc]">
           Exemple visuel uniquement : les noms, pointages et tâches ci-dessous sont fictifs et ne proviennent pas de Firestore.
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 gap-2">
           <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><UsersRound className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoPeople.length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">Présents aujourd’hui</p></div>
           <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><ListTodo className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoTasks.length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">Tâches ouvertes</p></div>
           <div className="rounded-xl border border-white/10 bg-white/[.035] p-3"><CircleAlert className="mb-2 size-4 text-[#d8a4b0]" /><p className="text-xl font-semibold text-[#fff7f4]">{demoTasks.filter((task) => task.late).length}</p><p className="mt-0.5 text-[10px] leading-tight text-[#bcaeb2]">En retard</p></div>
@@ -147,7 +147,7 @@ export function ArchiSiteResults({ question }: { question: string }) {
   };
 
   const currentAttendance = canSee("presences") ? attendance.filter((record) =>
-    record.date === today && !!record.checkIn && !record.checkOut && matchesSite(record.site)
+    String(record.date ?? "").slice(0, 10) === today && !!record.checkIn && !record.checkOut && matchesSite(record.site)
   ) : [];
   const presentIds = new Set(currentAttendance.map((record) => record.employeeId));
   const presentEmployees = employees.filter((employee) => presentIds.has(employee.id));
