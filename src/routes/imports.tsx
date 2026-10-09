@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CloudUpload, Copy, FileSpreadsheet, XCircle } from "lucide-react";
+import { CheckCircle2, CloudUpload, Copy, FileSpreadsheet, XCircle, ClipboardPaste, Workflow } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { KpiCard, PageHeader, Panel } from "@/components/kit";
 import { ChangeTimeline } from "@/components/kit/history";
 import { Button } from "@/components/ui/button";
-import { useEmployees, useImportAttendance, useSaveEmployee } from "@/data/hooks";
+import { Textarea } from "@/components/ui/textarea";
+import { useEmployees, useImportAttendance, useSaveEmployee, useProjects, useSaveProject } from "@/data/hooks";
 import { newId } from "@/data/store";
 import { computeDay } from "@/data/rules";
-import type { AttendanceRecord, Employee } from "@/data/types";
+import type { AttendanceRecord, Employee, Project } from "@/data/types";
 import { useAuth } from "@/lib/auth";
 import { normalize } from "@/lib/search";
 import { useSettings } from "@/lib/settings";
@@ -81,12 +82,17 @@ function ImportsPage() {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [busy, setBusy] = useState(false);
   const [imported, setImported] = useState<number | null>(null);
+  const [emissionText, setEmissionText] = useState("");
+  const [emissionPreview, setEmissionPreview] = useState<Project[]>([]);
+  const [emissionBusy, setEmissionBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: employees } = useEmployees();
+  const { data: projects = [] } = useProjects();
   const { settings } = useSettings();
   const { user, can } = useAuth();
   const importAttendance = useImportAttendance();
   const saveEmployee = useSaveEmployee();
+  const saveProject = useSaveProject();
 
   async function handleFile(file: File) {
     setBusy(true);
@@ -129,6 +135,107 @@ function ImportsPage() {
       toast.error("Fichier illisible", { description: "Formats acceptés : CSV, XLS, XLSX." });
     } finally {
       setBusy(false);
+    }
+  }
+
+  function prepareEmissionPaste() {
+    const lines = emissionText.trim().split(/\\r?\\n/).filter((line) => line.trim());
+    if (lines.length < 2) {
+      toast.error("Données insuffisantes", { description: "Copie les cellules Excel avec la ligne d'en-tête, puis colle-les ici." });
+      return;
+    }
+    const delimiter = lines[0]!.includes("\\t") ? "\\t" : ";";
+    const split = (line: string) => line.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ""));
+    const headers = split(lines[0]!).map((h) => normalize(h));
+    const find = (...aliases: string[]) => headers.findIndex((h) => aliases.some((a) => h.includes(normalize(a))));
+    const col = {
+      code: find("code projet", "code", "numero projet", "n°"),
+      mission: find("mission", "phase"),
+      lot: find("lot", "lot technique"),
+      name: find("nom projet", "projet", "intitule", "operation", "opération"),
+      location: find("localisation", "lieu", "ville", "site"),
+      owner: find("maitre ouvrage", "maître d'ouvrage", "client", "donneur ordre"),
+      client: find("client", "maitre ouvrage", "maître d'ouvrage"),
+      manager: find("chef projet", "responsable", "pilote", "manager"),
+      ods: find("ods", "ordre de service"),
+      current: find("mission en cours", "mission actuelle", "mission courante"),
+      missionRate: find("taux mission", "avancement mission", "mission rate"),
+      globalRate: find("taux global", "avancement global", "global rate"),
+      nextDeposit: find("prochain depot", "prochain dépôt", "prochaine emission", "prochaine émission", "prochain rendu"),
+      monthDone: find("fait ce mois", "realise ce mois", "réalisé ce mois", "avancement du mois"),
+      nextMonth: find("objectif mois prochain", "prevision mois prochain", "prévision mois prochain", "prochain mois"),
+      observations: find("observation", "commentaire", "remarque"),
+      objectiveDate: find("date objectif", "date cible", "prochaine echeance", "prochaine échéance"),
+      objectiveMission: find("objectif mission", "mission objectif"),
+      objectiveMissionRate: find("taux objectif mission", "objectif taux mission"),
+      objectiveGlobalRate: find("taux global objectif", "objectif global"),
+      requiredProgress: find("progression requise", "progression necessaire", "progression nécessaire"),
+      dueAt: find("echeance", "échéance", "date livraison", "date fin"),
+      status: find("statut", "status"),
+      priority: find("priorite", "priorité"),
+      budget: find("budget"),
+      spent: find("depense", "dépense", "consomme", "consommé"),
+    };
+    const val = (row: string[], key: keyof typeof col) => col[key] >= 0 ? (row[col[key]] ?? "").trim() : "";
+    const number = (value: string, fallback = 0) => {
+      const n = Number(value.replace(/[%\\s]/g, "").replace(",", "."));
+      if (!value || !Number.isFinite(n)) return fallback;
+      return value.includes("%") && n > 1 ? n / 100 : n;
+    };
+    const date = (value: string) => toIsoDate(value) ?? value;
+    const next: Project[] = lines.slice(1).map(split).filter((row) => row.some(Boolean)).map((row, i) => {
+      const name = val(row, "name") || [val(row, "code"), val(row, "mission"), val(row, "lot")].filter(Boolean).join(" · ");
+      const existing = projects.find((p) => (val(row, "code") && String(p.code) === val(row, "code")) || normalize(p.name) === normalize(name));
+      const mission = val(row, "mission").toUpperCase() === "B" ? "B" as const : "A" as const;
+      const globalRate = number(val(row, "globalRate"), existing?.globalRate ?? 0);
+      const progress = Math.round(Math.min(100, Math.max(0, globalRate <= 1 ? globalRate * 100 : globalRate)));
+      const statusRaw = normalize(val(row, "status"));
+      const status: Project["status"] = statusRaw.includes("liv") ? "livré" : statusRaw.includes("exec") ? "exécution" : statusRaw.includes("conc") ? "conception" : "cadrage";
+      const priorityRaw = normalize(val(row, "priority"));
+      const priority: Project["priority"] = priorityRaw.includes("crit") ? "critique" : priorityRaw.includes("haut") ? "haute" : priorityRaw.includes("bas") ? "basse" : "normale";
+      const id = existing?.id ?? newId("proj");
+      return {
+        id, code: Number(val(row, "code")) || existing?.code || (i + 1), mission, lot: val(row, "lot") || existing?.lot || "",
+        location: val(row, "location") || existing?.location || "", owner: val(row, "owner") || existing?.owner || "",
+        odsDate: date(val(row, "ods")) || existing?.odsDate || "", currentMission: val(row, "current") || existing?.currentMission || "",
+        missionRate: number(val(row, "missionRate"), existing?.missionRate ?? 0), globalRate, previousGlobalRate: existing?.previousGlobalRate,
+        monthProgress: number(val(row, "monthDone"), existing?.monthProgress ?? 0),
+        objectiveDate: date(val(row, "objectiveDate")) || existing?.objectiveDate,
+        objectiveMission: val(row, "objectiveMission") || existing?.objectiveMission,
+        objectiveMissionRate: val(row, "objectiveMissionRate") ? number(val(row, "objectiveMissionRate")) : existing?.objectiveMissionRate,
+        objectiveGlobalRate: val(row, "objectiveGlobalRate") ? number(val(row, "objectiveGlobalRate")) : existing?.objectiveGlobalRate,
+        requiredGlobalProgress: val(row, "requiredProgress") ? number(val(row, "requiredProgress")) : existing?.requiredGlobalProgress,
+        nextDeposit: date(val(row, "nextDeposit")) || existing?.nextDeposit || "",
+        monthDone: number(val(row, "monthDone"), existing?.monthDone ?? 0), nextMonth: number(val(row, "nextMonth"), existing?.nextMonth ?? 0),
+        observations: val(row, "observations") || existing?.observations || "", name, client: val(row, "client") || existing?.client || val(row, "owner"),
+        budget: number(val(row, "budget"), existing?.budget ?? 0), spent: number(val(row, "spent"), existing?.spent ?? 0),
+        status, priority, manager: val(row, "manager") || existing?.manager || "", progress, taskIds: existing?.taskIds ?? [],
+        dueAt: date(val(row, "dueAt")) || existing?.dueAt || "", image: existing?.image || "",
+      };
+    }).filter((p) => p.name.trim());
+    if (!next.length) {
+      toast.error("Aucun projet reconnu", { description: "Vérifie que le tableau contient un nom de projet ou un code, puis réessaie." });
+      return;
+    }
+    setEmissionPreview(next);
+    toast.success("Tableau prêt à vérifier", { description: `${next.length} ligne(s) de pilotage d'émission détectée(s).` });
+  }
+
+  async function confirmEmissionImport() {
+    if (!can("write") || !emissionPreview.length) return;
+    setEmissionBusy(true);
+    try {
+      for (const project of emissionPreview) {
+        const previous = projects.find((p) => p.id === project.id) ?? null;
+        await saveProject.mutateAsync({ next: project, previous, user: user?.name });
+      }
+      toast.success("Pilotage d'émission intégré", { description: `${emissionPreview.length} projet(s) créé(s) ou mis à jour.` });
+      setEmissionText("");
+      setEmissionPreview([]);
+    } catch {
+      toast.error("Import partiel ou échoué", { description: "Vérifie les droits et les données, puis consulte la gestion de projet avant de relancer." });
+    } finally {
+      setEmissionBusy(false);
     }
   }
 
