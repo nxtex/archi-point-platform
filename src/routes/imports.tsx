@@ -139,12 +139,12 @@ function ImportsPage() {
   }
 
   function prepareEmissionPaste() {
-    const lines = emissionText.trim().split(/\\r?\\n/).filter((line) => line.trim());
+    const lines = emissionText.trim().split(/\r?\n/).filter((line) => line.trim());
     if (lines.length < 2) {
       toast.error("Données insuffisantes", { description: "Copie les cellules Excel avec la ligne d'en-tête, puis colle-les ici." });
       return;
     }
-    const delimiter = lines[0]!.includes("\\t") ? "\\t" : ";";
+    const delimiter = lines[0]!.includes("\t") ? "\t" : ";";
     const split = (line: string) => line.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ""));
     const headers = split(lines[0]!).map((h) => normalize(h));
     const find = (...aliases: string[]) => headers.findIndex((h) => aliases.some((a) => h.includes(normalize(a))));
