@@ -2,11 +2,11 @@
 
 **ArchiPoint · by Archimed**
 
-Ce guide explique comment préparer un import JSON et intégrer un tableau Excel de pilotage d’émission directement dans ArchiPoint.
+Ce guide explique comment préparer un import JSON avec une IA et comment transférer un tableau Excel de pilotage d’émission vers ArchiPoint via ChatGPT.
 
 ## Le principe
 
-Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel à l’IA de ton choix. L’assistant t’aide à organiser les informations, pose les questions indispensables et affiche une prévisualisation avant de produire le JSON.
+Tu n'as pas besoin de connaître le JSON. Pour les chantiers, projets et tâches, décris ton besoin en langage naturel à l’IA. Pour le pilotage d’émission, colle d’abord le tableau Excel dans ChatGPT : l’IA analyse les colonnes et produit un JSON dédié, que tu colles ensuite dans ArchiPoint. Le tableau Excel ne se colle pas directement dans la zone JSON d’ArchiPoint.
 
 ## Les 5 étapes
 
@@ -16,20 +16,59 @@ Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel 
 4. **Relis la prévisualisation.** Vérifie les noms, responsables, dates, priorités et liens entre projets et tâches. Demande des corrections si nécessaire.
 5. **Valide et copie le JSON.** Colle le bloc JSON complet dans ArchiPoint. Vérifie chaque élément affiché, puis clique sur « Ajouter ». L'importateur actuel traite les éléments un par un.
 
-## Importer un pilotage d’émission depuis Excel
+## Importer un pilotage d’émission via ChatGPT
 
-Tu peux copier les cellules d’un tableau Excel et les coller directement dans **Imports → Pilotage d’émission**.
+Le parcours attendu est : **Excel → ChatGPT → JSON → ArchiPoint**. Tu colles le tableau Excel dans ChatGPT, pas dans ArchiPoint. ChatGPT analyse le tableau et génère le JSON au format reconnu par l’importateur.
 
-1. Ouvre le fichier Excel et sélectionne le tableau avec sa ligne d’en-tête.
-2. Copie les cellules, puis ouvre ArchiPoint → Imports.
-3. Colle le tableau dans la zone **Pilotage d’émission — coller depuis Excel**.
-4. Clique sur **Analyser le tableau collé**.
-5. Vérifie la prévisualisation, notamment les codes projet, missions, lots, taux d’avancement et prochaines émissions.
-6. Clique sur **Confirmer l’intégration** uniquement après vérification.
+1. Ouvre ton fichier Excel et sélectionne le tableau complet, avec la ligne d’en-tête.
+2. Copie les cellules et colle-les dans une conversation ChatGPT. Tu peux commencer par écrire : « Analyse ce tableau Excel pour le pilotage d’émission ArchiPoint. Identifie les colonnes et prépare le JSON attendu. »
+3. Vérifie avec ChatGPT la correspondance des colonnes, les taux, les dates, les doublons et les valeurs manquantes. Corrige les éventuelles ambiguïtés avant de lui demander le JSON final.
+4. Copie le JSON final généré par ChatGPT.
+5. Dans ArchiPoint, ouvre **Imports** et repère le bloc **Pilotage d’émission — importer le JSON généré par ChatGPT**.
+6. Colle le JSON dans cette zone puis clique sur **Analyser le JSON**.
+7. Vérifie la prévisualisation : code, nom du projet, mission, lot, taux global, prochaine émission et responsable.
+8. Clique sur **Confirmer l’intégration** uniquement lorsque les données sont correctes.
 
-Le système reconnaît les colonnes à partir de leurs en-têtes courants. Les colonnes séparées par tabulations (format habituel lors d’un copier-coller depuis Excel) sont prises en charge. Le code projet ou le nom du projet sert à retrouver une fiche existante ; si aucune correspondance n’est trouvée, une nouvelle fiche projet est préparée.
+ArchiPoint recherche une fiche existante par code projet ou nom normalisé. Si aucune correspondance n’est trouvée, une nouvelle fiche projet est préparée. Rien n’est enregistré avant la confirmation.
 
-### Colonnes reconnues
+### Format JSON attendu
+
+Le JSON doit respecter ce format et contenir un élément par projet/mission à intégrer :
+
+```json
+{
+  "type": "pilotage_emission_import",
+  "version": "1.0",
+  "items": [
+    {
+      "type": "pilotage_emission",
+      "data": {
+        "code": "PRJ-001",
+        "name": "Résidence El Bahia",
+        "mission": "A",
+        "lot": "Structure",
+        "location": "Oran",
+        "owner": "Client",
+        "manager": "Samir",
+        "odsDate": "2026-01-15",
+        "currentMission": "Études",
+        "missionRate": 0.45,
+        "globalRate": 0.32,
+        "nextDeposit": "2026-11-15",
+        "monthDone": 12,
+        "nextMonth": 18,
+        "observations": "Plans en cours de validation",
+        "objectiveDate": "2026-12-01",
+        "objectiveMission": "Dossier d'exécution",
+        "status": "exécution",
+        "priority": "haute"
+      }
+    }
+  ]
+}
+```
+
+### Colonnes et conversion des valeurs
 
 - Code projet, mission, lot et nom/intitulé du projet
 - Localisation, client/maître d’ouvrage et chef de projet
@@ -39,9 +78,9 @@ Le système reconnaît les colonnes à partir de leurs en-têtes courants. Les c
 - Date objectif, objectif de mission, taux objectifs et progression requise
 - Statut, priorité, échéance, budget et dépenses lorsque ces colonnes sont présentes
 
-Les intitulés peuvent varier. Vérifie toujours l’aperçu : une colonne non reconnue ou une donnée ambiguë ne doit pas être interprétée au hasard. Les taux peuvent être exprimés en pourcentage (45 %) ou sous forme décimale (0,45). Les dates doivent être contrôlées avant confirmation.
+Les en-têtes peuvent varier : demande à ChatGPT d’afficher la correspondance entre chaque colonne source et chaque champ JSON. Les taux `missionRate` et `globalRate` doivent être des nombres décimaux de 0 à 1 (45 % devient `0.45`). La progression `progress` est un nombre de 0 à 100. Les dates sont au format `YYYY-MM-DD`. Les champs absents ne doivent pas être inventés. Si une valeur est ambiguë, corrige-la ou confirme son interprétation dans ChatGPT avant de générer le JSON final.
 
-**Important :** la prévisualisation ne modifie rien. Les données sont enregistrées uniquement après avoir confirmé l’intégration. Les lignes importées deviennent des fiches projet visibles dans le pilotage des missions.
+**Important :** l’analyse dans ChatGPT ne modifie pas ArchiPoint. L’import n’est enregistré qu’après vérification de la prévisualisation et confirmation dans ArchiPoint.
 
 ## Exemple de demande
 
