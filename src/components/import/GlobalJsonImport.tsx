@@ -5,14 +5,14 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/kit";
-import { useSaveProject, useSaveSite, useSaveTask } from "@/data/hooks";
+import { useProjects, useSaveProject, useSaveSite, useSaveTask } from "@/data/hooks";
 import { newId } from "@/data/store";
 import type { Project, Site, Task } from "@/data/types";
 import { ARCHIPOINT_JSON_VERSION, type ArchiPointJsonItem, type ArchiPointJsonPayload } from "@/data/archipointJson";
 import { ARCHI_IMAGES } from "@/data/demo";
 import { useAuth } from "@/lib/auth";
 
-type ImportItem = ArchiPointJsonItem<Record<string, unknown>>;
+type ImportItem = ArchiPointJsonItem<Record<string, unknown>> | { type: "pilotage_emission"; version?: string; data: Record<string, unknown> };
 
 type ImportState = {
   items: ImportItem[];
@@ -20,7 +20,7 @@ type ImportState = {
   error?: string;
 };
 
-const ROUTES: Record<ImportItem["type"], string> = {
+const ROUTES: Record<string, string> = {
   chantier: "/chantiers",
   projet: "/projets",
   tache: "/taches",
@@ -28,9 +28,10 @@ const ROUTES: Record<ImportItem["type"], string> = {
   presence: "/presences",
   conge: "/conges",
   evenement: "/calendrier",
+  pilotage_emission: "/imports",
 };
 
-const LABELS: Record<ImportItem["type"], string> = {
+const LABELS: Record<string, string> = {
   chantier: "Chantier",
   projet: "Projet",
   tache: "Tâche",
@@ -38,6 +39,7 @@ const LABELS: Record<ImportItem["type"], string> = {
   presence: "Présence",
   conge: "Congé",
   evenement: "Événement",
+  pilotage_emission: "Pilotage d’émission",
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -46,6 +48,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function parsePayload(value: unknown): ImportItem[] {
   if (!isObject(value)) throw new Error("Le contenu collé n'est pas un objet JSON.");
+
+  if (value.type === "pilotage_emission_import") {
+    if (value.version !== ARCHIPOINT_JSON_VERSION) throw new Error("Version JSON non supportée. Attendu : " + ARCHIPOINT_JSON_VERSION + ".");
+    if (!Array.isArray(value.items) || value.items.length === 0) throw new Error("Le JSON de pilotage d’émission ne contient aucune entrée.");
+    return value.items.map((item, index) => validateItem(item, index));
+  }
 
   if (value.type === "archipoint_import") {
     if (value.version !== ARCHIPOINT_JSON_VERSION) {
@@ -72,7 +80,7 @@ function validateItem(value: unknown, index: number): ImportItem {
   if (!isObject(value.data)) {
     throw new Error(`Les données de l'entrée ${index + 1} sont absentes ou invalides.`);
   }
-  return { type: type as ImportItem["type"], version: String(value.version ?? ARCHIPOINT_JSON_VERSION), data: value.data };
+  return { type: type as ImportItem["type"], version: String(value.version ?? ARCHIPOINT_JSON_VERSION), data: value.data } as ImportItem;
 }
 
 function stringValue(data: Record<string, unknown>, key: string, fallback = "") {
@@ -170,6 +178,7 @@ function preview(item: ImportItem) {
   if (item.type === "chantier") return stringValue(data, "name") || "Chantier sans nom";
   if (item.type === "projet") return stringValue(data, "name") || "Projet sans nom";
   if (item.type === "tache") return stringValue(data, "title") || "Tâche sans intitulé";
+  if (item.type === "pilotage_emission") return stringValue(data, "name") || stringValue(data, "code") || "Projet sans nom";
   return "Import ArchiPoint";
 }
 
@@ -178,6 +187,7 @@ export function GlobalJsonImport() {
   const { user } = useAuth();
   const saveSite = useSaveSite();
   const saveProject = useSaveProject();
+  const { data: projects = [] } = useProjects();
   const saveTask = useSaveTask();
   const [state, setState] = useState<ImportState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -199,7 +209,7 @@ export function GlobalJsonImport() {
         return;
       }
 
-      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && !(typeof parsed.type === "string" && parsed.type in ROUTES))) {
+      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && parsed.type !== "pilotage_emission_import" && !(typeof parsed.type === "string" && parsed.type in ROUTES))) {
         return;
       }
 
@@ -250,6 +260,19 @@ export function GlobalJsonImport() {
         const item = normalizeTask(current.data);
         if (!item.title.trim()) throw new Error("L'intitulé de la tâche est obligatoire.");
         await saveTask.mutateAsync({ next: item, previous: null, user: user?.name });
+      } else if (current.type === "pilotage_emission") {
+        const data = current.data;
+        const code = String(data.code ?? data.projectCode ?? data.codeProjet ?? "").trim();
+        const name = stringValue(data, "name", stringValue(data, "projectName", stringValue(data, "nomProjet")));
+        if (!name.trim() && !code) throw new Error("Le nom du projet ou le code projet est obligatoire.");
+        const existing = projects.find((project) => (code && String(project.code) === code) || (name && project.name.trim().toLowerCase() === name.trim().toLowerCase()));
+        const merged = { ...(existing ?? {}), ...data, ...(name ? { name } : {}), ...(code ? { code: Number(code) || existing?.code || 0 } : {}) };
+        const item = normalizeProject(merged);
+        if (!item.name.trim()) throw new Error("Le nom du projet est obligatoire.");
+        if (!item.location.trim()) throw new Error("La localisation du projet est obligatoire.");
+        if (!item.owner.trim()) throw new Error("Le maître d’ouvrage est obligatoire.");
+        if (!item.manager.trim()) throw new Error("Le chef de projet est obligatoire.");
+        await saveProject.mutateAsync({ next: item, previous: existing ?? null, user: user?.name });
       } else {
         throw new Error(`L'import de ${LABELS[current.type]} sera activé dans une prochaine étape.`);
       }
