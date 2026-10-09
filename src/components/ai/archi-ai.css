@@ -408,3 +408,69 @@
 @media (prefers-reduced-motion: reduce) {
   .ai-rich-results { transition-duration: .01ms; }
 }
+
+
+/* Demo query shortcuts: compact, touch-friendly chips above the input pill. */
+.ai-demo-prompts {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: max(142px, calc(env(safe-area-inset-bottom) + 136px));
+  width: min(780px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  animation: ai-lab-in .28s ease both;
+}
+.ai-demo-title {
+  margin: 0 0 9px 3px;
+  color: rgba(247, 231, 233, .58);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .2em;
+}
+.ai-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ai-demo-prompt {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(247, 225, 229, .12);
+  border-radius: 14px;
+  color: rgba(247, 240, 236, .86);
+  background: rgba(31, 13, 18, .82);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
+  text-align: left;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.ai-demo-prompt span { min-width: 0; }
+.ai-demo-prompt svg { width: 15px; height: 15px; flex: 0 0 15px; color: #d8a0ad; }
+.ai-demo-prompt:hover {
+  border-color: rgba(216, 160, 173, .42);
+  background: rgba(83, 25, 41, .9);
+  transform: translateY(-2px);
+}
+.ai-demo-prompt:focus-visible { outline: 2px solid #e8b9c3; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .ai-demo-prompts {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 128px));
+    width: calc(100vw - 24px);
+  }
+  .ai-demo-title { margin-bottom: 7px; font-size: 8px; }
+  .ai-demo-grid { grid-template-columns: 1fr; gap: 6px; }
+  .ai-demo-prompt { min-height: 40px; padding: 9px 11px; font-size: 11px; }
+}
+@media (max-height: 650px) and (min-width: 641px) {
+  .ai-demo-prompts { bottom: max(118px, calc(env(safe-area-inset-bottom) + 112px)); }
+  .ai-demo-prompt { min-height: 46px; }
+}
