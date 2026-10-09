@@ -214,7 +214,7 @@ function ImportsPage() {
           previousGlobalRate: existing?.previousGlobalRate,
           monthProgress: numeric(data.monthProgress ?? data.realiseMois ?? data.realise_du_mois, existing?.monthProgress ?? 0),
           objectiveDate: date(data.objectiveDate ?? data.dateObjectif ?? data.date_objectif) || existing?.objectiveDate,
-          objectiveMission: text(data.objectiveMission, "objectifMission") || existing?.objectiveMission,
+          objectiveMission: text(data, "objectiveMission", "objectifMission") || existing?.objectiveMission,
           objectiveMissionRate: data.objectiveMissionRate !== undefined ? numeric(data.objectiveMissionRate) : existing?.objectiveMissionRate,
           objectiveGlobalRate: data.objectiveGlobalRate !== undefined ? numeric(data.objectiveGlobalRate) : existing?.objectiveGlobalRate,
           requiredGlobalProgress: data.requiredGlobalProgress !== undefined ? numeric(data.requiredGlobalProgress) : existing?.requiredGlobalProgress,
