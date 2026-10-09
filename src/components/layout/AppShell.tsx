@@ -236,14 +236,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Ignore held-key repeats so a long press cannot rapidly toggle the overlay.
+      // Ignore held-key repeats and IME composition.
       if (e.repeat || e.isComposing) return;
       const modifier = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
+      const isSpace = e.code === "Space" || e.key === " " || e.key === "Spacebar";
 
-      // Ctrl + Shift + Space avoids the OS-level Alt+Shift keyboard-layout switch.
+      // Support both Ctrl and Command on Mac/Windows/Linux, and listen in capture
+      // phase so focused inputs/components cannot swallow the global shortcut.
       const archiAiShortcut =
-        e.code === "Space" && e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey;
+        isSpace && e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey;
       if (archiAiShortcut) {
         e.preventDefault();
         e.stopPropagation();
@@ -263,8 +265,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         setArchiAiOpen(false);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, []);
 
   return (
