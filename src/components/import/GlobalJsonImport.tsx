@@ -192,12 +192,15 @@ export function GlobalJsonImport() {
   const [state, setState] = useState<ImportState | null>(null);
   const [busy, setBusy] = useState(false);
   const [pastePromptOpen, setPastePromptOpen] = useState(false);
+  const [motionPermissionNeeded, setMotionPermissionNeeded] = useState(false);
 
   const current = state?.items[state.index];
   const total = state?.items.length ?? 0;
   const progress = total ? ((state!.index) / total) * 100 : 0;
 
   useEffect(() => {
+    const motionApi = typeof DeviceMotionEvent !== "undefined" ? DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> } : null;
+    if (motionApi?.requestPermission) setMotionPermissionNeeded(true);
     const openFromText = (rawText: string) => {
       const text = rawText.trim();
       if (!text.startsWith("{")) return false;
@@ -269,7 +272,7 @@ export function GlobalJsonImport() {
       .map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value)] as const);
   }, [current]);
 
-  if (!current || !state) return pastePromptOpen ? (\n    <div className="fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[90] flex justify-center px-4">\n      <Button className="min-h-12 rounded-full px-6 shadow-xl" onClick={async () => {\n        try {\n          if (!navigator.clipboard?.readText) throw new Error("La lecture du presse-papiers n’est pas disponible dans ce navigateur.");\n          const text = await navigator.clipboard.readText();\n          if (!text.trim()) throw new Error("Le presse-papiers est vide.");\n          window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: text }));\n          toast.success("Contenu du presse-papiers récupéré");\n        } catch (error) { toast.error("Impossible de coller le JSON", { description: error instanceof Error ? error.message : "Vérifie les autorisations du navigateur." }); }\n      }}>\n        <ClipboardPaste className="size-4" /> Coller le JSON\n      </Button>\n      <Button variant="ghost" size="icon" className="ml-2 rounded-full bg-card shadow" onClick={() => setPastePromptOpen(false)} aria-label="Fermer le bouton Coller"><X className="size-4" /></Button>\n    </div>\n  ) : null;
+  if (!current || !state) return (pastePromptOpen || motionPermissionNeeded) ? (\n    <div className="fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[90] flex flex-wrap justify-center gap-2 px-4">\n      {motionPermissionNeeded && !pastePromptOpen && <Button variant="outline" className="min-h-11 rounded-full bg-card px-4 shadow-lg" onClick={async () => {\n        try {\n          const motionApi = DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> };\n          if (motionApi.requestPermission) {\n            const permission = await motionApi.requestPermission();\n            if (permission !== "granted") throw new Error("Autorisation de mouvement refusée.");\n          }\n          setMotionPermissionNeeded(false);\n          toast.success("Détection de secousse activée");\n        } catch (error) { toast.error("Détection non activée", { description: error instanceof Error ? error.message : "Autorise les capteurs de mouvement dans Safari." }); }\n      }}>Activer la secousse</Button>}\n      {pastePromptOpen && <Button className="min-h-12 rounded-full px-6 shadow-xl" onClick={async () => {\n        try {\n          if (!navigator.clipboard?.readText) throw new Error("La lecture du presse-papiers n’est pas disponible dans ce navigateur.");\n          const text = await navigator.clipboard.readText();\n          if (!text.trim()) throw new Error("Le presse-papiers est vide.");\n          window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: text }));\n          toast.success("Contenu du presse-papiers récupéré");\n        } catch (error) { toast.error("Impossible de coller le JSON", { description: error instanceof Error ? error.message : "Vérifie les autorisations du navigateur." }); }\n      }}>\n        <ClipboardPaste className="size-4" /> Coller le JSON\n      </Button>}\n      {pastePromptOpen && <Button variant="ghost" size="icon" className="rounded-full bg-card shadow" onClick={() => setPastePromptOpen(false)} aria-label="Fermer le bouton Coller"><X className="size-4" /></Button>}\n    </div>\n  ) : null;
 
   async function addCurrent() {
     setBusy(true);
