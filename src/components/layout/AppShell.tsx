@@ -472,18 +472,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           onSubmit={(question) => "Recherche ArchiPoint : " + question.trim() + ". Résultats préparés à partir des données disponibles."}
           renderAnswer={(question) => <ArchiSiteResults question={question} />}
           demoQuestions={[
-            "DEMO: Qui est présent au chantier d’Oran et quelles tâches restent ?",
-            "DEMO: Qui est présent au chantier d’Alger et quelles tâches restent ?",
+            "DEMO: Qui est présent au chantier d’Oran ?",
+            "DEMO: Quelles tâches restent à terminer à Oran ?",
             "DEMO: Quelles tâches sont en retard à Oran ?",
+            "DEMO: Quelles tâches sont prioritaires à Oran ?",
+            "DEMO: Fais un bilan complet du chantier d’Oran.",
+            "DEMO: Qui est présent au chantier d’Alger ?",
+            "DEMO: Quelles tâches restent à terminer à Alger ?",
             "DEMO: Quelles tâches sont en retard à Alger ?",
-            "DEMO: Montre-moi les personnes présentes à Oran.",
-            "DEMO: Affiche les tâches restantes à Oran.",
-            "DEMO: Fais le point sur la présence et les tâches à Alger.",
-            "DEMO: Quelles tâches prioritaires restent à Oran ?",
-            "DEMO: Résume les présences et les retards du chantier d’Oran.",
-            "DEMO: Fais un bilan visuel du chantier d’Alger.",
-            "DEMO: Qui est sur site à Alger et quelles tâches sont ouvertes ?",
-            "DEMO: Affiche les tâches critiques à Alger.",
+            "DEMO: Quelles tâches sont critiques à Alger ?",
+            "DEMO: Compare la présence et les tâches ouvertes à Alger.",
           ]}
         />
       )}
