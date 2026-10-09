@@ -475,14 +475,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           renderAnswer={(question) => <ArchiSiteResults question={question} />}
           demoQuestions={[
             "DEMO: Qui est présent au chantier d’Oran ?",
-            "DEMO: Quelles tâches restent à terminer à Oran ?",
             "DEMO: Quelles tâches sont en retard à Oran ?",
-            "DEMO: Quelles tâches sont prioritaires à Oran ?",
-            "DEMO: Fais un bilan complet du chantier d’Oran.",
-            "DEMO: Qui est présent au chantier d’Alger ?",
-            "DEMO: Quelles tâches restent à terminer à Alger ?",
-            "DEMO: Quelles tâches sont en retard à Alger ?",
-            "DEMO: Quelles tâches sont critiques à Alger ?",
+            "DEMO: Quelles tâches restent à terminer à Oran ?",
             "DEMO: Compare la présence et les tâches ouvertes à Alger.",
           ]}
         />
