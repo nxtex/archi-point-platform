@@ -475,9 +475,24 @@ export function useDashboard() {
         return { date: String(r.date ?? ""), hours, status: state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : state === "late" ? "late" : "present", employeeId: String(r.employeeId ?? "") };
       });
       const today = todayKey();
+      const todayDate = new Date(`${today}T12:00:00`);
+      const weekday = todayDate.getDay();
+      // ArchiPoint's default work week excludes Friday and Saturday.
+      const workingDay = weekday !== 5 && weekday !== 6;
       const todayRows = normalized.filter((a) => a.date === today);
-      const rows = todayRows.length ? todayRows : normalized.slice(0, Math.max(scopedEmployees.length, 1));
-      const count = (status: string) => rows.filter((r) => r.status === status).length;
+      const activeEmployees = scopedEmployees.filter((employee) => employee.status === "active");
+      const todayEmployeeIds = new Set(todayRows.map((row) => row.employeeId));
+      const approvedLeaveIds = new Set((leaves as LeaveRequest[])
+        .filter((leave) => leave.status === "approuvé" && leave.startDate <= today && today <= leave.endDate)
+        .map((leave) => leave.employeeId));
+      const inferredAbsences = workingDay
+        ? activeEmployees.filter((employee) => !todayEmployeeIds.has(employee.id) && !approvedLeaveIds.has(employee.id)).length
+        : 0;
+      const count = (status: string) => {
+        const matched = new Set(todayRows.filter((row) => row.status === status).map((row) => row.employeeId));
+        if (status === "absent") return matched.size + inferredAbsences;
+        return matched.size;
+      };
       const monthRows = normalized.filter((r) => r.date.startsWith(today.slice(0, 7)));
       const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0));
       const days = new Set(monthRows.map((r) => r.date)).size || 1;
