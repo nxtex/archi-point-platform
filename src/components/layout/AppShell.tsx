@@ -36,6 +36,7 @@ import { useManagedSites } from "@/data/siteActions";
 import { matches } from "@/lib/search";
 
 import ArchiAI from "@/components/ai/ArchiAI";
+import { ArchiSiteResults } from "@/components/ai/ArchiSiteResults";
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
@@ -467,9 +468,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ArchiAI
           minThinkMs={2200}
           onClose={() => setArchiAiOpen(false)}
-          onSubmit={(question) =>
-            `Démo : « ${question} ». Archi IA n'est pas encore connectée à un moteur d'IA.`
-          }
+          onSubmit={(question) => "Recherche ArchiPoint : " + question.trim() + ". Résultats préparés à partir des données disponibles."}
+          renderAnswer={(question) => <ArchiSiteResults question={question} />}
         />
       )}
 
