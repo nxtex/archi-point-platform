@@ -510,8 +510,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <CommandInput
             value={searchQuery}
             onValueChange={setSearchQuery}
-            placeholder="Nom, ville, responsable, projet, tâche…"
-            aria-label="Rechercher dans ArchiPoint"
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              const value = searchQuery.trim();
+              if (!value.startsWith("{")) return;
+              let parsed: unknown;
+              try { parsed = JSON.parse(value); } catch { return; }
+              if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+              const type = (parsed as { type?: unknown }).type;
+              if (type !== "archipoint_import" && type !== "pilotage_emission_import" && !(typeof type === "string" && ["chantier", "projet", "tache", "employe", "presence", "conge", "evenement", "pilotage_emission"].includes(type))) return;
+              event.preventDefault();
+              window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: value }));
+              closeSearch();
+            }}
+            placeholder="Recherche… ou colle un JSON puis Entrée"
+            aria-label="Rechercher ou importer un JSON dans ArchiPoint"
             className="h-12 text-sm sm:text-base"
           />
         </div>
