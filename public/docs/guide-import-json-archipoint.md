@@ -24,8 +24,8 @@ Le parcours attendu est : **Excel → ChatGPT → JSON → ArchiPoint**. Tu coll
 2. Copie les cellules et colle-les dans une conversation ChatGPT. Tu peux commencer par écrire : « Analyse ce tableau Excel pour le pilotage d’émission ArchiPoint. Identifie les colonnes et prépare le JSON attendu. »
 3. Vérifie avec ChatGPT la correspondance des colonnes, les taux, les dates, les doublons et les valeurs manquantes. Corrige les éventuelles ambiguïtés avant de lui demander le JSON final.
 4. Copie le JSON final généré par ChatGPT.
-5. Dans ArchiPoint, ouvre **Imports** et repère le bloc **Pilotage d’émission — importer le JSON généré par ChatGPT**.
-6. Colle le JSON dans cette zone puis clique sur **Analyser le JSON**.
+5. Dans ArchiPoint, clique dans l’application puis fais **Ctrl+V** (Windows/Linux) ou **Cmd+V** (Mac), peu importe la page ouverte. Le panneau d’import global s’ouvre automatiquement à partir du JSON copié.
+6. Le panneau global affiche une fiche à la fois. Vérifie les données puis clique sur **Ajouter pilotage d’émission** pour chaque élément. Le système te fait avancer dans le lot, comme pour les imports de chantiers, projets et tâches.
 7. Vérifie la prévisualisation : code, nom du projet, mission, lot, taux global, prochaine émission et responsable.
 8. Clique sur **Confirmer l’intégration** uniquement lorsque les données sont correctes.
 
@@ -33,7 +33,7 @@ ArchiPoint recherche une fiche existante par code projet ou nom normalisé. Si a
 
 ### Format JSON attendu
 
-Le JSON doit respecter ce format et contenir un élément par projet/mission à intégrer :
+Le JSON doit respecter ce format et contenir un élément par projet/mission à intégrer. Copie ensuite le bloc complet et fais Ctrl+V / Cmd+V n’importe où dans ArchiPoint : tu n’as pas besoin d’aller sur la page Imports ni de sélectionner un champ.
 
 ```json
 {
@@ -80,7 +80,7 @@ Le JSON doit respecter ce format et contenir un élément par projet/mission à 
 
 Les en-têtes peuvent varier : demande à ChatGPT d’afficher la correspondance entre chaque colonne source et chaque champ JSON. Les taux `missionRate` et `globalRate` doivent être des nombres décimaux de 0 à 1 (45 % devient `0.45`). La progression `progress` est un nombre de 0 à 100. Les dates sont au format `YYYY-MM-DD`. Les champs absents ne doivent pas être inventés. Si une valeur est ambiguë, corrige-la ou confirme son interprétation dans ChatGPT avant de générer le JSON final.
 
-**Important :** l’analyse dans ChatGPT ne modifie pas ArchiPoint. L’import n’est enregistré qu’après vérification de la prévisualisation et confirmation dans ArchiPoint.
+**Important :** l’analyse dans ChatGPT ne modifie pas ArchiPoint. L’import n’est enregistré qu’après vérification de chaque fiche dans le panneau global et clic sur le bouton **Ajouter**. Tu peux coller les JSON de chantiers, projets, tâches ou pilotage d’émission depuis n’importe quelle page.
 
 ## Exemple de demande
 
