@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Construction,
   CalendarOff,
+  ChartNoAxesCombined,
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
@@ -72,6 +73,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { to: "/", label: "Dashboard", icon: Gauge, module: "dashboard" },
       { to: "/rapports", label: "Rapports", icon: FileBarChart2, module: "rapports" },
+      { to: "/contributions", label: "Contributions", icon: ChartNoAxesCombined, module: "contributions" },
       { to: "/exports", label: "Exports PDF", icon: FileDown, module: "exports" },
       { to: "/calendrier", label: "Calendrier", icon: CalendarDays, module: "calendrier" },
     ],
