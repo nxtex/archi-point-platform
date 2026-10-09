@@ -474,3 +474,50 @@
   .ai-demo-prompts { bottom: max(118px, calc(env(safe-area-inset-bottom) + 112px)); }
   .ai-demo-prompt { min-height: 46px; }
 }
+
+
+/* Stability pass: results use their own scrollable surface instead of competing
+   with the animated orb and fixed controls. */
+.ai-root[data-phase="answered"][data-rich] .ai-mover,
+.ai-root[data-phase="answered"][data-rich] .ai-status,
+.ai-root[data-phase="answered"][data-rich] .ai-demo-prompts {
+  visibility: hidden;
+  pointer-events: none;
+}
+.ai-root[data-phase="answered"][data-rich] .ai-rich-results {
+  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(940px, calc(100vw - 28px));
+  max-height: none;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+.ai-root[data-phase="answered"][data-rich] .ai-reset {
+  z-index: 121;
+  top: max(16px, env(safe-area-inset-top));
+  right: 68px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  max-width: calc(100vw - 140px);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .ai-root[data-phase="answered"][data-rich] .ai-rich-results {
+    top: max(66px, calc(env(safe-area-inset-top) + 58px));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: calc(100vw - 16px);
+    border-radius: 16px;
+    padding: 13px;
+  }
+  .ai-root[data-phase="answered"][data-rich] .ai-reset {
+    right: 64px;
+    max-width: calc(100vw - 132px);
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+}
