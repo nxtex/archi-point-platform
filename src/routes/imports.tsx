@@ -139,90 +139,106 @@ function ImportsPage() {
   }
 
   function prepareEmissionPaste() {
-    const lines = emissionText.trim().split(/\r?\n/).filter((line) => line.trim());
-    if (lines.length < 2) {
-      toast.error("Données insuffisantes", { description: "Copie les cellules Excel avec la ligne d'en-tête, puis colle-les ici." });
-      return;
-    }
-    const delimiter = lines[0]!.includes("\t") ? "\t" : ";";
-    const split = (line: string) => line.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ""));
-    const headers = split(lines[0]!).map((h) => normalize(h));
-    const find = (...aliases: string[]) => headers.findIndex((h) => aliases.some((a) => h.includes(normalize(a))));
-    const col = {
-      code: find("code projet", "code", "numero projet", "n°"),
-      mission: find("mission", "phase"),
-      lot: find("lot", "lot technique"),
-      name: headers.findIndex((h) => ["nom projet", "projet", "intitule", "operation", "opération"].some((a) => h === normalize(a) || h.startsWith(normalize(a) + " "))),
-      location: find("localisation", "lieu", "ville", "site"),
-      owner: find("maitre ouvrage", "maître d'ouvrage", "client", "donneur ordre"),
-      client: find("client", "maitre ouvrage", "maître d'ouvrage"),
-      manager: find("chef projet", "responsable", "pilote", "manager"),
-      ods: find("ods", "ordre de service"),
-      current: find("mission en cours", "mission actuelle", "mission courante"),
-      missionRate: find("taux mission", "avancement mission", "mission rate"),
-      globalRate: find("taux global", "avancement global", "global rate"),
-      nextDeposit: find("prochain depot", "prochain dépôt", "prochaine emission", "prochaine émission", "prochain rendu"),
-      monthDone: find("fait ce mois", "realise ce mois", "réalisé ce mois", "avancement du mois"),
-      nextMonth: find("objectif mois prochain", "prevision mois prochain", "prévision mois prochain", "prochain mois"),
-      observations: find("observation", "commentaire", "remarque"),
-      objectiveDate: find("date objectif", "date cible", "prochaine echeance", "prochaine échéance"),
-      objectiveMission: find("objectif mission", "mission objectif"),
-      objectiveMissionRate: find("taux objectif mission", "objectif taux mission"),
-      objectiveGlobalRate: find("taux global objectif", "objectif global"),
-      requiredProgress: find("progression requise", "progression necessaire", "progression nécessaire"),
-      dueAt: find("echeance", "échéance", "date livraison", "date fin"),
-      status: find("statut", "status"),
-      priority: find("priorite", "priorité"),
-      budget: find("budget"),
-      spent: find("depense", "dépense", "consomme", "consommé"),
-    };
-    const val = (row: string[], key: keyof typeof col) => col[key] >= 0 ? (row[col[key]] ?? "").trim() : "";
-    const number = (value: string, fallback = 0) => {
-      const n = Number(value.replace(/[%\\s]/g, "").replace(",", "."));
-      if (!value || !Number.isFinite(n)) return fallback;
-      return value.includes("%") && n > 1 ? n / 100 : n;
-    };
-    const date = (value: string) => toIsoDate(value) ?? value;
-    const rate = (value: string, fallback = 0) => {
-      const parsed = number(value, fallback);
-      return value.includes("%") || parsed > 1 ? parsed / 100 : parsed;
-    };
-    const next: Project[] = lines.slice(1).map(split).filter((row) => row.some(Boolean)).map((row, i) => {
-      const name = val(row, "name") || [val(row, "code"), val(row, "mission"), val(row, "lot")].filter(Boolean).join(" · ");
-      const existing = projects.find((p) => (val(row, "code") && String(p.code) === val(row, "code")) || normalize(p.name) === normalize(name));
-      const mission = val(row, "mission").toUpperCase() === "B" ? "B" as const : "A" as const;
-      const globalRate = number(val(row, "globalRate"), existing?.globalRate ?? 0);
-      const progress = Math.round(Math.min(100, Math.max(0, globalRate <= 1 ? globalRate * 100 : globalRate)));
-      const statusRaw = normalize(val(row, "status"));
-      const status: Project["status"] = statusRaw.includes("liv") ? "livré" : statusRaw.includes("exec") ? "exécution" : statusRaw.includes("conc") ? "conception" : "cadrage";
-      const priorityRaw = normalize(val(row, "priority"));
-      const priority: Project["priority"] = priorityRaw.includes("crit") ? "critique" : priorityRaw.includes("haut") ? "haute" : priorityRaw.includes("bas") ? "basse" : "normale";
-      const id = existing?.id ?? newId("proj");
-      return {
-        id, code: Number(val(row, "code")) || existing?.code || (i + 1), mission, lot: val(row, "lot") || existing?.lot || "",
-        location: val(row, "location") || existing?.location || "", owner: val(row, "owner") || existing?.owner || "",
-        odsDate: date(val(row, "ods")) || existing?.odsDate || "", currentMission: val(row, "current") || existing?.currentMission || "",
-        missionRate: rate(val(row, "missionRate"), existing?.missionRate ?? 0), globalRate: rate(val(row, "globalRate"), existing?.globalRate ?? 0), previousGlobalRate: existing?.previousGlobalRate,
-        monthProgress: number(val(row, "monthDone"), existing?.monthProgress ?? 0),
-        objectiveDate: date(val(row, "objectiveDate")) || existing?.objectiveDate,
-        objectiveMission: val(row, "objectiveMission") || existing?.objectiveMission,
-        objectiveMissionRate: val(row, "objectiveMissionRate") ? number(val(row, "objectiveMissionRate")) : existing?.objectiveMissionRate,
-        objectiveGlobalRate: val(row, "objectiveGlobalRate") ? number(val(row, "objectiveGlobalRate")) : existing?.objectiveGlobalRate,
-        requiredGlobalProgress: val(row, "requiredProgress") ? number(val(row, "requiredProgress")) : existing?.requiredGlobalProgress,
-        nextDeposit: date(val(row, "nextDeposit")) || existing?.nextDeposit || "",
-        monthDone: number(val(row, "monthDone"), existing?.monthDone ?? 0), nextMonth: number(val(row, "nextMonth"), existing?.nextMonth ?? 0),
-        observations: val(row, "observations") || existing?.observations || "", name, client: val(row, "client") || existing?.client || val(row, "owner"),
-        budget: number(val(row, "budget"), existing?.budget ?? 0), spent: number(val(row, "spent"), existing?.spent ?? 0),
-        status, priority, manager: val(row, "manager") || existing?.manager || "", progress, taskIds: existing?.taskIds ?? [],
-        dueAt: date(val(row, "dueAt")) || existing?.dueAt || "", image: existing?.image || "",
+    try {
+      const parsedJson = JSON.parse(emissionText) as unknown;
+      const root = parsedJson as { type?: string; version?: string; items?: unknown[]; data?: Record<string, unknown> };
+      const rawItems = Array.isArray(parsedJson)
+        ? parsedJson
+        : Array.isArray(root.items)
+          ? root.items
+          : root.data && typeof root.data === "object"
+            ? [{ type: root.type ?? "pilotage_emission", data: root.data }]
+            : null;
+      if (!rawItems?.length) {
+        toast.error("Format JSON invalide", { description: "Attendu : un objet avec items, ou un tableau d'éléments pilotage_emission." });
+        return;
+      }
+      const getData = (item: unknown): Record<string, unknown> | null => {
+        if (!item || typeof item !== "object") return null;
+        const candidate = item as { type?: string; data?: Record<string, unknown> };
+        if (candidate.type && !["pilotage_emission", "projet", "project"].includes(candidate.type)) return null;
+        const data = candidate.data && typeof candidate.data === "object" ? candidate.data : item as Record<string, unknown>;
+        return data;
       };
-    }).filter((p) => p.name.trim());
-    if (!next.length) {
-      toast.error("Aucun projet reconnu", { description: "Vérifie que le tableau contient un nom de projet ou un code, puis réessaie." });
-      return;
+      const text = (data: Record<string, unknown>, ...keys: string[]) => {
+        for (const key of keys) {
+          const value = data[key];
+          if (value !== undefined && value !== null && String(value).trim() !== "") return String(value).trim();
+        }
+        return "";
+      };
+      const numeric = (value: unknown, fallback = 0) => {
+        if (value === undefined || value === null || String(value).trim() === "") return fallback;
+        const raw = String(value).trim();
+        const parsed = Number(raw.replace(/[%\\s]/g, "").replace(",", "."));
+        if (!Number.isFinite(parsed)) return fallback;
+        return raw.includes("%") && parsed > 1 ? parsed / 100 : parsed;
+      };
+      const rate = (value: unknown, fallback = 0) => {
+        const parsed = numeric(value, fallback);
+        return (String(value ?? "").includes("%") || parsed > 1) ? parsed / 100 : parsed;
+      };
+      const date = (value: unknown) => {
+        const raw = String(value ?? "").trim();
+        return raw ? (toIsoDate(raw) ?? raw) : "";
+      };
+      const next: Project[] = rawItems.map((item, index) => {
+        const data = getData(item);
+        if (!data) throw new Error("Un élément n'est pas de type pilotage_emission.");
+        const name = text(data, "name", "projectName", "nomProjet", "nom_projet", "intitule", "projet");
+        const codeText = text(data, "code", "projectCode", "codeProjet", "code_projet");
+        if (!name && !codeText) throw new Error("Chaque ligne doit contenir un nom de projet ou un code projet.");
+        const existing = projects.find((p) =>
+          (codeText && String(p.code) === codeText) ||
+          (name && normalize(p.name) === normalize(name))
+        );
+        const statusRaw = normalize(text(data, "status", "statut"));
+        const status: Project["status"] = statusRaw.includes("liv") ? "livré" : statusRaw.includes("exec") ? "exécution" : statusRaw.includes("conc") ? "conception" : existing?.status ?? "cadrage";
+        const priorityRaw = normalize(text(data, "priority", "priorite", "priorité"));
+        const priority: Project["priority"] = priorityRaw.includes("crit") ? "critique" : priorityRaw.includes("haut") ? "haute" : priorityRaw.includes("bas") ? "basse" : existing?.priority ?? "normale";
+        const globalRate = rate(data.globalRate ?? data.tauxGlobal ?? data.taux_global, existing?.globalRate ?? 0);
+        const progressRaw = data.progress ?? data.progression;
+        const progress = progressRaw !== undefined ? Math.max(0, Math.min(100, numeric(progressRaw))) : Math.round(globalRate * 100);
+        const missionRaw = text(data, "mission", "phase").toUpperCase();
+        return {
+          id: existing?.id ?? newId("proj"),
+          code: Number(codeText) || existing?.code || (index + 1),
+          mission: missionRaw === "B" ? "B" : missionRaw === "A" ? "A" : existing?.mission ?? "A",
+          lot: text(data, "lot", "lotTechnique", "lot_technique") || existing?.lot || "",
+          location: text(data, "location", "localisation", "lieu", "ville") || existing?.location || "",
+          owner: text(data, "owner", "maitreOuvrage", "maitre_ouvrage", "client") || existing?.owner || "",
+          odsDate: date(data.odsDate ?? data.ods ?? data.ordreService) || existing?.odsDate || "",
+          currentMission: text(data, "currentMission", "missionEnCours", "mission_en_cours") || existing?.currentMission || "",
+          missionRate: rate(data.missionRate ?? data.tauxMission ?? data.taux_mission, existing?.missionRate ?? 0),
+          globalRate,
+          previousGlobalRate: existing?.previousGlobalRate,
+          monthProgress: numeric(data.monthProgress ?? data.realiseMois ?? data.realise_du_mois, existing?.monthProgress ?? 0),
+          objectiveDate: date(data.objectiveDate ?? data.dateObjectif ?? data.date_objectif) || existing?.objectiveDate,
+          objectiveMission: text(data.objectiveMission, "objectifMission") || existing?.objectiveMission,
+          objectiveMissionRate: data.objectiveMissionRate !== undefined ? numeric(data.objectiveMissionRate) : existing?.objectiveMissionRate,
+          objectiveGlobalRate: data.objectiveGlobalRate !== undefined ? numeric(data.objectiveGlobalRate) : existing?.objectiveGlobalRate,
+          requiredGlobalProgress: data.requiredGlobalProgress !== undefined ? numeric(data.requiredGlobalProgress) : existing?.requiredGlobalProgress,
+          nextDeposit: date(data.nextDeposit ?? data.prochaineEmission ?? data.prochaine_emission ?? data.prochainDepot) || existing?.nextDeposit || "",
+          monthDone: numeric(data.monthDone ?? data.realiseMois ?? data.realise_du_mois, existing?.monthDone ?? 0),
+          nextMonth: numeric(data.nextMonth ?? data.objectifMoisSuivant ?? data.objectif_mois_suivant, existing?.nextMonth ?? 0),
+          observations: text(data, "observations", "observation", "commentaires") || existing?.observations || "",
+          name: name || existing?.name || codeText,
+          client: text(data, "client", "owner", "maitreOuvrage", "maitre_ouvrage") || existing?.client || "",
+          budget: numeric(data.budget, existing?.budget ?? 0),
+          spent: numeric(data.spent ?? data.depenses, existing?.spent ?? 0),
+          status, priority,
+          manager: text(data, "manager", "chefProjet", "chef_projet", "responsable") || existing?.manager || "",
+          progress,
+          taskIds: existing?.taskIds ?? [],
+          dueAt: date(data.dueAt ?? data.echeance ?? data.dateLivraison) || existing?.dueAt || "",
+          image: existing?.image || "",
+        };
+      }).filter((p) => p.name.trim());
+      setEmissionPreview(next);
+      toast.success("JSON prêt à vérifier", { description: `${next.length} projet(s) reconnu(s) dans le JSON.` });
+    } catch (error) {
+      toast.error("JSON invalide ou incomplet", { description: error instanceof Error ? error.message : "Vérifie la syntaxe JSON et réessaie." });
     }
-    setEmissionPreview(next);
-    toast.success("Tableau prêt à vérifier", { description: `${next.length} ligne(s) de pilotage d'émission détectée(s).` });
   }
 
   async function confirmEmissionImport() {
