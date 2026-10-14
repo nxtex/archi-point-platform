@@ -30,15 +30,15 @@ export function useAttendance() {
       if (useRemoteData() && session?.organizationId && session.uid) {
         const canManage = dataScope(session.role) === "all";
         const rows = await listAttendances(requireFirebase().db, session.organizationId, session.uid, canManage);
+        const settings = readSettings();
         return rows.map((r) => {
           const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
           const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
-          const start = checkIn ? Date.parse(checkIn) : NaN;
-          const end = checkOut ? Date.parse(checkOut) : NaN;
-          const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? Number(((end - start) / 3600000).toFixed(2)) : 0;
           const state = String(r.state ?? "present");
-          const status: AttendanceStatus = state === "absent" ? "absent" : state === "leave" ? "justified" : state === "refused" ? "absent" : "present";
-          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours, status, site: String(r.siteName ?? "") };
+          const baseStatus: AttendanceStatus = state === "absent" || state === "refused" ? "absent" : state === "leave" ? "justified" : "present";
+          const computed = computeDay({ checkIn, checkOut, status: baseStatus, comment: String(r.comment ?? "") }, settings);
+          const status: AttendanceStatus = baseStatus === "absent" || baseStatus === "justified" ? baseStatus : computed.status;
+          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours: computed.hours, status, site: String(r.siteName ?? "") };
         }).sort((a, b) => b.date.localeCompare(a.date));
       }
       const settings = readSettings();
@@ -465,14 +465,15 @@ export function useDashboard() {
       const scopedEmployees = scopeEmployees(employees as Employee[]);
       const employeeIds = new Set(scopedEmployees.map((e) => e.id));
       const rawAttendance = (attendance as Array<Record<string, unknown>>).filter((r) => remote || employeeIds.has(String(r.employeeId)));
+      const settings = readSettings();
       const normalized = rawAttendance.map((r) => {
         const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
         const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
-        const start = checkIn ? Date.parse(checkIn) : NaN;
-        const end = checkOut ? Date.parse(checkOut) : NaN;
-        const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 3600000 : 0;
         const state = String(r.state ?? r.status ?? "present");
-        return { date: String(r.date ?? ""), hours, status: state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : state === "late" ? "late" : "present", employeeId: String(r.employeeId ?? "") };
+        const baseStatus: AttendanceStatus = state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : "present";
+        const computed = computeDay({ checkIn, checkOut, status: baseStatus, comment: String(r.comment ?? "") }, settings);
+        const status: AttendanceStatus = baseStatus === "absent" || baseStatus === "justified" ? baseStatus : computed.status;
+        return { date: String(r.date ?? ""), hours: computed.hours, status, employeeId: String(r.employeeId ?? "") };
       });
       const today = todayKey();
       const todayDate = new Date(`${today}T12:00:00`);
