@@ -109,7 +109,8 @@ function Page() {
 
   async function exportPdf() {
     setBusy("pdf");
-    const { jsPDF } = await import("jspdf");
+    try {
+      const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(18);
     doc.text("ArchiPoint. — Rapport de présences", 40, 50);
@@ -139,9 +140,14 @@ function Page() {
       let cy = 82; doc.text("Projet", 40, cy); doc.text("Somme des %", 300, cy); doc.text("Collaborateurs", 420, cy); cy += 18;
       contributionSummary.forEach((item) => { if (cy > 780) { doc.addPage(); cy = 60; } doc.text(item.name.slice(0, 45), 40, cy); doc.text(String(item.percentTotal), 300, cy); doc.text(String(item.employees.size), 420, cy); cy += 16; });
     }
-    doc.save("archipoint-rapport-presences.pdf");
-    setBusy(null);
-    toast.success("Export PDF généré");
+      doc.save("archipoint-rapport-presences.pdf");
+      toast.success("Export PDF généré");
+    } catch (error) {
+      console.error("[ArchiPoint] PDF export failed:", error);
+      toast.error("Impossible de générer le PDF", { description: error instanceof Error ? error.message : "Une erreur inattendue est survenue." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
