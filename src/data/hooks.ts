@@ -30,7 +30,7 @@ export function useAttendance() {
       if (useRemoteData() && session?.organizationId && session.uid) {
         const canManage = dataScope(session.role) === "all";
         const rows = await listAttendances(requireFirebase().db, session.organizationId, session.uid, canManage);
-        const settings = readSettings();
+        const settings = (await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings();
         return rows.map((r) => {
           const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
           const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
@@ -100,6 +100,7 @@ export function useSaveAttendance() {
   });
 }
 export function useImportAttendance() {
+  const queryClientForImport = useQueryClient();
   return useMutation({
     mutationFn: async ({ records, user, fileName }: { records: AttendanceRecord[]; user?: string; fileName: string }) => {
       const session = readSession();
@@ -110,6 +111,14 @@ export function useImportAttendance() {
       } else saveAttendanceBatch(computed);
       logChange({ scope: "rh", entityId: `import-${Date.now()}`, entityLabel: `Import ${fileName}`, action: "création", user: user ?? "Utilisateur", fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }] });
       return records.length;
+    },
+    onSuccess: () => {
+      const queryClient = queryClientForImport;
+      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
     },
   });
 }
@@ -124,17 +133,22 @@ export function usePayroll(month: string) {
         : scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
       const attendance: AttendanceRecord[] = useRemoteData() && session?.organizationId && session.uid
         ? (await listAttendances(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all"))
-            .map((r) => ({
-              id: String(r.id),
-              employeeId: String(r.employeeId ?? ""),
-              date: String(r.date ?? ""),
-              checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
-              checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
-              hours: 0,
-              status: String(r.state ?? "present") === "absent" ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
-              site: String(r.siteName ?? ""),
-              comment: typeof r.comment === "string" ? r.comment : undefined,
-            }))
+            .map((r) => {
+              const state = String(r.state ?? "present");
+              const baseStatus: AttendanceStatus = state === "absent" || state === "refused" ? "absent" : state === "leave" ? "justified" : "present";
+              const record: AttendanceRecord = {
+                id: String(r.id),
+                employeeId: String(r.employeeId ?? ""),
+                date: String(r.date ?? ""),
+                checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
+                checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
+                hours: 0,
+                status: baseStatus,
+                site: String(r.siteName ?? ""),
+                comment: typeof r.comment === "string" ? r.comment : undefined,
+              };
+              return recomputeRecord(record, settings);
+            })
         : scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees);
       return buildPayroll(employees, attendance, settings, month);
     },
@@ -465,7 +479,9 @@ export function useDashboard() {
       const scopedEmployees = scopeEmployees(employees as Employee[]);
       const employeeIds = new Set(scopedEmployees.map((e) => e.id));
       const rawAttendance = (attendance as Array<Record<string, unknown>>).filter((r) => remote || employeeIds.has(String(r.employeeId)));
-      const settings = readSettings();
+      const settings = remote && session?.organizationId
+        ? (await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings()
+        : readSettings();
       const normalized = rawAttendance.map((r) => {
         const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
         const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
