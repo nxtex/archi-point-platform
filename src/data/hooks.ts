@@ -63,7 +63,7 @@ export function useAnomalies() {
             checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
             checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
             hours: 0,
-            status: String(r.state ?? "present") === "absent" ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
+            status: ["absent", "refused"].includes(String(r.state ?? "present")) ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
             site: String(r.siteName ?? ""),
             comment: typeof r.comment === "string" ? r.comment : undefined,
           };
@@ -513,11 +513,22 @@ export function useDashboard() {
       const monthRows = normalized.filter((r) => r.date.startsWith(today.slice(0, 7)));
       const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0));
       const days = new Set(monthRows.map((r) => r.date)).size || 1;
+      const weekStart = new Date();
+      weekStart.setHours(12, 0, 0, 0);
+      weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
       const weekly = Array.from({ length: 8 }, (_, i) => {
-        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - (7 - i) * 7);
-        const key = cutoff.toISOString().slice(0, 10);
-        const slice = normalized.filter((r) => r.date <= key);
-        return { label: `S-${8 - i}`, heures: Math.round(slice.slice(-Math.max(scopedEmployees.length, 1) * 5).reduce((s, r) => s + r.hours, 0)), presents: slice.slice(-Math.max(scopedEmployees.length, 1) * 5).filter((r) => r.status === "present").length };
+        const start = new Date(weekStart);
+        start.setDate(start.getDate() - (7 * (7 - i)));
+        const end = new Date(start);
+        end.setDate(end.getDate() + 7);
+        const startKey = start.toISOString().slice(0, 10);
+        const endKey = end.toISOString().slice(0, 10);
+        const slice = normalized.filter((r) => r.date >= startKey && r.date < endKey);
+        return {
+          label: `S-${8 - i}`,
+          heures: Math.round(slice.reduce((sum, row) => sum + row.hours, 0)),
+          presents: slice.filter((row) => row.status === "present" || row.status === "late").length,
+        };
       });
       const departments = [...new Set(scopedEmployees.map((e) => e.department))];
       const byDepartment = departments.map((name) => {
