@@ -23,7 +23,7 @@ import { useDeleteDocument, useDocuments, useEmployees, useProjects, useSaveDocu
 import { newId } from "@/data/store";
 import type { DocumentEntry } from "@/data/types";
 import { useAuth } from "@/lib/auth";
-import { fileContentType, validateDocument } from "@/lib/firebase-storage";
+import { fileContentType, getDocumentUrl, validateDocument } from "@/lib/firebase-storage";
 import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +56,21 @@ function humanSize(bytes: number) {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
+/** Ouvre le fichier : le lien est demandé à Storage au moment du clic (soumis aux règles d'accès). */
+async function openDocument(entry: DocumentEntry) {
+  if (!entry.storagePath) return;
+  // Fenêtre ouverte tout de suite (geste de l'utilisateur) pour ne pas être bloquée par le navigateur.
+  const target = window.open("", "_blank");
+  try {
+    const url = await getDocumentUrl(entry.storagePath);
+    if (target) target.location.href = url;
+    else window.location.assign(url);
+  } catch {
+    target?.close();
+    toast.error("Téléchargement impossible", { description: "Vous n'avez pas accès à ce fichier ou il n'existe plus." });
+  }
 }
 
 function DocumentsPage() {
@@ -232,11 +247,9 @@ function DocumentsPage() {
                   {d.category}
                 </Badge>
                 <span className="flex shrink-0 items-center gap-1">
-                  {d.downloadUrl && (
-                    <Button variant="ghost" size="icon" aria-label="Télécharger" asChild>
-                      <a href={d.downloadUrl} target="_blank" rel="noopener noreferrer" download={d.name}>
-                        <Download className="size-4" />
-                      </a>
+                  {d.storagePath && (
+                    <Button variant="ghost" size="icon" aria-label="Télécharger" onClick={() => void openDocument(d)}>
+                      <Download className="size-4" />
                     </Button>
                   )}
                   <Button

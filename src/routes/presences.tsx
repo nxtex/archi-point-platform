@@ -38,8 +38,8 @@ function AttendancePage() {
   const [fixedSite, setFixedSite] = useState("");
   const [comment, setComment] = useState("");
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null);
-  const [mapPositionAt, setMapPositionAt] = useState<number | null>(null);
-  const [mapAccuracy, setMapAccuracy] = useState<number | null>(null);
+  const [, setMapPositionAt] = useState<number | null>(null);
+  const [, setMapAccuracy] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const date = today();
   const qc = useQueryClient();
@@ -82,9 +82,7 @@ function AttendancePage() {
     if (activeMode === "site" && !fixedSite) return toast.error("Sélectionnez un chantier ou le Bureau Archimed.");
     if (activeMode === "mobile" && !mobileSite) return toast.error("Sélectionnez un chantier.");
     if (activeMode === "telework" || activeMode === "no_geolocation") return write();
-    if (mapPosition && mapPositionAt && Date.now() - mapPositionAt < 30000) {
-      return write({ latitude: mapPosition.lat, longitude: mapPosition.lng, accuracy: mapAccuracy });
-    }
+    // Toujours une position fraîche : réutiliser une position récente pouvait valider un pointage après un déplacement.
     setLocating(true);
     getBestPosition()
       .then((fix) => {
@@ -215,7 +213,7 @@ function AttendancePage() {
                 )}
                 {current?.checkIn && !current.checkOut && current.state === "present" && <div className="space-y-4"><div className="rounded-xl border border-border p-4 text-sm">Arrivée <strong>{current.checkIn}</strong>{current.siteName ? ` · ${current.siteName}` : ""}</div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}>Pointer la sortie</Button></div>}
                 {!current && !leave && (activeMode === "site" || activeMode === "mobile") && <div className="rounded-xl border border-border bg-muted/30 p-4">
-                  <div className="mb-3 flex items-center gap-2"><MapPin className="size-4" /><div><p className="text-sm font-medium">Vérification du lieu</p><p className="text-xs text-muted-foreground">{mapPosition && mapPositionAt && Date.now() - mapPositionAt < 30000 ? "La position affichée sera utilisée pour le pointage." : "Votre position GPS sera récupérée et affichée sur la carte au moment du pointage."}</p></div></div>
+                  <div className="mb-3 flex items-center gap-2"><MapPin className="size-4" /><div><p className="text-sm font-medium">Vérification du lieu</p><p className="text-xs text-muted-foreground">"Votre position GPS sera récupérée et affichée sur la carte au moment du pointage."</p></div></div>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="rounded-lg border border-border bg-background p-3"><p className="text-xs text-muted-foreground">Chantier</p><p className="mt-1 text-sm font-medium">{(activeMode === "mobile" ? mapSites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite))?.name ?? "Non sélectionné"}</p></div>
                     <div className="rounded-lg border border-border bg-background p-3"><p className="text-xs text-muted-foreground">Rayon autorisé</p><p className="mt-1 text-sm font-medium">{PUNCH_RADIUS_METERS} m</p></div>

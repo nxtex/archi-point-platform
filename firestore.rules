@@ -552,12 +552,87 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/presencePolicies/$(employeeId)).data;
     }
 
+    // Date « AAAA-MM-JJ » -> timestamp (minuit UTC). Une chaîne mal formée
+    // fait échouer la règle (refus).
+    function dateToTimestamp(value) {
+      return timestamp.date(
+        int(value.split('-')[0]),
+        int(value.split('-')[1]),
+        int(value.split('-')[2])
+      );
+    }
+
+    // Un collaborateur ne peut pointer que pour aujourd'hui : écart de 36 h
+    // au plus entre la date déclarée et l'heure du serveur (marge fuseaux).
+    function punchDateIsCurrent(value) {
+      return value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && math.abs(
+          request.time.toMillis() - dateToTimestamp(value).toMillis()
+        ) <= 129600000;
+    }
+
+    // Garde-fou GROSSIER côté serveur : la position envoyée doit tomber dans
+    // un carré autour du point de pointage (±0,0003° de latitude, environ
+    // 33 m ; ±0,0006° de longitude). Le calcul exact des 20 m reste fait par
+    // l'application. Une règle ne peut pas prouver que le GPS est authentique.
+    function nearPoint(lat, lng, targetLat, targetLng) {
+      return lat is number && lng is number
+        && targetLat is number && targetLng is number
+        && math.abs(lat - targetLat) <= 0.0003
+        && math.abs(lng - targetLng) <= 0.0006;
+    }
+
+    // Lieu de pointage : le Bureau Archimed (point fixe, identique à
+    // src/lib/geofence.ts) ou un chantier de la même organisation. Pour un
+    // chantier fixe, le collaborateur doit être dans l'équipe du chantier.
+    function punchSiteAllowed(mode) {
+      return request.resource.data.siteId is string
+        && !request.resource.data.siteId.matches('.*/.*')
+        && (
+          (
+            request.resource.data.siteId == 'archimed-office'
+            && nearPoint(
+              request.resource.data.latitude,
+              request.resource.data.longitude,
+              36.749722,
+              3.038333
+            )
+          )
+          || (
+            request.resource.data.siteId != 'archimed-office'
+            && exists(
+              /databases/$(database)/documents/sites/$(request.resource.data.siteId)
+            )
+            && get(
+              /databases/$(database)/documents/sites/$(request.resource.data.siteId)
+            ).data.organizationId == organizationId()
+            && nearPoint(
+              request.resource.data.latitude,
+              request.resource.data.longitude,
+              get(
+                /databases/$(database)/documents/sites/$(request.resource.data.siteId)
+              ).data.lat,
+              get(
+                /databases/$(database)/documents/sites/$(request.resource.data.siteId)
+              ).data.lng
+            )
+            && (
+              mode != 'site'
+              || userDoc().data.employeeId in get(
+                /databases/$(database)/documents/sites/$(request.resource.data.siteId)
+              ).data.teamEmployeeIds
+            )
+          )
+        );
+    }
+
     // Pointage créé par le collaborateur lui-même (un seul par jour :
     // l'identifiant du document est {employeeId}_{date}).
     function selfPunchAllowed(id) {
       return request.resource.data.userId == request.auth.uid
         && request.resource.data.employeeId == userDoc().data.employeeId
         && id == request.resource.data.employeeId + '_' + request.resource.data.date
+        && punchDateIsCurrent(request.resource.data.date)
         && request.resource.data.state == 'present'
         && request.resource.data.checkOut == null
         && (
@@ -577,10 +652,12 @@ service cloud.firestore {
             && hasPresencePolicy(request.resource.data.employeeId)
             && presencePolicy(request.resource.data.employeeId).workMode == 'mobile'
             && presencePolicy(request.resource.data.employeeId).allowMobileSiteSelection == true
+            && punchSiteAllowed('mobile')
           )
           || (
             request.resource.data.mode == 'site'
             && request.resource.data.geolocationUsed == true
+            && punchSiteAllowed('site')
             && (
               !hasPresencePolicy(request.resource.data.employeeId)
               || presencePolicy(request.resource.data.employeeId).workMode == 'fixed_site'
@@ -590,6 +667,18 @@ service cloud.firestore {
     }
 
 
+    // Un responsable hors Direction/RH ne peut pas modifier sa propre
+    // politique : il pourrait sinon s'accorder télétravail ou pointage sans
+    // GPS, puis pointer sans contrôle.
+    function policyEditAllowed(policyId, employeeId) {
+      return hrManager()
+        || (
+          manager()
+          && policyId != userDoc().data.employeeId
+          && employeeId != userDoc().data.employeeId
+        );
+    }
+
     match /presencePolicies/{policyId} {
 
       allow read: if sameOrg(resource.data)
@@ -598,15 +687,23 @@ service cloud.firestore {
           || resource.data.employeeId == userDoc().data.employeeId
         );
 
-      allow create: if manager()
+      // L'identifiant du document est celui de l'employé (c'est ce que lit
+      // la règle de pointage) : les deux doivent toujours correspondre.
+      allow create: if policyEditAllowed(
+          policyId,
+          request.resource.data.employeeId
+        )
+        && request.resource.data.employeeId == policyId
         && validPresencePolicy();
 
-      allow update: if manager()
-        && sameOrg(resource.data)
+      allow update: if sameOrg(resource.data)
+        && policyEditAllowed(policyId, resource.data.employeeId)
+        && request.resource.data.employeeId == resource.data.employeeId
+        && request.resource.data.employeeId == policyId
         && validPresencePolicy();
 
-      allow delete: if manager()
-        && sameOrg(resource.data);
+      allow delete: if sameOrg(resource.data)
+        && policyEditAllowed(policyId, resource.data.employeeId);
     }
 
 
@@ -695,7 +792,9 @@ service cloud.firestore {
         'approuvé',
         'refusé',
         'annulé'
-      ];
+      ]
+      // Format AAAA-MM-JJ : la comparaison de chaînes suit l'ordre des dates.
+      && request.resource.data.endDate >= request.resource.data.startDate;
     }
 
 
@@ -722,11 +821,18 @@ service cloud.firestore {
 
       // Validation / modification par la Direction et les RH.
       // Personne ne valide sa propre demande, sauf la Direction.
+      // Les données doivent rester valides (statut, dates) et une demande
+      // annulée ne peut pas être ré-ouverte.
       allow update: if hrManager()
         && sameOrg(resource.data)
+        && validLeaveRequest()
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.employeeId == resource.data.employeeId
         && request.resource.data.userId == resource.data.userId
+        && (
+          resource.data.status != 'annulé'
+          || request.resource.data.status == 'annulé'
+        )
         && (
           resource.data.userId != request.auth.uid
           || admin()
@@ -871,16 +977,45 @@ service cloud.firestore {
     // SITES / CHANTIERS
     // ============================================================
 
+    // Les coordonnées définissent la zone de pointage : elles doivent être
+    // des nombres valides.
+    function validSiteGeo() {
+      return request.resource.data.name is string
+        && request.resource.data.name != ''
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90
+        && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180
+        && request.resource.data.lng <= 180;
+    }
+
     match /sites/{id} {
 
       allow read: if sameOrg(resource.data);
 
       allow create: if manager()
-        && request.resource.data.organizationId == organizationId();
+        && request.resource.data.organizationId == organizationId()
+        && validSiteGeo();
 
+      // Déplacer un chantier (lat/lng) déplace sa zone de pointage : réservé
+      // à la Direction/RH et au responsable du chantier. Les autres rôles
+      // responsables peuvent modifier le reste de la fiche.
       allow update: if manager()
         && sameOrg(resource.data)
-        && request.resource.data.organizationId == resource.data.organizationId;
+        && request.resource.data.organizationId == resource.data.organizationId
+        && validSiteGeo()
+        && (
+          hrManager()
+          || (
+            userDoc().data.employeeId is string
+            && resource.data.managerId == userDoc().data.employeeId
+          )
+          || (
+            request.resource.data.lat == resource.data.lat
+            && request.resource.data.lng == resource.data.lng
+          )
+        );
 
       allow delete: if admin()
         && sameOrg(resource.data);
@@ -892,9 +1027,25 @@ service cloud.firestore {
     // ============================================================
     // Les fichiers sont dans Storage ; ici seules les métadonnées.
 
+    // Contrats et justificatifs (absence, médical…) sont confidentiels :
+    // lecture réservée à la Direction/RH et à la personne qui a déposé le
+    // fichier. Les autres catégories restent lisibles dans l'organisation.
+    // Les règles ne filtrent pas : l'application interroge chaque catégorie
+    // séparément pour les rôles autres que Direction/RH (voir listDocuments).
+    function sensitiveDocument(data) {
+      return data.category in ['Contrat', 'Justificatif'];
+    }
+
     match /documents/{id} {
 
-      allow read: if sameOrg(resource.data);
+      allow read: if sameOrg(resource.data)
+        && (
+          hrManager()
+          || resource.data.category == 'Plan'
+          || resource.data.category == 'Rapport'
+          || resource.data.category == 'Administratif'
+          || resource.data.addedByUid == request.auth.uid
+        );
 
       allow create: if canWriteOps()
         && request.resource.data.organizationId == organizationId()
@@ -904,15 +1055,32 @@ service cloud.firestore {
           || request.resource.data.ownerUid == request.auth.uid
         );
 
+      // Un document confidentiel ne peut être modifié (ni rendu confidentiel
+      // ou public) que par la Direction/RH ou son déposant.
       allow update: if manager()
         && sameOrg(resource.data)
-        && request.resource.data.organizationId == resource.data.organizationId;
+        && request.resource.data.organizationId == resource.data.organizationId
+        && (
+          !sensitiveDocument(resource.data)
+          || hrManager()
+          || resource.data.addedByUid == request.auth.uid
+        )
+        && (
+          !sensitiveDocument(request.resource.data)
+          || hrManager()
+          || request.resource.data.addedByUid == request.auth.uid
+        );
 
-      // Un manager, ou la personne qui a ajouté le document.
+      // Un manager (sauf document confidentiel d'autrui) ou la personne qui
+      // a ajouté le document.
       allow delete: if sameOrg(resource.data)
         && (
-          manager()
-          || resource.data.addedByUid == request.auth.uid
+          resource.data.addedByUid == request.auth.uid
+          || hrManager()
+          || (
+            manager()
+            && !sensitiveDocument(resource.data)
+          )
         );
     }
 
@@ -925,6 +1093,20 @@ service cloud.firestore {
     // non sur resource.data : un document encore inexistant doit renvoyer
     // « introuvable » (valeurs par défaut) et non « permission refusée ».
 
+    // Valeurs numériques cohérentes (taux, majoration, quotas, tolérances).
+    function validSettingsValues() {
+      return request.resource.data.get('hourlyRate', 0) is number
+        && request.resource.data.get('hourlyRate', 0) >= 0
+        && request.resource.data.get('overtimeMultiplier', 1) is number
+        && request.resource.data.get('overtimeMultiplier', 1) > 0
+        && request.resource.data.get('annualLeaveDays', 0) is number
+        && request.resource.data.get('annualLeaveDays', 0) >= 0
+        && request.resource.data.get('toleranceMinutes', 0) is number
+        && request.resource.data.get('toleranceMinutes', 0) >= 0
+        && request.resource.data.get('pauseMinutes', 0) is number
+        && request.resource.data.get('pauseMinutes', 0) >= 0;
+    }
+
     match /settings/{id} {
 
       allow read: if hasUserProfile()
@@ -932,11 +1114,13 @@ service cloud.firestore {
 
       allow create: if hrManager()
         && id == organizationId()
-        && request.resource.data.organizationId == organizationId();
+        && request.resource.data.organizationId == organizationId()
+        && validSettingsValues();
 
       allow update: if hrManager()
         && id == organizationId()
-        && request.resource.data.organizationId == organizationId();
+        && request.resource.data.organizationId == organizationId()
+        && validSettingsValues();
 
       allow delete: if false;
     }

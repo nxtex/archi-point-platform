@@ -98,6 +98,16 @@ export async function uploadDocumentFile(file: File, documentId: string, organiz
   return { storagePath, downloadUrl: await getDownloadURL(objectRef), mime };
 }
 
+/**
+ * Lien de téléchargement obtenu à la demande. getDownloadURL est soumis aux règles Storage :
+ * un contrat ou un justificatif n'est donc délivré qu'à la Direction/RH et à son déposant.
+ * Le lien n'est plus enregistré dans Firestore (un lien à jeton contourne les règles).
+ */
+export async function getDocumentUrl(storagePath: string): Promise<string> {
+  if (!firebaseConfigured || !storagePath.startsWith("organizations/")) throw new Error("Fichier indisponible.");
+  return getDownloadURL(ref(requireFirebase().storage, storagePath));
+}
+
 function isObjectNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "storage/object-not-found";
 }

@@ -1,0 +1,161 @@
+// Tests des règles Firestore (émulateur). Lancer : bun run test:rules (Java requis).
+// Chaque test décrit un accès AUTORISÉ ou INTERDIT pour un rôle donné.
+import { readFileSync } from "node:fs";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+
+const ORG = "org1";
+const OFFICE = { lat: 36.749722, lng: 3.038333 };
+const SITE = { lat: 36.75, lng: 3.04 };
+const today = () => new Date().toISOString().slice(0, 10);
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+let env;
+const as = (uid) => env.authenticatedContext(uid).firestore();
+
+const USERS = {
+  direction: { role: "Direction", employeeId: "e-dir" },
+  rh: { role: "RH", employeeId: "e-rh" },
+  cdp: { role: "Chef de projet", employeeId: "e-cdp" },
+  emp: { role: "Employé", employeeId: "e-emp" },
+  emp2: { role: "Employé", employeeId: "e-emp2" },
+  lecteur: { role: "Consultation", employeeId: "e-lec" },
+};
+
+async function seed() {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    for (const [uid, u] of Object.entries(USERS)) await db.doc(`users/${uid}`).set({ ...u, organizationId: ORG, displayName: uid });
+    await db.doc("users/etranger").set({ role: "Direction", employeeId: "e-x", organizationId: "org2" });
+    await db.doc("sites/s1").set({ organizationId: ORG, name: "Chantier 1", ...SITE, radius: 20, managerId: "e-cdp", teamEmployeeIds: ["e-emp"] });
+    await db.doc("sites/s2").set({ organizationId: ORG, name: "Chantier 2", lat: 36.8, lng: 3.1, radius: 20, managerId: "e-autre", teamEmployeeIds: [] });
+    await db.doc("documents/contrat").set({ organizationId: ORG, name: "Contrat", category: "Contrat", addedByUid: "rh", linkedTo: "Général" });
+    await db.doc("documents/plan").set({ organizationId: ORG, name: "Plan", category: "Plan", addedByUid: "rh", linkedTo: "Général" });
+    await db.doc("tasks/t1").set({ organizationId: ORG, title: "T" });
+    await db.doc("employees/e-emp").set({ organizationId: ORG, firstName: "A", lastName: "B" });
+    await db.doc("leaveRequests/l-annule").set({ organizationId: ORG, userId: "emp", employeeId: "e-emp", startDate: "2026-12-01", endDate: "2026-12-02", status: "annulé", createdAt: "x", updatedAt: "x" });
+    await db.doc("notifications/n-emp2").set({ organizationId: ORG, recipientUid: "emp2", createdByUid: "rh" });
+  });
+}
+
+const punch = (over = {}) => {
+  const date = over.date ?? today();
+  const employeeId = over.employeeId ?? "e-emp";
+  return {
+    id: `${employeeId}_${date}`,
+    data: {
+      organizationId: ORG, employeeId, userId: "emp", createdByUid: "emp", date, checkIn: "08:00", checkOut: null,
+      mode: "site", state: "present", siteId: "s1", siteName: "Chantier 1", latitude: SITE.lat, longitude: SITE.lng,
+      accuracy: 5, distanceMeters: 1, geolocationUsed: true, authorization: "standard", refusalReason: null, comment: "",
+      createdAt: "x", updatedAt: "x", updatedBy: "emp", ...over,
+    },
+  };
+};
+
+before(async () => {
+  env = await initializeTestEnvironment({ projectId: "demo-archipoint", firestore: { rules: readFileSync("firestore.rules", "utf8") } });
+});
+after(async () => env.cleanup());
+beforeEach(seed);
+
+describe("Documents confidentiels", () => {
+  it("un employé ne lit pas un contrat", async () => { await assertFails(as("emp").doc("documents/contrat").get()); });
+  it("les RH lisent un contrat", async () => { await assertSucceeds(as("rh").doc("documents/contrat").get()); });
+  it("un chef de projet ne lit pas un contrat", async () => { await assertFails(as("cdp").doc("documents/contrat").get()); });
+  it("un employé lit un plan", async () => { await assertSucceeds(as("emp").doc("documents/plan").get()); });
+  it("requête par catégorie ouverte : autorisée", async () => {
+    await assertSucceeds(as("emp").collection("documents").where("organizationId", "==", ORG).where("category", "==", "Plan").get());
+  });
+  it("requête sur toute l'organisation : refusée pour un employé", async () => {
+    await assertFails(as("emp").collection("documents").where("organizationId", "==", ORG).get());
+  });
+});
+
+describe("Pointage", () => {
+  it("pointer aujourd'hui près du chantier (équipe) : autorisé", async () => {
+    const p = punch(); await assertSucceeds(as("emp").doc(`attendances/${p.id}`).set(p.data));
+  });
+  it("pointer pour une date passée : refusé", async () => {
+    const p = punch({ date: daysAgo(5) }); await assertFails(as("emp").doc(`attendances/${p.id}`).set(p.data));
+  });
+  it("pointer loin du chantier : refusé", async () => {
+    const p = punch({ latitude: SITE.lat + 0.01 }); await assertFails(as("emp").doc(`attendances/${p.id}`).set(p.data));
+  });
+  it("pointer sans coordonnées avec geolocationUsed : refusé", async () => {
+    const p = punch({ latitude: null, longitude: null }); await assertFails(as("emp").doc(`attendances/${p.id}`).set(p.data));
+  });
+  it("pointer sur un chantier dont on n'est pas de l'équipe : refusé", async () => {
+    const p = punch({ siteId: "s2", latitude: 36.8, longitude: 3.1 }); await assertFails(as("emp").doc(`attendances/${p.id}`).set(p.data));
+  });
+  it("Bureau Archimed : autorisé au bureau, refusé ailleurs", async () => {
+    const ok = punch({ siteId: "archimed-office", latitude: OFFICE.lat, longitude: OFFICE.lng });
+    await assertSucceeds(as("emp").doc(`attendances/${ok.id}`).set(ok.data));
+    const ko = punch({ employeeId: "e-emp2", userId: "emp2", createdByUid: "emp2", updatedBy: "emp2", siteId: "archimed-office", latitude: SITE.lat + 0.01, longitude: SITE.lng });
+    await assertFails(as("emp2").doc(`attendances/${ko.id}`).set(ko.data));
+  });
+  it("télétravail sans autorisation individuelle : refusé", async () => {
+    const p = punch({ mode: "telework", siteId: null, siteName: "Télétravail", latitude: null, longitude: null, geolocationUsed: false });
+    await assertFails(as("emp").doc(`attendances/${p.id}`).set(p.data));
+  });
+});
+
+describe("Politiques de présence", () => {
+  const policy = (employeeId) => ({ organizationId: ORG, employeeId, workMode: "fixed_site", allowNoGeolocation: false, allowTelework: true, allowMobileSiteSelection: false });
+  it("un chef de projet ne peut pas s'accorder le télétravail", async () => {
+    await assertFails(as("cdp").doc("presencePolicies/e-cdp").set(policy("e-cdp")));
+  });
+  it("un chef de projet configure un collaborateur", async () => {
+    await assertSucceeds(as("cdp").doc("presencePolicies/e-emp").set(policy("e-emp")));
+  });
+  it("l'identifiant du document doit être celui de l'employé", async () => {
+    await assertFails(as("cdp").doc("presencePolicies/autre").set(policy("e-emp")));
+  });
+  it("un employé ne configure rien", async () => {
+    await assertFails(as("emp").doc("presencePolicies/e-emp").set(policy("e-emp")));
+  });
+});
+
+describe("Chantiers", () => {
+  const site = (over) => ({ organizationId: ORG, name: "Chantier 2", lat: 36.8, lng: 3.1, radius: 20, managerId: "e-autre", teamEmployeeIds: [], ...over });
+  it("un chef de projet ne déplace pas le chantier d'un autre", async () => {
+    await assertFails(as("cdp").doc("sites/s2").set(site({ lat: 36.9 })));
+  });
+  it("un chef de projet modifie le reste de la fiche", async () => {
+    await assertSucceeds(as("cdp").doc("sites/s2").set(site({ name: "Renommé" })));
+  });
+  it("les RH déplacent un chantier ; latitude invalide refusée", async () => {
+    await assertSucceeds(as("rh").doc("sites/s2").set(site({ lat: 36.9 })));
+    await assertFails(as("rh").doc("sites/s2").set(site({ lat: 120 })));
+  });
+});
+
+describe("Congés, paramètres, rôles, isolation", () => {
+  it("dates incohérentes : refusé", async () => {
+    await assertFails(as("emp").doc("leaveRequests/l1").set({ organizationId: ORG, userId: "emp", employeeId: "e-emp", startDate: "2026-12-10", endDate: "2026-12-01", status: "en attente", createdAt: "x", updatedAt: "x" }));
+  });
+  it("un employé ne crée pas une demande déjà approuvée", async () => {
+    await assertFails(as("emp").doc("leaveRequests/l2").set({ organizationId: ORG, userId: "emp", employeeId: "e-emp", startDate: "2026-12-01", endDate: "2026-12-02", status: "approuvé", createdAt: "x", updatedAt: "x" }));
+  });
+  it("une demande annulée ne peut pas être ré-approuvée", async () => {
+    await assertFails(as("rh").doc("leaveRequests/l-annule").set({ organizationId: ORG, userId: "emp", employeeId: "e-emp", startDate: "2026-12-01", endDate: "2026-12-02", status: "approuvé", createdAt: "x", updatedAt: "y" }));
+  });
+  it("taux horaire négatif refusé ; employé ne modifie pas les paramètres", async () => {
+    await assertFails(as("rh").doc(`settings/${ORG}`).set({ organizationId: ORG, hourlyRate: -1 }));
+    await assertSucceeds(as("rh").doc(`settings/${ORG}`).set({ organizationId: ORG, hourlyRate: 950 }));
+    await assertFails(as("emp").doc(`settings/${ORG}`).set({ organizationId: ORG, hourlyRate: 950 }));
+  });
+  it("un employé ne change pas son rôle", async () => {
+    await assertFails(as("emp").doc("users/emp").update({ role: "Direction" }));
+  });
+  it("un autre organisation ne lit rien", async () => {
+    await assertFails(as("etranger").doc("tasks/t1").get());
+    await assertFails(as("etranger").doc("employees/e-emp").get());
+  });
+  it("Consultation ne crée aucune tâche", async () => {
+    await assertFails(as("lecteur").doc("tasks/t9").set({ organizationId: ORG, title: "x", column: "todo", priority: "normale", assigneeId: null, dueAt: "2026-12-01", tags: [], projectId: null, createdByUid: "lecteur", updatedBy: "lecteur" }));
+  });
+  it("un employé ne lit pas la notification d'un autre", async () => {
+    await assertFails(as("emp").doc("notifications/n-emp2").get());
+  });
+});

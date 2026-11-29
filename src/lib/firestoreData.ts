@@ -109,8 +109,27 @@ export const deleteLeaveRemote = (db: Firestore, id: string) => removeOrganizati
 
 export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
 
-export async function listDocuments(db: Firestore, organizationId: string): Promise<DocumentEntry[]> {
-  const rows = await listCollection<Record<string, unknown>>(db, "documents", organizationId);
+const OPEN_DOCUMENT_CATEGORIES = ["Plan", "Rapport", "Administratif"] as const;
+
+/**
+ * Direction/RH : toute l'organisation. Autres rôles : catégories ouvertes + leurs propres dépôts.
+ * Les règles Firestore ne filtrent pas : chaque requête doit prouver qu'elle respecte la règle de lecture,
+ * d'où des requêtes séparées (égalité simple) fusionnées ici.
+ */
+export async function listDocuments(db: Firestore, organizationId: string, viewer?: { uid: string; canViewAll: boolean }): Promise<DocumentEntry[]> {
+  let rows: Record<string, unknown>[];
+  if (!viewer || viewer.canViewAll) {
+    rows = await listCollection<Record<string, unknown>>(db, "documents", organizationId);
+  } else {
+    const ref = collection(db, "documents");
+    const snaps = await Promise.all([
+      ...OPEN_DOCUMENT_CATEGORIES.map((category) => getDocs(query(ref, where("organizationId", "==", organizationId), where("category", "==", category)))),
+      getDocs(query(ref, where("organizationId", "==", organizationId), where("addedByUid", "==", viewer.uid))),
+    ]);
+    const unique = new Map<string, Record<string, unknown>>();
+    for (const snap of snaps) snap.docs.forEach((item) => unique.set(item.id, fromDoc<Record<string, unknown>>(item)));
+    rows = [...unique.values()];
+  }
   return rows.map((data) => ({
     id: String(data.id),
     name: String(data.name ?? ""),
@@ -134,7 +153,8 @@ export async function saveDocumentRemote(db: Firestore, organizationId: string, 
     employeeId: null,
     projectId: null,
     storagePath: item.storagePath ?? "",
-    downloadUrl: item.downloadUrl ?? null,
+    // Jamais de lien à jeton en base : le téléchargement passe par getDocumentUrl (règles Storage).
+    downloadUrl: null,
     size: item.size,
     mime: item.mime,
     addedByUid: actorUid,

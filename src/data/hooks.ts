@@ -146,7 +146,11 @@ export function useDocuments() {
   return useQuery({
     queryKey: ["documents", orgId()],
     queryFn: async (): Promise<DocumentEntry[]> => {
-      if (useRemoteData()) return (await listDocuments(requireFirebase().db, orgId()!)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+      if (useRemoteData()) {
+        const session = readSession();
+        const viewer = session ? { uid: session.uid, canViewAll: session.role === "Direction" || session.role === "RH" } : undefined;
+        return (await listDocuments(requireFirebase().db, orgId()!, viewer)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+      }
       const o = getOverrides();
       return o.documents.filter((d) => !o.removedDocuments.includes(d.id)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
     },

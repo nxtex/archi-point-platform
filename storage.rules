@@ -164,9 +164,31 @@ service firebase.storage {
       allow delete: if canDelete(orgId);
     }
 
+    // Contrats et justificatifs : lecture réservée à la Direction/RH et à la
+    // personne qui a déposé le fichier. La catégorie est lue dans les
+    // métadonnées Firestore (document portant le même identifiant que
+    // {documentId}). Tant que ces métadonnées n'existent pas (envoi en cours),
+    // seul le déposant peut lire : c'est ce qui permet getDownloadURL juste
+    // après l'envoi.
+    function documentCategorySensitive(documentId) {
+      return firestore.exists(
+          /databases/(default)/documents/documents/$(documentId)
+        )
+        && firestore.get(
+          /databases/(default)/documents/documents/$(documentId)
+        ).data.category in ['Contrat', 'Justificatif'];
+    }
+
+    function canReadDocument(documentId) {
+      return isHr()
+        || resource.metadata.uploaderId == request.auth.uid
+        || !documentCategorySensitive(documentId);
+    }
+
     // Documents (contrats, justificatifs, plans, rapports).
     match /organizations/{orgId}/documents/{documentId}/{fileName} {
-      allow read: if sameOrg(orgId);
+      allow read: if sameOrg(orgId)
+        && canReadDocument(documentId);
 
       allow create, update: if sameOrg(orgId)
         && canUpload()
