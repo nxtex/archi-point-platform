@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
+import { PUNCH_RADIUS_METERS } from "@/lib/geofence";
 import type { AppSettings, CalendarEvent, DocumentEntry, Employee, LeaveRequest, OrganizationUser, Project, Site, Task } from "@/data/types";
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
@@ -219,6 +220,7 @@ export async function listSites(db: Firestore, organizationId: string): Promise<
     return {
       id: item.id,
       ...(data as Omit<Site, "id" | "manager" | "team">),
+      radius: PUNCH_RADIUS_METERS,
       manager,
       team: Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [],
     };
@@ -313,6 +315,7 @@ export async function saveSite(db: Firestore, organizationId: string, item: Site
   });
   const payload = {
     ...data,
+    radius: PUNCH_RADIUS_METERS,
     organizationId,
     manager,
     managerId: managerEntry?.id ?? null,

@@ -123,7 +123,7 @@ export interface Task {
 
 export interface Alert {
   id: string;
-  type: "retard" | "absence" | "anomalie" | "import" | "erreur";
+  type: "retard" | "absence" | "anomalie" | "import" | "erreur" | "conge";
   severity: "info" | "warning" | "critical" | "success";
   title: string;
   detail: string;
@@ -195,7 +195,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   toleranceMinutes: 10,
   pauseMinutes: 60,
   geofenceRequired: true,
-  defaultRadius: 200,
+  defaultRadius: 20,
   hourlyRate: 950,
   overtimeMultiplier: 1.25,
   currency: "DA",

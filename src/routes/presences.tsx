@@ -15,7 +15,8 @@ import SiteMap from "@/components/map/SiteMap";
 import { useEmployees, useSites } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
-import { ARCHIMED_OFFICE, DEFAULT_PRESENCE_POLICY, PUNCH_RADIUS_METERS, decidePunch, isOnApprovedLeave, listPresenceLeaveBlocks, listPresencePolicies, listPresenceRecords, resolveEmployeeUserId, savePresencePolicy, savePresenceRecord, withOffice, type PresenceMode, type PresencePolicy, type PresenceRecord } from "@/lib/presence";
+import { notifyEmployee, notifyLateCheckIn } from "@/lib/notifications";
+import { ARCHIMED_OFFICE, DEFAULT_PRESENCE_POLICY, PUNCH_RADIUS_METERS, decidePunch, distanceMeters, getBestPosition, gpsErrorMessage, isOnApprovedLeave, listPresenceLeaveBlocks, listPresencePolicies, listPresenceRecords, resolveEmployeeUserId, savePresencePolicy, savePresenceRecord, withOffice, type PresenceMode, type PresencePolicy, type PresenceRecord } from "@/lib/presence";
 
 export const Route = createFileRoute("/presences")({ head: () => ({ meta: [{ title: "Présences — ArchiPoint." }, { name: "description", content: "Pointage et gestion des présences." }] }), component: AttendancePage });
 
@@ -38,6 +39,7 @@ function AttendancePage() {
   const [comment, setComment] = useState("");
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null);
   const [mapPositionAt, setMapPositionAt] = useState<number | null>(null);
+  const [mapAccuracy, setMapAccuracy] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const date = today();
   const qc = useQueryClient();
@@ -70,43 +72,29 @@ function AttendancePage() {
     if (leave) { toast.error("Pointage indisponible", { description: `${leave.type} approuvé du ${leave.startDate} au ${leave.endDate}.` }); return; }
     if (current?.checkIn && !current.checkOut) { saveRecord.mutate({ ...current, checkOut: clock(), updatedAt: new Date().toISOString(), updatedBy: user.uid }); return; }
     if (current?.checkOut) { toast.error("La journée est déjà clôturée."); return; }
-    const write = (coords?: GeolocationCoordinates) => {
+    const write = (coords?: { latitude: number; longitude: number; accuracy: number | null }) => {
       const decision = decidePunch(selectedEmployee, effective, sites, { mode: activeMode, siteId: activeMode === "mobile" ? mobileSite : fixedSite, latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null }, date);
       if (!decision.allowed) { toast.error("Pointage refusé", { description: decision.reason ?? "Action non autorisée." }); return; }
       const now = new Date().toISOString();
-      saveRecord.mutate({ id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: user.uid, createdByUid: user.uid, date, checkIn: clock(), checkOut: null, mode: activeMode, state: "present", siteId: decision.site?.id ?? null, siteName: decision.site?.name ?? (activeMode === "telework" ? "Télétravail" : ""), latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null, distanceMeters: decision.distanceMeters, geolocationUsed: !!coords, authorization: decision.authorization, refusalReason: null, comment: comment.trim(), createdAt: now, updatedAt: now, updatedBy: user.uid });
+      const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: user.uid, createdByUid: user.uid, date, checkIn: clock(), checkOut: null, mode: activeMode, state: "present", siteId: decision.site?.id ?? null, siteName: decision.site?.name ?? (activeMode === "telework" ? "Télétravail" : ""), latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null, distanceMeters: decision.distanceMeters, geolocationUsed: !!coords, authorization: decision.authorization, refusalReason: null, comment: comment.trim(), createdAt: now, updatedAt: now, updatedBy: user.uid };
+      saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && record.checkIn) void notifyLateCheckIn(requireFirebase().db, org, { uid: user.uid, employeeName: `${selectedEmployee.firstName} ${selectedEmployee.lastName}`, checkIn: record.checkIn, date }); } });
     };
     if (activeMode === "site" && !fixedSite) return toast.error("Sélectionnez un chantier ou le Bureau Archimed.");
     if (activeMode === "mobile" && !mobileSite) return toast.error("Sélectionnez un chantier.");
     if (activeMode === "telework" || activeMode === "no_geolocation") return write();
     if (mapPosition && mapPositionAt && Date.now() - mapPositionAt < 30000) {
-      const coords = { latitude: mapPosition.lat, longitude: mapPosition.lng, accuracy: null } as unknown as GeolocationCoordinates;
-      return write(coords);
+      return write({ latitude: mapPosition.lat, longitude: mapPosition.lng, accuracy: mapAccuracy });
     }
-    if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
-    let attempts = 0;
-    const tryPunchLocation = () => {
-      attempts += 1;
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setMapPosition({ lat: position.coords.latitude, lng: position.coords.longitude });
-          setMapPositionAt(Date.now());
-          write(position.coords);
-        },
-        (error) => {
-          if (attempts < 3 && (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT)) {
-            window.setTimeout(tryPunchLocation, 1200);
-            return;
-          }
-          const message = error.code === error.PERMISSION_DENIED
-            ? "Localisation refusée. Autorisez la localisation pour Safari dans les réglages de l’iPhone."
-            : "La position GPS n’est pas disponible. Activez la localisation précise puis réessayez.";
-          toast.error(message);
-        },
-        { enableHighAccuracy: attempts > 1, timeout: 20000, maximumAge: attempts === 1 ? 30000 : 0 },
-      );
-    };
-    tryPunchLocation();
+    setLocating(true);
+    getBestPosition()
+      .then((fix) => {
+        setMapPosition({ lat: fix.latitude, lng: fix.longitude });
+        setMapPositionAt(Date.now());
+        setMapAccuracy(fix.accuracy);
+        write(fix);
+      })
+      .catch((error) => toast.error(gpsErrorMessage(error)))
+      .finally(() => setLocating(false));
   };
 
   const mark = async (state: "absent" | "leave") => {
@@ -118,7 +106,9 @@ function AttendancePage() {
       return toast.error("Impossible de retrouver le compte de cet employé. Veuillez réessayer.");
     }
     if (!targetUid) return toast.error("Aucun compte utilisateur n'est lié à cet employé.");
-    saveRecord.mutate({ id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: user.uid, date, checkIn: null, checkOut: null, mode: "site", state, siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || (state === "leave" ? "Congé enregistré par le responsable." : "Absence enregistrée par le responsable."), createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid });
+    const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: user.uid, date, checkIn: null, checkOut: null, mode: "site", state, siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || (state === "leave" ? "Congé enregistré par le responsable." : "Absence enregistrée par le responsable."), createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid };
+    const targetUserId = targetUid;
+    saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && targetUserId !== user.uid) void notifyEmployee(requireFirebase().db, org, user.uid, selectedEmployee.id, targetUserId, state === "absent" ? { type: "absence", severity: "warning", title: "Absence enregistrée", detail: `Une absence a été enregistrée pour le ${date}.`, entityType: "attendances", entityId: record.id } : { type: "conge", severity: "info", title: "Congé enregistré", detail: `Un congé a été enregistré pour le ${date}.`, entityType: "attendances", entityId: record.id }); } });
   };
 
   const editPolicy = () => { if (!selectedEmployee) return; setDraft({ ...effective }); };
@@ -127,50 +117,25 @@ function AttendancePage() {
   const saveDraft = () => { if (!draft || !user) return; savePolicy.mutate({ ...draft, fixedSiteId: null, fixedSiteName: null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
   const stats = { present: records.filter((record) => record.date === date && record.state === "present").length, absent: records.filter((record) => record.date === date && record.state === "absent").length, leave: records.filter((record) => record.date === date && record.state === "leave").length, refused: records.filter((record) => record.date === date && record.state === "refused").length };
   const mapSites = withOffice(sites);
-  const mapPoints = mapSites.filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng)).map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng, radius: site.radius }));
+  const mapPoints = mapSites.filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng)).map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng, radius: PUNCH_RADIUS_METERS }));
   const activeSite = activeMode === "mobile" ? mapSites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite);
   const mapActive = activeSite && Number.isFinite(activeSite.lat) && Number.isFinite(activeSite.lng)
-    ? { id: activeSite.id, name: activeSite.name, city: activeSite.city, lat: activeSite.lat, lng: activeSite.lng, radius: activeSite.radius }
+    ? { id: activeSite.id, name: activeSite.name, city: activeSite.city, lat: activeSite.lat, lng: activeSite.lng, radius: PUNCH_RADIUS_METERS }
     : mapPoints[0] ?? null;
   const activeSiteForMap = mapActive;
-  const distanceToActiveSite = useMemo(() => {
-    if (!mapPosition || !activeSiteForMap) return null;
-    const toRad = (value: number) => (value * Math.PI) / 180;
-    const earthRadius = 6371000;
-    const dLat = toRad(activeSiteForMap.lat - mapPosition.lat);
-    const dLng = toRad(activeSiteForMap.lng - mapPosition.lng);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(mapPosition.lat)) * Math.cos(toRad(activeSiteForMap.lat)) * Math.sin(dLng / 2) ** 2;
-    return Math.round(earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-  }, [activeSiteForMap, mapPosition]);
+  const distanceToActiveSite = useMemo(() => (mapPosition && activeSiteForMap ? Math.round(distanceMeters(mapPosition.lat, mapPosition.lng, activeSiteForMap.lat, activeSiteForMap.lng)) : null), [activeSiteForMap, mapPosition]);
 
   const locateForMap = () => {
-    if (!navigator.geolocation) return toast.error("La géolocalisation est indisponible sur cet appareil.");
     setLocating(true);
-    let attempts = 0;
-    const tryLocate = () => {
-      attempts += 1;
-      navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-          setMapPosition({ lat: coords.latitude, lng: coords.longitude });
-          setMapPositionAt(Date.now());
-          setLocating(false);
-          toast.success("Position récupérée.");
-        },
-        (error) => {
-          if (attempts < 3 && (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT)) {
-            window.setTimeout(tryLocate, 1200);
-            return;
-          }
-          setLocating(false);
-          const message = error.code === error.PERMISSION_DENIED
-            ? "Localisation refusée. Autorisez la localisation pour Safari dans les réglages de l’iPhone."
-            : "La position GPS n’est pas encore disponible. Activez la localisation précise puis réessayez.";
-          toast.error(message);
-        },
-        { enableHighAccuracy: attempts > 1, timeout: 20000, maximumAge: attempts === 1 ? 30000 : 0 },
-      );
-    };
-    tryLocate();
+    getBestPosition()
+      .then((fix) => {
+        setMapPosition({ lat: fix.latitude, lng: fix.longitude });
+        setMapPositionAt(Date.now());
+        setMapAccuracy(fix.accuracy);
+        toast.success("Position récupérée.", fix.accuracy !== null ? { description: `Précision ±${Math.round(fix.accuracy)} m` } : {});
+      })
+      .catch((error) => toast.error(gpsErrorMessage(error)))
+      .finally(() => setLocating(false));
   };
 
   return (
@@ -245,7 +210,7 @@ function AttendancePage() {
                       </div>
                     )}
                     <div className="space-y-2"><Label>Commentaire</Label><Textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Ajouter une précision si nécessaire…" /></div>
-                    <div data-guide="presence-punch"><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}><MapPin className="size-4" />Pointer l'arrivée</Button></div>
+                    <div data-guide="presence-punch"><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending || locating}><MapPin className="size-4" />{locating ? "Localisation en cours…" : "Pointer l'arrivée"}</Button></div>
                   </>
                 )}
                 {current?.checkIn && !current.checkOut && current.state === "present" && <div className="space-y-4"><div className="rounded-xl border border-border p-4 text-sm">Arrivée <strong>{current.checkIn}</strong>{current.siteName ? ` · ${current.siteName}` : ""}</div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}>Pointer la sortie</Button></div>}

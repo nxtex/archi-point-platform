@@ -946,6 +946,44 @@ service cloud.firestore {
     // NOTIFICATIONS
     // ============================================================
 
+    function validNotification() {
+      return request.resource.data.keys().hasAll([
+        'organizationId',
+        'recipientUid',
+        'createdByUid',
+        'type',
+        'severity',
+        'title',
+        'detail',
+        'createdAt',
+        'readAt'
+      ])
+      && request.resource.data.organizationId == organizationId()
+      && request.resource.data.recipientUid is string
+      && request.resource.data.createdByUid == request.auth.uid
+      && request.resource.data.type in [
+        'retard',
+        'absence',
+        'anomalie',
+        'import',
+        'erreur',
+        'conge'
+      ]
+      && request.resource.data.severity in [
+        'info',
+        'warning',
+        'critical',
+        'success'
+      ]
+      && request.resource.data.title is string
+      && request.resource.data.title.size() > 0
+      && request.resource.data.title.size() <= 200
+      && request.resource.data.detail is string
+      && request.resource.data.detail.size() <= 600
+      && request.resource.data.createdAt is string
+      && request.resource.data.readAt == null;
+    }
+
     match /notifications/{id} {
 
       // Un utilisateur lit ses notifications.
@@ -953,37 +991,31 @@ service cloud.firestore {
       allow read: if sameOrg(resource.data)
         && (
           resource.data.recipientUid == request.auth.uid
-          || resource.data.userId == request.auth.uid
           || manager()
         );
 
-      // Une notification peut être créée :
-      // - par un manager pour n'importe quel membre de l'organisation
-      // - par un utilisateur pour lui-même
-      allow create: if hasUserProfile()
-        && request.resource.data.organizationId == organizationId()
-        && (
-          manager()
-          || request.resource.data.userId == request.auth.uid
-          || request.resource.data.recipientUid == request.auth.uid
-        );
+      // Tout membre (hors « Consultation ») peut notifier un membre de son
+      // organisation : demande de congé -> RH, décision -> employé, retard -> RH.
+      allow create: if canWriteOps()
+        && validNotification()
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.organizationId == organizationId();
 
-      // Un utilisateur peut modifier uniquement sa propre notification.
+      // Le destinataire change uniquement l'état lu / non lu.
       allow update: if hasUserProfile()
         && sameOrg(resource.data)
+        && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['readAt'])
         && (
-          resource.data.userId == request.auth.uid
-          || resource.data.recipientUid == request.auth.uid
-        )
-        && request.resource.data.organizationId == resource.data.organizationId;
+          request.resource.data.readAt == null
+          || request.resource.data.readAt is string
+        );
 
-      // Un utilisateur peut supprimer uniquement sa propre notification.
       allow delete: if hasUserProfile()
         && sameOrg(resource.data)
-        && (
-          resource.data.userId == request.auth.uid
-          || resource.data.recipientUid == request.auth.uid
-        );
+        && resource.data.recipientUid == request.auth.uid;
     }
 
 

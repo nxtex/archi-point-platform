@@ -1,3 +1,4 @@
+import { PUNCH_RADIUS_METERS } from "@/lib/geofence";
 import { Crosshair, Loader2, MapPin, Search } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -56,7 +57,7 @@ export function SiteDialog({
   const { data: employees } = useEmployees();
   const { user } = useAuth();
   const { settings } = useSettings();
-  const [form, setForm] = useState<Site>(() => site ?? blank(settings.defaultRadius));
+  const [form, setForm] = useState<Site>(() => site ?? blank(PUNCH_RADIUS_METERS));
   const [address, setAddress] = useState("");
   const [results, setResults] = useState<GeoResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -113,8 +114,8 @@ export function SiteDialog({
   }
 
   useEffect(() => {
-    if (open) setForm(site ? { ...site } : blank(settings.defaultRadius));
-  }, [open, site, settings.defaultRadius]);
+    if (open) setForm(site ? { ...site, radius: PUNCH_RADIUS_METERS } : blank(PUNCH_RADIUS_METERS));
+  }, [open, site]);
 
   function set<K extends keyof Site>(key: K, value: Site[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -334,18 +335,18 @@ export function SiteDialog({
             label="Rayon autorisé (m)"
             htmlFor="s-radius"
             full
-            hint={`Par défaut ${settings.defaultRadius} m selon les paramètres de l'agence.`}
+            hint="Rayon de pointage fixe : 20 m pour tous les lieux."
           >
             <Input
               id="s-radius"
               type="number"
-              min={20}
-              value={form.radius}
-              onChange={(e) => set("radius", Number(e.target.value))}
+              value={PUNCH_RADIUS_METERS}
+              readOnly
+              disabled
             />
           </Field>
           <div className="rounded-xl border border-border bg-surface p-4 text-xs text-muted-foreground sm:col-span-2">
-            Un pointage effectué au-delà de {form.radius} m du point {form.lat.toFixed(4)},{" "}
+            Un pointage effectué au-delà de {PUNCH_RADIUS_METERS} m du point {form.lat.toFixed(4)},{" "}
             {form.lng.toFixed(4)} sera signalé comme hors zone.
           </div>
         </>

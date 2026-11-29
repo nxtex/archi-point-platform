@@ -2,15 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDataset, todayKey } from "./demo";
 import { buildPayroll, computeDay, recomputeRecord } from "./rules";
 import { readSettings } from "@/lib/settings";
-import { dataScope } from "@/lib/access";
+import { canInvite, dataScope } from "@/lib/access";
 import { readSession, type Role } from "@/lib/auth";
 import { diffFields, getChangelog, getOverrides, logChange, overlay, removeDocument, removeEvent, removeLeave, saveAttendance, saveAttendanceBatch, saveDocument, saveEmployee, saveLeave, saveEvent, saveProject, saveSite, saveTask, type ChangeEntry, type ChangeScope } from "./store";
 import { createFirebaseInvitation, listFirebaseInvitations, revokeFirebaseInvitation, toLegacyInvitation, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
 import { deleteStorageObject, uploadDocumentFile } from "@/lib/firebase-storage";
 import { workedHours } from "@/lib/time";
+import { markNotificationsRead, notifyEmployee, notifyHr, sendNotifications } from "@/lib/notifications";
 import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, listAttendances, listNotifications, listSettings, listAuditLogs, listDocuments, saveDocumentRemote, deleteDocumentRemote, saveAttendanceRemote, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, saveSettingsRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
-import type { AttendanceRecord, AttendanceStatus, CalendarEvent, DocumentEntry, Employee, LeaveBalance, LeaveRequest, PayrollLine, Project, Site, Task } from "./types";
+import type { Alert, AttendanceRecord, AttendanceStatus, CalendarEvent, DocumentEntry, Employee, LeaveBalance, LeaveRequest, PayrollLine, Project, Site, Task } from "./types";
 
 function delayed<T>(build: () => T, ms = 420) { return () => new Promise<T>((resolve) => { setTimeout(() => resolve(build()), ms); }); }
 function scopeSuffix(): string { const session = readSession(); if (dataScope(session?.role) === "all") return "all"; return session?.employeeId ?? session?.email ?? "self"; }
@@ -108,6 +109,7 @@ export function useImportAttendance() {
       if (useRemoteData() && session?.organizationId && session.uid) {
         for (const record of computed) await saveAttendanceRemote(requireFirebase().db, session.organizationId, record as unknown as Record<string, unknown>, session.uid);
       } else saveAttendanceBatch(computed);
+      if (useRemoteData() && session?.organizationId && session.uid) void sendNotifications(requireFirebase().db, session.organizationId, session.uid, [session.uid], { type: "import", severity: "success", title: "Import terminé", detail: `${records.length} pointage(s) intégré(s) depuis ${fileName}.`, entityType: "attendances" });
       logChange({ scope: "rh", entityId: `import-${Date.now()}`, entityLabel: `Import ${fileName}`, action: "création", user: user ?? "Utilisateur", fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }] });
       return records.length;
     },
@@ -214,17 +216,27 @@ export function useAlerts() {
         const rows = await listNotifications(requireFirebase().db, session.organizationId, session.uid);
         return rows.map((r) => ({
           id: r.id,
-          type: String(r.type ?? "anomalie") as "retard" | "absence" | "anomalie" | "import" | "erreur",
+          type: String(r.type ?? "anomalie") as Alert["type"],
           severity: String(r.severity ?? "info") as "info" | "warning" | "critical" | "success",
           title: String(r.title ?? "Notification"),
           detail: String(r.detail ?? ""),
           at: typeof r.createdAt === "string" ? r.createdAt : "",
           read: r.readAt != null,
-        }));
+        })).sort((a, b) => b.at.localeCompare(a.at));
       }
       return getDataset().alerts;
     },
     enabled: !!session,
+    refetchInterval: 60_000,
+  });
+}
+export function useMarkAlerts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, read }: { ids: string[]; read: boolean }) => {
+      if (useRemoteData() && ids.length) await markNotificationsRead(requireFirebase().db, ids, read);
+    },
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ["alerts"] }); },
   });
 }
 export function useAudit() {
@@ -402,6 +414,14 @@ export function useDecideLeave() {
       };
       if (useRemoteData() && session?.organizationId && session.uid) {
         await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid, session.employeeId);
+        const db = requireFirebase().db;
+        const period = `${leave.type} du ${leave.startDate} au ${leave.endDate}`;
+        if (canManage && (status === "approuvé" || status === "refusé")) {
+          const note = (next as LeaveRequest).decisionNote;
+          void notifyEmployee(db, session.organizationId, session.uid, leave.employeeId, (leave as LeaveRequest & { userId?: string }).userId, { type: "conge", severity: status === "approuvé" ? "success" : "warning", title: status === "approuvé" ? "Congé approuvé" : "Congé refusé", detail: note ? `${period}. ${note}` : `${period}.`, entityType: "leaveRequests", entityId: leave.id });
+        } else if (!canManage && status === "annulé") {
+          void notifyHr(db, session.organizationId, session.uid, { type: "conge", severity: "info", title: "Demande de congé annulée", detail: `${leave.employeeName || leave.employeeId} a annulé : ${period}.`, entityType: "leaveRequests", entityId: leave.id });
+        }
       } else {
         saveLeave(next);
       }
@@ -431,6 +451,9 @@ export function useSaveLeave() {
       const saved = useRemoteData() && session?.organizationId && session.uid
         ? await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid, session.employeeId)
         : (saveLeave(next), next);
+      if (!previous && next.status === "en attente" && useRemoteData() && session?.organizationId && session.uid) {
+        void notifyHr(requireFirebase().db, session.organizationId, session.uid, { type: "conge", severity: "info", title: "Nouvelle demande de congé", detail: `${next.employeeName || next.employeeId} · ${next.type} du ${next.startDate} au ${next.endDate} (${next.days} j).`, entityType: "leaveRequests", entityId: next.id });
+      }
       logChange({
         scope: "rh",
         entityId: next.id,
@@ -476,7 +499,7 @@ export function useDeleteLeave() {
     },
   });
 }
-export function useInvitations() { return useQuery({ queryKey: ["invitations"], queryFn: async () => { if (useRemoteData()) return (await listFirebaseInvitations(requireFirebase().db, orgId()!)).map(toLegacyInvitation); return getOverrides().invitations; } }); }
+export function useInvitations() { return useQuery({ queryKey: ["invitations"], enabled: !useRemoteData() || canInvite(readSession()?.role), queryFn: async () => { if (useRemoteData()) return (await listFirebaseInvitations(requireFirebase().db, orgId()!)).map(toLegacyInvitation); return getOverrides().invitations; } }); }
 export function useCreateInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async (invitation: FirebaseInvitation) => { if (useRemoteData()) return toLegacyInvitation(await createFirebaseInvitation({ employeeId: invitation.employeeId, employeeName: invitation.employeeName, email: invitation.email, role: invitation.role, organizationId: orgId()!, invitedBy: readSession()?.uid ?? "" })); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); } }); }
 export function useInviteEmployee() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ employee, role, user }: { employee: Employee; role: Role; user?: string }) => { const session = readSession(); if (!session?.organizationId || !session.uid) throw new Error("Votre compte n'est pas rattaché à une organisation."); const invitation = await createFirebaseInvitation({ employeeId: employee.id, employeeName: `${employee.firstName} ${employee.lastName}`, email: employee.email, role, organizationId: session.organizationId, invitedBy: session.uid }); logChange({ scope: "rh", entityId: employee.id, entityLabel: `Invitation · ${employee.firstName} ${employee.lastName}`, action: "création", user: user ?? session.name, fields: [{ field: "E-mail", before: "—", after: employee.email }, { field: "Rôle", before: "—", after: role }] }); return toLegacyInvitation(invitation); }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useRevokeInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ invitation, user }: { invitation: { id: string; employeeId: string; employeeName: string; email: string }; user?: string }) => { await revokeFirebaseInvitation(invitation as unknown as FirebaseInvitation); logChange({ scope: "rh", entityId: invitation.employeeId, entityLabel: `Invitation · ${invitation.employeeName}`, action: "suppression", user: user ?? "Utilisateur", fields: [{ field: "E-mail", before: invitation.email, after: "révoquée" }] }); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
