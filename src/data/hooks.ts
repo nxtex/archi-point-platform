@@ -7,7 +7,9 @@ import { readSession, type Role } from "@/lib/auth";
 import { diffFields, getChangelog, getOverrides, logChange, overlay, removeDocument, removeEvent, removeLeave, saveAttendance, saveAttendanceBatch, saveDocument, saveEmployee, saveLeave, saveEvent, saveProject, saveSite, saveTask, type ChangeEntry, type ChangeScope } from "./store";
 import { createFirebaseInvitation, listFirebaseInvitations, revokeFirebaseInvitation, toLegacyInvitation, type FirebaseInvitation } from "@/lib/firebase-invitations";
 import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
-import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, listAttendances, listNotifications, listSettings, listAuditLogs, saveAttendanceRemote, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, saveSettingsRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
+import { deleteStorageObject, uploadDocumentFile } from "@/lib/firebase-storage";
+import { workedHours } from "@/lib/time";
+import { listProjects, listSites, listTasks, listEmployees, listEvents, listLeaves, listAttendances, listNotifications, listSettings, listAuditLogs, listDocuments, saveDocumentRemote, deleteDocumentRemote, saveAttendanceRemote, saveProject as saveProjectRemote, saveSite as saveSiteRemote, saveTask as saveTaskRemote, saveEmployeeRemote, saveEventRemote, saveLeaveRemote, saveSettingsRemote, deleteTaskRemote, deleteProject as deleteProjectRemote, deleteSite as deleteSiteRemote, deleteEmployeeRemote, deleteEventRemote, deleteLeaveRemote } from "@/lib/firestoreData";
 import type { AttendanceRecord, AttendanceStatus, CalendarEvent, DocumentEntry, Employee, LeaveBalance, LeaveRequest, PayrollLine, Project, Site, Task } from "./types";
 
 function delayed<T>(build: () => T, ms = 420) { return () => new Promise<T>((resolve) => { setTimeout(() => resolve(build()), ms); }); }
@@ -33,9 +35,7 @@ export function useAttendance() {
         return rows.map((r) => {
           const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
           const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
-          const start = checkIn ? Date.parse(checkIn) : NaN;
-          const end = checkOut ? Date.parse(checkOut) : NaN;
-          const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? Number(((end - start) / 3600000).toFixed(2)) : 0;
+          const hours = Number(workedHours(checkIn, checkOut).toFixed(2));
           const state = String(r.state ?? "present");
           const status: AttendanceStatus = state === "absent" ? "absent" : state === "leave" ? "justified" : state === "refused" ? "absent" : "present";
           return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours, status, site: String(r.siteName ?? "") };
@@ -140,15 +140,66 @@ export function usePayroll(month: string) {
     },
   });
 }
-export function useDocuments() { return useQuery({ queryKey: ["documents"], queryFn: delayed(() => { const o = getOverrides(); return o.documents.filter((d) => !o.removedDocuments.includes(d.id)).sort((a, b) => b.addedAt.localeCompare(a.addedAt)); }, 300) }); }
+export function useDocuments() {
+  return useQuery({
+    queryKey: ["documents", orgId()],
+    queryFn: async (): Promise<DocumentEntry[]> => {
+      if (useRemoteData()) return (await listDocuments(requireFirebase().db, orgId()!)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+      const o = getOverrides();
+      return o.documents.filter((d) => !o.removedDocuments.includes(d.id)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    },
+  });
+}
 export function useLogSettings() { const queryClient = useQueryClient(); return useMutation({ mutationFn: ({ label, fields, user }: { label: string; fields: Array<{ field: string; before: string; after: string }>; user?: string }) => new Promise<void>((resolve) => { setTimeout(() => { logChange({ scope: "parametre", entityId: "parametres", entityLabel: label, action: "modification", user: user ?? "Utilisateur", fields }); resolve(); }, 200); }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["changelog"] }); void queryClient.invalidateQueries({ queryKey: ["attendance"] }); void queryClient.invalidateQueries({ queryKey: ["payroll"] }); } }); }
-export function useSaveDocument() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<DocumentEntry>) => { const session = readSession(); if (useRemoteData() && session?.organizationId && session.uid) { const saved = await saveDocumentRemote(requireFirebase().db, session.organizationId, next, session.uid); logChange({ scope: "document", entityId: next.id, entityLabel: next.name, action: previous ? "modification" : "création", user: user ?? session.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; } saveDocument(next); return next; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["documents"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
-export function useDeleteDocument() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ document }: { document: DocumentEntry; user?: string }) => { const session = readSession(); if (useRemoteData() && session?.organizationId) await deleteDocumentRemote(requireFirebase().db, document.id); else removeDocument(document.id); logChange({ scope: "document", entityId: document.id, entityLabel: document.name, action: "suppression", user: user ?? "Utilisateur", fields: [{ field: "Catégorie", before: document.category, after: "supprimé" }] }); return document; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["documents"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
+export function useSaveDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ next, previous, user, file }: SavePayload<DocumentEntry> & { file?: File | null }) => {
+      const session = readSession();
+      if (useRemoteData() && session?.organizationId && session.uid) {
+        let entry = next;
+        if (file) {
+          const uploaded = await uploadDocumentFile(file, next.id, session.organizationId);
+          entry = { ...next, storagePath: uploaded.storagePath, downloadUrl: uploaded.downloadUrl, mime: uploaded.mime };
+          // Remplacement du fichier : l'ancien objet n'est plus référencé.
+          if (previous?.storagePath && previous.storagePath !== uploaded.storagePath) await deleteStorageObject(previous.storagePath).catch(() => undefined);
+        }
+        const saved = await saveDocumentRemote(requireFirebase().db, session.organizationId, entry, session.uid);
+        logChange({ scope: "document", entityId: entry.id, entityLabel: entry.name, action: previous ? "modification" : "création", user: user ?? session.name ?? "Utilisateur", fields: diffFields(previous ?? null, entry) });
+        return saved;
+      }
+      saveDocument(next);
+      return next;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["documents"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
+export function useDeleteDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ document, user }: { document: DocumentEntry; user?: string }) => {
+      const session = readSession();
+      if (useRemoteData() && session?.organizationId) {
+        await deleteDocumentRemote(requireFirebase().db, document.id);
+        if (document.storagePath) await deleteStorageObject(document.storagePath).catch((error) => console.error("ArchiPoint Storage: suppression du fichier impossible.", error));
+      } else removeDocument(document.id);
+      logChange({ scope: "document", entityId: document.id, entityLabel: document.name, action: "suppression", user: user ?? session?.name ?? "Utilisateur", fields: [{ field: "Catégorie", before: document.category, after: "supprimé" }] });
+      return document;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["documents"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
+    },
+  });
+}
 export function useSites() { return useQuery({ queryKey: ["sites", orgId()], queryFn: async () => useRemoteData() ? listSites(requireFirebase().db, orgId()!) : overlay(getDataset().sites, getOverrides().sites) }); }
 export function useProjects() { return useQuery({ queryKey: ["projects", orgId()], queryFn: async () => useRemoteData() ? listProjects(requireFirebase().db, orgId()!) : overlay(getDataset().projects, getOverrides().projects) }); }
 function commit<T extends { id: string }>(persist: (item: T) => void, scope: ChangeScope, label: (item: T) => string, extraScope?: (payload: SavePayload<T>) => ChangeScope | null) { return ({ next, previous, user }: SavePayload<T>) => new Promise<T>((resolve) => { setTimeout(() => { persist(next); const fields = diffFields(previous ?? null, next); if (!previous || fields.length) { const entry = { scope, entityId: next.id, entityLabel: label(next), action: previous ? ("modification" as const) : ("création" as const), user: user ?? "Utilisateur", fields }; logChange(entry); const second = extraScope?.({ next, previous, user }); if (second) logChange({ ...entry, scope: second }); } resolve(next); }, 320); }); }
 export function useSaveEmployee() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<Employee>) => { const saved = useRemoteData() ? await saveEmployeeRemote(requireFirebase().db, orgId()!, next) : await commit<Employee>(saveEmployee, "employe", (e) => `${e.firstName} ${e.lastName}`, ({ next, previous }) => !previous || previous.status !== next.status || previous.contract !== next.contract || previous.department !== next.department || previous.site !== next.site ? "rh" : null)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "employe", entityId: next.id, entityLabel: `${next.firstName} ${next.lastName}`, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: (employee) => { void queryClient.invalidateQueries({ queryKey: ["employees"] }); void queryClient.invalidateQueries({ queryKey: ["employee", employee.id] }); void queryClient.invalidateQueries({ queryKey: ["sites"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
-export function useSaveProject() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<Project>) => { const saved = useRemoteData() ? saveProjectRemote(requireFirebase().db, orgId()!, next) : await commit<Project>(saveProject, "projet", (p) => p.name)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "projet", entityId: next.id, entityLabel: next.name, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["projects"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
+export function useSaveProject() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<Project>) => { const saved = useRemoteData() ? await saveProjectRemote(requireFirebase().db, orgId()!, next) : await commit<Project>(saveProject, "projet", (p) => p.name)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "projet", entityId: next.id, entityLabel: next.name, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["projects"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useDeleteProject() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ project, user }: { project: Project; user?: string }) => { if (!useRemoteData()) throw new Error("Suppression locale non prise en charge"); await deleteProjectRemote(requireFirebase().db, project.id); logChange({ scope: "projet", entityId: project.id, entityLabel: project.name, action: "suppression", user: user ?? readSession()?.name ?? "Utilisateur", fields: [{ field: "Projet", before: project.name, after: "supprimé" }] }); return project; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["projects"] }); void queryClient.invalidateQueries({ queryKey: ["project"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useSaveSite() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<Site>) => { const saved = useRemoteData() ? await saveSiteRemote(requireFirebase().db, orgId()!, next) : await commit<Site>(saveSite, "chantier", (s) => s.name)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "chantier", entityId: next.id, entityLabel: next.name, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["sites"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useSaveTask() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<Task>) => { const saved = useRemoteData() ? await saveTaskRemote(requireFirebase().db, orgId()!, next, readSession()?.uid ?? "") : await commit<Task>(saveTask, "tache", (t) => t.title)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "tache", entityId: next.id, entityLabel: next.title, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["tasks"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
@@ -212,7 +263,7 @@ export function useAudit() {
   });
 }
 export function useEvents() { const session = readSession(); const canManage = !!session && ["Direction", "RH", "Chef de projet", "Conducteur de travaux"].includes(session.role); return useQuery({ queryKey: ["events", orgId(), session?.uid], queryFn: async () => useRemoteData() ? listEvents(requireFirebase().db, orgId()!, session?.uid ?? "", canManage) : (() => { const o = getOverrides(); return overlay(getDataset().events, o.events).filter((e) => !o.removedEvents.includes(e.id)); })() }); }
-export function useSaveEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<CalendarEvent>) => { const saved = useRemoteData() ? saveEventRemote(requireFirebase().db, orgId()!, next) : await commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "evenement", entityId: next.id, entityLabel: next.title, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
+export function useSaveEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ next, previous, user }: SavePayload<CalendarEvent>) => { const saved = useRemoteData() ? await saveEventRemote(requireFirebase().db, orgId()!, next) : await commit<CalendarEvent>(saveEvent, "evenement", (e) => e.title)({ next, previous, user }); if (useRemoteData()) logChange({ scope: "evenement", entityId: next.id, entityLabel: next.title, action: previous ? "modification" : "création", user: user ?? readSession()?.name ?? "Utilisateur", fields: diffFields(previous ?? null, next) }); return saved; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useDeleteEvent() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ event, user }: { event: CalendarEvent; user?: string }) => { if (useRemoteData()) { await deleteEventRemote(requireFirebase().db, event.id); logChange({ scope: "evenement", entityId: event.id, entityLabel: event.title, action: "suppression", user: user ?? readSession()?.name ?? "Utilisateur", fields: [{ field: "Intitulé", before: event.title, after: "supprimé" }] }); return event; } removeEvent(event.id); return event; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["events"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 const SCOPE_FROM_ENTITY: Record<string, ChangeScope> = { "Employé": "employe", "Présence": "rh", Pointages: "rh", "Rôle": "rh", "Paramètres": "rh", Rapport: "rh", "Tâche": "tache", Chantier: "chantier", Projet: "projet" };
 export function useChangelog(scope?: ChangeScope, entityId?: string) {
@@ -350,7 +401,7 @@ export function useDecideLeave() {
             }),
       };
       if (useRemoteData() && session?.organizationId && session.uid) {
-        await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid);
+        await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid, session.employeeId);
       } else {
         saveLeave(next);
       }
@@ -378,7 +429,7 @@ export function useSaveLeave() {
     mutationFn: async ({ next, previous, user }: SavePayload<LeaveRequest>) => {
       const session = readSession();
       const saved = useRemoteData() && session?.organizationId && session.uid
-        ? await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid)
+        ? await saveLeaveRemote(requireFirebase().db, session.organizationId, next, session.uid, session.employeeId)
         : (saveLeave(next), next);
       logChange({
         scope: "rh",
@@ -426,7 +477,7 @@ export function useDeleteLeave() {
   });
 }
 export function useInvitations() { return useQuery({ queryKey: ["invitations"], queryFn: async () => { if (useRemoteData()) return (await listFirebaseInvitations(requireFirebase().db, orgId()!)).map(toLegacyInvitation); return getOverrides().invitations; } }); }
-export function useCreateInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async (invitation: FirebaseInvitation) => { if (useRemoteData()) return toLegacyInvitation(await createFirebaseInvitation(requireFirebase().db, orgId()!, invitation)); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); } }); }
+export function useCreateInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async (invitation: FirebaseInvitation) => { if (useRemoteData()) return toLegacyInvitation(await createFirebaseInvitation({ employeeId: invitation.employeeId, employeeName: invitation.employeeName, email: invitation.email, role: invitation.role, organizationId: orgId()!, invitedBy: readSession()?.uid ?? "" })); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); } }); }
 export function useInviteEmployee() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ employee, role, user }: { employee: Employee; role: Role; user?: string }) => { const session = readSession(); if (!session?.organizationId || !session.uid) throw new Error("Votre compte n'est pas rattaché à une organisation."); const invitation = await createFirebaseInvitation({ employeeId: employee.id, employeeName: `${employee.firstName} ${employee.lastName}`, email: employee.email, role, organizationId: session.organizationId, invitedBy: session.uid }); logChange({ scope: "rh", entityId: employee.id, entityLabel: `Invitation · ${employee.firstName} ${employee.lastName}`, action: "création", user: user ?? session.name, fields: [{ field: "E-mail", before: "—", after: employee.email }, { field: "Rôle", before: "—", after: role }] }); return toLegacyInvitation(invitation); }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useRevokeInvitation() { const queryClient = useQueryClient(); return useMutation({ mutationFn: async ({ invitation, user }: { invitation: { id: string; employeeId: string; employeeName: string; email: string }; user?: string }) => { await revokeFirebaseInvitation(invitation as unknown as FirebaseInvitation); logChange({ scope: "rh", entityId: invitation.employeeId, entityLabel: `Invitation · ${invitation.employeeName}`, action: "suppression", user: user ?? "Utilisateur", fields: [{ field: "E-mail", before: invitation.email, after: "révoquée" }] }); return invitation; }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["changelog"] }); } }); }
 export function useRole() { const session = readSession(); return (session?.role ?? "employee") as Role; }
@@ -468,9 +519,7 @@ export function useDashboard() {
       const normalized = rawAttendance.map((r) => {
         const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
         const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
-        const start = checkIn ? Date.parse(checkIn) : NaN;
-        const end = checkOut ? Date.parse(checkOut) : NaN;
-        const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 3600000 : 0;
+        const hours = workedHours(checkIn, checkOut);
         const state = String(r.state ?? r.status ?? "present");
         return { date: String(r.date ?? ""), hours, status: state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : state === "late" ? "late" : "present", employeeId: String(r.employeeId ?? "") };
       });

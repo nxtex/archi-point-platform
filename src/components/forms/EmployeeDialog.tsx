@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { invitationLink } from "@/lib/firebase-invitations";
+import { requireFirebase } from "@/lib/firebase";
 import { initials } from "@/data/demo";
 import { useInviteEmployee, useSaveEmployee, useSites } from "@/data/hooks";
 import { newId } from "@/data/store";
@@ -21,7 +22,9 @@ function blank(): Employee {
 }
 
 async function sendInvitationEmail(input: { to: string; employeeName: string; inviterName: string; role: string; invitationUrl: string }) {
-  const response = await fetch("/api/send-invitation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+  const idToken = await requireFirebase().auth.currentUser?.getIdToken();
+  if (!idToken) throw new Error("Session expirée. Reconnectez-vous puis réessayez.");
+  const response = await fetch("/api/send-invitation", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ ...input, to: input.to.trim().toLowerCase() }) });
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(data?.error || "Impossible d'envoyer l'e-mail d'invitation.");

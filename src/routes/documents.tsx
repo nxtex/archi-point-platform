@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Construction, Download, FileArchive, FilePlus2, FolderOpen, Trash2 } from "lucide-react";
+import { Download, FileArchive, FilePlus2, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -23,6 +23,7 @@ import { useDeleteDocument, useDocuments, useEmployees, useProjects, useSaveDocu
 import { newId } from "@/data/store";
 import type { DocumentEntry } from "@/data/types";
 import { useAuth } from "@/lib/auth";
+import { fileContentType, validateDocument } from "@/lib/firebase-storage";
 import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/documents")({
     ],
     links: [{ rel: "canonical", href: "/documents" }],
   }),
-  component: Page,
+  component: DocumentsPage,
 });
 
 const CATEGORIES: DocumentEntry["category"][] = [
@@ -57,25 +58,6 @@ function humanSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
-function Page() {
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center">
-      <div className="max-w-lg rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <Construction className="size-7" />
-        </div>
-        <p className="text-[0.65rem] uppercase tracking-[0.22em] text-muted-foreground">Documents</p>
-        <h1 className="mt-2 text-2xl font-semibold">Module en construction</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">
-          Le dossier est bien classé, mais l’armoire n’est pas encore montée. 📐
-          <br />
-          On finalise les plans avant d’y ranger vos documents.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function DocumentsPage() {
   const { data: documents } = useDocuments();
   const { data: employees } = useEmployees();
@@ -89,6 +71,7 @@ function DocumentsPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [draft, setDraft] = useState<DocumentEntry | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
 
   const links = useMemo(
     () => [
@@ -107,13 +90,20 @@ function DocumentsPage() {
   );
 
   function startFrom(file: File) {
+    try {
+      validateDocument(file);
+    } catch (error) {
+      toast.error("Fichier refusé", { description: error instanceof Error ? error.message : "Format ou taille non pris en charge." });
+      return;
+    }
+    setPendingFile(file);
     setDraft({
       id: newId("doc"),
       name: file.name,
       category: /contrat/i.test(file.name) ? "Contrat" : "Justificatif",
       linkedTo: links[0] ?? "Général",
       size: file.size,
-      mime: file.type || "application/octet-stream",
+      mime: fileContentType(file) || "application/octet-stream",
       addedBy: user?.name ?? "Utilisateur",
       addedAt: new Date().toISOString(),
       note: "",
@@ -124,13 +114,15 @@ function DocumentsPage() {
   function submit() {
     if (!draft) return;
     save.mutate(
-      { next: draft, previous: (documents ?? []).find((d) => d.id === draft.id) ?? null, user: user?.name },
+      { next: draft, previous: (documents ?? []).find((d) => d.id === draft.id) ?? null, user: user?.name, file: pendingFile },
       {
         onSuccess: () => {
           toast.success("Document enregistré", { description: draft.name });
           setOpen(false);
           setDraft(null);
+          setPendingFile(null);
         },
+        onError: (error) => toast.error("Impossible d'enregistrer le document", { description: error instanceof Error ? error.message : "Vérifiez vos droits puis réessayez." }),
       },
     );
   }
@@ -240,16 +232,24 @@ function DocumentsPage() {
                   {d.category}
                 </Badge>
                 <span className="flex shrink-0 items-center gap-1">
+                  {d.downloadUrl && (
+                    <Button variant="ghost" size="icon" aria-label="Télécharger" asChild>
+                      <a href={d.downloadUrl} target="_blank" rel="noopener noreferrer" download={d.name}>
+                        <Download className="size-4" />
+                      </a>
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
                     aria-label="Détails"
                     onClick={() => {
+                      setPendingFile(null);
                       setDraft(d);
                       setOpen(true);
                     }}
                   >
-                    <Download className="size-4" />
+                    <Pencil className="size-4" />
                   </Button>
                   {can("write") && (
                     <Button
@@ -259,7 +259,10 @@ function DocumentsPage() {
                       onClick={() =>
                         remove.mutate(
                           { document: d, user: user?.name },
-                          { onSuccess: () => toast.success("Document supprimé") },
+                          {
+                            onSuccess: () => toast.success("Document supprimé"),
+                            onError: (error) => toast.error("Suppression impossible", { description: error instanceof Error ? error.message : "Vérifiez vos droits." }),
+                          },
                         )
                       }
                     >
@@ -277,7 +280,7 @@ function DocumentsPage() {
         <ChangeTimeline scope="document" limit={8} emptyHint="Les ajouts et suppressions de documents apparaîtront ici." />
       </Panel>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setPendingFile(null); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{draft?.name ?? "Document"}</DialogTitle>

@@ -270,6 +270,9 @@ export interface DocumentEntry {
   addedBy: string;
   addedAt: string;
   note?: string | undefined;
+  /** Chemin du fichier dans Firebase Storage (organizations/{org}/documents/{id}/{fichier}). */
+  storagePath?: string | undefined;
+  downloadUrl?: string | null | undefined;
 }
 
 export interface MonthlyDayCell {
