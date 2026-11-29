@@ -5,14 +5,14 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/kit";
-import { useSaveProject, useSaveSite, useSaveTask } from "@/data/hooks";
+import { useProjects, useSaveProject, useSaveSite, useSaveTask } from "@/data/hooks";
 import { newId } from "@/data/store";
 import type { Project, Site, Task } from "@/data/types";
 import { ARCHIPOINT_JSON_VERSION, type ArchiPointJsonItem, type ArchiPointJsonPayload } from "@/data/archipointJson";
 import { ARCHI_IMAGES } from "@/data/demo";
 import { useAuth } from "@/lib/auth";
 
-type ImportItem = ArchiPointJsonItem<Record<string, unknown>>;
+type ImportItem = ArchiPointJsonItem<Record<string, unknown>> | { type: "pilotage_emission"; version?: string; data: Record<string, unknown> };
 
 type ImportState = {
   items: ImportItem[];
@@ -20,7 +20,7 @@ type ImportState = {
   error?: string;
 };
 
-const ROUTES: Record<ImportItem["type"], string> = {
+const ROUTES: Record<string, string> = {
   chantier: "/chantiers",
   projet: "/projets",
   tache: "/taches",
@@ -28,9 +28,10 @@ const ROUTES: Record<ImportItem["type"], string> = {
   presence: "/presences",
   conge: "/conges",
   evenement: "/calendrier",
+  pilotage_emission: "/imports",
 };
 
-const LABELS: Record<ImportItem["type"], string> = {
+const LABELS: Record<string, string> = {
   chantier: "Chantier",
   projet: "Projet",
   tache: "Tâche",
@@ -38,6 +39,7 @@ const LABELS: Record<ImportItem["type"], string> = {
   presence: "Présence",
   conge: "Congé",
   evenement: "Événement",
+  pilotage_emission: "Pilotage d’émission",
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -46,6 +48,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function parsePayload(value: unknown): ImportItem[] {
   if (!isObject(value)) throw new Error("Le contenu collé n'est pas un objet JSON.");
+
+  if (value.type === "pilotage_emission_import") {
+    if (value.version !== ARCHIPOINT_JSON_VERSION) throw new Error("Version JSON non supportée. Attendu : " + ARCHIPOINT_JSON_VERSION + ".");
+    if (!Array.isArray(value.items) || value.items.length === 0) throw new Error("Le JSON de pilotage d’émission ne contient aucune entrée.");
+    return value.items.map((item, index) => validateItem(item, index));
+  }
 
   if (value.type === "archipoint_import") {
     if (value.version !== ARCHIPOINT_JSON_VERSION) {
@@ -72,7 +80,7 @@ function validateItem(value: unknown, index: number): ImportItem {
   if (!isObject(value.data)) {
     throw new Error(`Les données de l'entrée ${index + 1} sont absentes ou invalides.`);
   }
-  return { type: type as ImportItem["type"], version: String(value.version ?? ARCHIPOINT_JSON_VERSION), data: value.data };
+  return { type: type as ImportItem["type"], version: String(value.version ?? ARCHIPOINT_JSON_VERSION), data: value.data } as ImportItem;
 }
 
 function stringValue(data: Record<string, unknown>, key: string, fallback = "") {
@@ -170,6 +178,7 @@ function preview(item: ImportItem) {
   if (item.type === "chantier") return stringValue(data, "name") || "Chantier sans nom";
   if (item.type === "projet") return stringValue(data, "name") || "Projet sans nom";
   if (item.type === "tache") return stringValue(data, "title") || "Tâche sans intitulé";
+  if (item.type === "pilotage_emission") return stringValue(data, "name") || stringValue(data, "code") || "Projet sans nom";
   return "Import ArchiPoint";
 }
 
@@ -178,42 +187,75 @@ export function GlobalJsonImport() {
   const { user } = useAuth();
   const saveSite = useSaveSite();
   const saveProject = useSaveProject();
+  const { data: projects = [] } = useProjects();
   const saveTask = useSaveTask();
   const [state, setState] = useState<ImportState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pastePromptOpen, setPastePromptOpen] = useState(false);
+  const [motionPermissionNeeded, setMotionPermissionNeeded] = useState(false);
 
   const current = state?.items[state.index];
   const total = state?.items.length ?? 0;
   const progress = total ? ((state!.index) / total) * 100 : 0;
 
   useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      if (!event.clipboardData) return;
-      const text = event.clipboardData.getData("text/plain").trim();
-      if (!text.startsWith("{")) return;
-
+    const motionApi = typeof DeviceMotionEvent !== "undefined" ? DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> } : null;
+    if (motionApi?.requestPermission) setMotionPermissionNeeded(true);
+    const openFromText = (rawText: string) => {
+      const text = rawText.trim();
+      if (!text.startsWith("{")) return false;
       let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        return;
-      }
-
-      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && !(typeof parsed.type === "string" && parsed.type in ROUTES))) {
-        return;
-      }
-
-      event.preventDefault();
+      try { parsed = JSON.parse(text); } catch { return false; }
+      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && parsed.type !== "pilotage_emission_import" && !(typeof parsed.type === "string" && parsed.type in ROUTES))) return false;
       try {
         const items = parsePayload(parsed);
         setState({ items, index: 0 });
+        setPastePromptOpen(false);
+        return true;
       } catch (error) {
         toast.error("JSON ArchiPoint invalide", { description: error instanceof Error ? error.message : "Format non reconnu." });
+        return true;
       }
     };
-
+    const onPaste = (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData("text/plain");
+      if (text && openFromText(text)) event.preventDefault();
+    };
+    const onImportText = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === "string") openFromText(detail);
+    };
+    let lastShake = 0;
+    let shakePeak = 0;
+    let shakeCount = 0;
+    let shakeWindowStart = 0;
+    const onMotion = (event: DeviceMotionEvent) => {
+      const acc = event.accelerationIncludingGravity;
+      if (!acc) return;
+      const magnitude = Math.sqrt((acc.x ?? 0) ** 2 + (acc.y ?? 0) ** 2 + (acc.z ?? 0) ** 2);
+      const now = Date.now();
+      if (magnitude > 22) {
+        shakePeak = Math.max(shakePeak, magnitude);
+        if (now - shakeWindowStart > 900) { shakeWindowStart = now; shakeCount = 0; }
+        shakeCount += 1;
+        if (shakeCount >= 2 && now - lastShake > 2200) {
+          lastShake = now;
+          shakeCount = 0;
+          shakePeak = 0;
+          setPastePromptOpen(true);
+        }
+      } else if (magnitude < 13) {
+        shakePeak = 0;
+      }
+    };
     window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
+    window.addEventListener("archipoint:import-json", onImportText as EventListener);
+    window.addEventListener("devicemotion", onMotion);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("archipoint:import-json", onImportText as EventListener);
+      window.removeEventListener("devicemotion", onMotion);
+    };
   }, []);
 
   useEffect(() => {
@@ -230,7 +272,68 @@ export function GlobalJsonImport() {
       .map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value)] as const);
   }, [current]);
 
-  if (!current || !state) return null;
+  if (!current || !state) {
+    if (!pastePromptOpen && !motionPermissionNeeded) return null;
+    return (
+      <div className="fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-[90] flex flex-wrap justify-center gap-2 px-4">
+        {motionPermissionNeeded && !pastePromptOpen && (
+          <Button
+            variant="outline"
+            className="min-h-11 rounded-full bg-card px-4 shadow-lg"
+            onClick={async () => {
+              try {
+                const motionApi = DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> };
+                if (motionApi.requestPermission) {
+                  const permission = await motionApi.requestPermission();
+                  if (permission !== "granted") throw new Error("Autorisation de mouvement refusée.");
+                }
+                setMotionPermissionNeeded(false);
+                toast.success("Détection de secousse activée");
+              } catch (error) {
+                toast.error("Détection non activée", {
+                  description: error instanceof Error ? error.message : "Autorise les capteurs de mouvement dans Safari.",
+                });
+              }
+            }}
+          >
+            Activer la secousse
+          </Button>
+        )}
+        {pastePromptOpen && (
+          <>
+            <Button
+              className="min-h-12 rounded-full px-6 shadow-xl"
+              onClick={async () => {
+                try {
+                  if (!navigator.clipboard?.readText) {
+                    throw new Error("La lecture du presse-papiers n’est pas disponible dans ce navigateur.");
+                  }
+                  const text = await navigator.clipboard.readText();
+                  if (!text.trim()) throw new Error("Le presse-papiers est vide.");
+                  window.dispatchEvent(new CustomEvent("archipoint:import-json", { detail: text }));
+                } catch (error) {
+                  toast.error("Impossible de coller le JSON", {
+                    description: error instanceof Error ? error.message : "Vérifie les autorisations du navigateur.",
+                  });
+                }
+              }}
+            >
+              <ClipboardPaste className="size-4" /> Coller le JSON
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full bg-card shadow"
+              onClick={() => setPastePromptOpen(false)}
+              aria-label="Fermer le bouton Coller"
+            >
+              <X className="size-4" />
+            </Button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   async function addCurrent() {
     setBusy(true);
@@ -250,6 +353,19 @@ export function GlobalJsonImport() {
         const item = normalizeTask(current.data);
         if (!item.title.trim()) throw new Error("L'intitulé de la tâche est obligatoire.");
         await saveTask.mutateAsync({ next: item, previous: null, user: user?.name });
+      } else if (current.type === "pilotage_emission") {
+        const data = current.data;
+        const code = String(data.code ?? data.projectCode ?? data.codeProjet ?? "").trim();
+        const name = stringValue(data, "name", stringValue(data, "projectName", stringValue(data, "nomProjet")));
+        if (!name.trim() && !code) throw new Error("Le nom du projet ou le code projet est obligatoire.");
+        const existing = projects.find((project) => (code && String(project.code) === code) || (name && project.name.trim().toLowerCase() === name.trim().toLowerCase()));
+        const merged = { ...(existing ?? {}), ...data, ...(name ? { name } : {}), ...(code ? { code: Number(code) || existing?.code || 0 } : {}) };
+        const item = normalizeProject(merged);
+        if (!item.name.trim()) throw new Error("Le nom du projet est obligatoire.");
+        if (!item.location.trim()) throw new Error("La localisation du projet est obligatoire.");
+        if (!item.owner.trim()) throw new Error("Le maître d’ouvrage est obligatoire.");
+        if (!item.manager.trim()) throw new Error("Le chef de projet est obligatoire.");
+        await saveProject.mutateAsync({ next: item, previous: existing ?? null, user: user?.name });
       } else {
         throw new Error(`L'import de ${LABELS[current.type]} sera activé dans une prochaine étape.`);
       }

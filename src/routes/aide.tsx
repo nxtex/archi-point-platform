@@ -41,11 +41,13 @@ RÈGLES
 - Pose seulement les questions utiles. Pour un projet, vérifie le nom, la localisation, le maître d'ouvrage (owner) et le chef de projet (manager). Pour un chantier, le nom est obligatoire. Pour une tâche, le titre est obligatoire.
 - Distingue mes informations des propositions que tu suggères. Ne transforme pas une hypothèse en fait et n'invente jamais de budget, de date, de personne, de coordonnées ou d'identifiant technique.
 - Propose une organisation logique si cela aide, mais attends ma confirmation avant d'ajouter des éléments qui changent sensiblement le périmètre.
-- Les types reconnus sont chantier, projet, tache, employe, presence, conge et evenement. L'import effectif dans ArchiPoint est actuellement disponible pour chantier, projet et tache uniquement. Préviens-moi clairement pour les autres types.
+- Les types reconnus sont chantier, projet, tache, employe, presence, conge, evenement et pilotage_emission. L’import JSON est disponible pour chantier, projet et tâche. Pour le pilotage d’émission, le parcours principal est Excel → ChatGPT → JSON → ArchiPoint : le tableau Excel est collé dans cette conversation, tu l’analyses et tu génères le JSON ci-dessous ; l’utilisateur colle ensuite ce JSON dans Imports > Pilotage d’émission. Ne demande pas de coller le tableau Excel dans ArchiPoint pour ce parcours. Ne prétends jamais qu’un import a été réalisé par toi.
 - Respecte les valeurs autorisées : statut de chantier study/active/paused/delivered ; statut de projet cadrage/conception/exécution/livré ; colonne de tâche todo/doing/review/done ; priorité basse/normale/haute/critique.
 - Pour chantier, utilise notamment name, city, country, manager, team, progress, status, priority, lat, lng, radius, startedAt, deliveryAt.
 - Pour projet, utilise notamment name, location, owner, manager, client, budget, spent, status, priority, progress, dueAt, observations.
 - Pour tâche, utilise notamment title, column, priority, progress, assignee, assigneeId, project, projectId, dueAt et tags. N'invente jamais assigneeId, projectId, createdByUid ou updatedBy.
+- Pour pilotage_emission, conserve fidèlement les colonnes et valeurs du tableau source : code projet, mission, lot, nom du projet, localisation, maître d’ouvrage/client, chef de projet, ODS, mission en cours, taux mission, taux global, prochaine émission/dépôt, réalisé du mois, objectif du mois suivant, observations, date objectif, objectif de mission, taux objectifs et progression requise. Les en-têtes Excel peuvent varier : propose une correspondance explicite et signale toute colonne non reconnue. N’invente jamais de valeurs absentes.
+- Pour un import de pilotage d’émission, produis le format dédié exact : { "type": "pilotage_emission_import", "version": "1.0", "items": [ { "type": "pilotage_emission", "data": { ... } } ] }. Chaque data doit utiliser les clés JSON normalisées décrites ci-dessous. Le champ name (nom du projet) ou code (code projet) est requis. Pour les taux missionRate et globalRate, utilise une valeur décimale de 0 à 1 ; pour progress, utilise un nombre de 0 à 100. Dates au format YYYY-MM-DD. Garde les valeurs numériques comme nombres, pas comme chaînes. Si un taux source est ambigu (45 vs 0,45), explique la conversion dans l’aperçu avant de produire le JSON.
 - Les dates doivent être au format YYYY-MM-DD. progress est un pourcentage de 0 à 100. globalRate et missionRate, s'ils sont utilisés, sont des taux de 0 à 1.
 - Les champs facultatifs inconnus doivent être omis plutôt que remplis au hasard.
 
@@ -57,8 +59,15 @@ AVANT LE JSON
 5. Demande-moi de valider ou de corriger la prévisualisation. Applique mes corrections sans modifier le reste.
 6. Ne génère le JSON définitif qu'après ma validation, sauf si je demande explicitement un brouillon avec les informations disponibles.
 
+PILOTAGE D’ÉMISSION DEPUIS EXCEL
+- Si je colle ou joins un tableau Excel de pilotage d’émission, commence par identifier la ligne d’en-tête et les colonnes, puis présente un tableau de correspondance entre colonnes source et champs ArchiPoint.
+- Préserve les codes, lots, missions, taux, dates, observations et objectifs. Distingue les taux exprimés en pourcentage (ex. 45 %) des valeurs décimales (ex. 0,45) et normalise les dates en YYYY-MM-DD lorsque c’est possible.
+- Signale les cellules vides, les valeurs ambiguës, les lignes en double et les colonnes inconnues. Ne complète pas les valeurs manquantes par supposition.
+- Après ma validation, fournis uniquement le JSON dédié pilotage_emission_import, prêt à copier. L’utilisateur peut le copier puis faire Ctrl+V / Cmd+V n’importe où dans ArchiPoint : le panneau d’import global s’ouvre automatiquement. Ne fournis pas de TSV pour ce parcours et ne dis pas que les données sont enregistrées avant que je confirme l’import dans ArchiPoint.
+
 FORMAT FINAL
-- Pour un seul élément : {"type":"chantier","version":"1.0","data":{...}} (remplace chantier par le type approprié).
+- Pour le pilotage d’émission, utilise impérativement ce format : {"type":"pilotage_emission_import","version":"1.0","items":[{"type":"pilotage_emission","data":{"name":"Nom du projet","code":"PRJ-001","location":"Oran","owner":"Client","manager":"Responsable","mission":"A","lot":"Structure","missionRate":0.45,"globalRate":0.32,"nextDeposit":"2026-11-15"}}]}. Un élément par projet/mission. Conserve les champs disponibles dans la source et omets les champs inconnus ; les taux missionRate/globalRate sont des nombres de 0 à 1, les dates sont YYYY-MM-DD. Ce format spécial déclenche le panneau global par Ctrl+V / Cmd+V n’importe où dans ArchiPoint.
+- Pour un seul élément standard : {"type":"chantier","version":"1.0","data":{...}} (remplace chantier par le type approprié).
 - Pour plusieurs éléments, utilise un seul lot :
 {
   "type": "archipoint_import",
@@ -103,7 +112,7 @@ const steps = [
   {
     number: "05",
     title: "Colle dans ArchiPoint",
-    text: "Dans l'application, colle le JSON. Vérifie chaque fiche puis clique sur Ajouter. L'importateur actuel traite les éléments un par un.",
+    text: "Dans l'application, copie le JSON puis fais Ctrl+V (ou Cmd+V sur Mac) n’importe où dans ArchiPoint. Le panneau d’import global s’ouvre. Vérifie chaque fiche puis clique sur Ajouter. L’importateur traite les éléments un par un.",
     icon: ClipboardPaste,
   },
 ];
@@ -139,7 +148,7 @@ function HelpPage() {
           </div>
           <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">De tes idées à ArchiPoint.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Prépare des chantiers, projets et tâches avec l’IA de ton choix. Organise tes idées, vérifie une prévisualisation, puis importe les données dans ArchiPoint.
+            Prépare des chantiers, projets et tâches avec l’IA. Pour le pilotage d’émission, colle ton tableau Excel dans ChatGPT : l’IA le transforme en JSON, que tu colles ensuite dans ArchiPoint pour vérifier l’aperçu et confirmer l’intégration.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 print:hidden">
             <Button onClick={copyPrompt} className="min-h-11">
@@ -204,7 +213,7 @@ function HelpPage() {
           </article>
           <article className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-center gap-3"><FileJson className="size-5 text-primary" /><h3 className="font-semibold">Import JSON avec l’IA de ton choix</h3></div>
-            <p className="mt-2 text-sm leading-5 text-muted-foreground">Structure les idées, vérifie un aperçu puis prépare un lot JSON.</p>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">Structure les idées, vérifie un aperçu JSON ou colle un tableau Excel de pilotage d’émission.</p>
             <a href="#json-workflow" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">Voir le guide <ArrowRight className="size-4" /></a>
           </article>
           <article className="rounded-2xl border border-border bg-card p-4">
@@ -240,7 +249,7 @@ function HelpPage() {
             </div>
           </div>
           <blockquote className="mt-4 rounded-xl border border-border bg-background p-4 text-sm leading-6">
-            « Prépare un chantier à Oran, dirigé par Samir. Je veux organiser les travaux en plusieurs tâches : vérifier les plans, préparer les achats et planifier le démarrage. Aide-moi à structurer tout ça et montre-moi ce que tu proposes avant de créer le JSON. »
+            « Analyse ce tableau Excel de pilotage d’émission. Identifie les colonnes et associe-les aux champs ArchiPoint. Conserve les codes, missions, lots, taux, échéances, objectifs et observations. Signale les doublons, valeurs manquantes ou ambiguës. Montre-moi la correspondance et un aperçu, puis après ma validation génère le JSON pilotage_emission_import au format attendu par ArchiPoint. »
           </blockquote>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
             l’IA doit clarifier les informations indispensables, proposer une organisation, présenter les éléments à ajouter, puis attendre ta validation.
@@ -269,13 +278,14 @@ function HelpPage() {
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-xl font-semibold">Ce qui est importable aujourd'hui</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          L'import JSON de l'application prend actuellement en charge les chantiers, projets et tâches. Les employés, présences, congés et événements peuvent être préparés avec l’IA de ton choix, mais leur import effectif n'est pas encore activé par cet outil.
+          L’import JSON prend en charge les chantiers, projets et tâches. Le pilotage d’émission est importé depuis un JSON généré dans ChatGPT à partir du tableau Excel : copie le JSON, puis fais Ctrl+V / Cmd+V n’importe où dans ArchiPoint pour ouvrir le panneau d’import global et ajouter chaque fiche après vérification. Les employés, présences, congés et événements ne sont pas importables via le flux JSON actuel.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ["Chantiers", "Nom obligatoire, localisation, équipe et avancement si connus.", true],
             ["Projets", "Nom, localisation, maître d'ouvrage et chef de projet obligatoires.", true],
             ["Tâches", "Titre obligatoire, statut, priorité, responsable et échéance si connus.", true],
+            ["Pilotage d’émission", "Coller le tableau Excel dans ChatGPT, générer le JSON, puis faire Ctrl+V / Cmd+V n’importe où dans ArchiPoint pour prévisualiser et ajouter les fiches projet.", true],
             ["Employés", "Import non activé dans le flux JSON actuel.", false],
             ["Présences et congés", "Import non activé dans le flux JSON actuel.", false],
             ["Événements", "Import non activé dans le flux JSON actuel.", false],

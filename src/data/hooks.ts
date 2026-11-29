@@ -30,15 +30,15 @@ export function useAttendance() {
       if (useRemoteData() && session?.organizationId && session.uid) {
         const canManage = dataScope(session.role) === "all";
         const rows = await listAttendances(requireFirebase().db, session.organizationId, session.uid, canManage);
+        const settings = (await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings();
         return rows.map((r) => {
           const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
           const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
-          const start = checkIn ? Date.parse(checkIn) : NaN;
-          const end = checkOut ? Date.parse(checkOut) : NaN;
-          const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? Number(((end - start) / 3600000).toFixed(2)) : 0;
           const state = String(r.state ?? "present");
-          const status: AttendanceStatus = state === "absent" ? "absent" : state === "leave" ? "justified" : state === "refused" ? "absent" : "present";
-          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours, status, site: String(r.siteName ?? "") };
+          const baseStatus: AttendanceStatus = state === "absent" || state === "refused" ? "absent" : state === "leave" ? "justified" : "present";
+          const computed = computeDay({ checkIn, checkOut, status: baseStatus, comment: String(r.comment ?? "") }, settings);
+          const status: AttendanceStatus = baseStatus === "absent" || baseStatus === "justified" ? baseStatus : computed.status;
+          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours: computed.hours, status, site: String(r.siteName ?? "") };
         }).sort((a, b) => b.date.localeCompare(a.date));
       }
       const settings = readSettings();
@@ -63,7 +63,7 @@ export function useAnomalies() {
             checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
             checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
             hours: 0,
-            status: String(r.state ?? "present") === "absent" ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
+            status: ["absent", "refused"].includes(String(r.state ?? "present")) ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
             site: String(r.siteName ?? ""),
             comment: typeof r.comment === "string" ? r.comment : undefined,
           };
@@ -100,6 +100,7 @@ export function useSaveAttendance() {
   });
 }
 export function useImportAttendance() {
+  const queryClientForImport = useQueryClient();
   return useMutation({
     mutationFn: async ({ records, user, fileName }: { records: AttendanceRecord[]; user?: string; fileName: string }) => {
       const session = readSession();
@@ -110,6 +111,14 @@ export function useImportAttendance() {
       } else saveAttendanceBatch(computed);
       logChange({ scope: "rh", entityId: `import-${Date.now()}`, entityLabel: `Import ${fileName}`, action: "création", user: user ?? "Utilisateur", fields: [{ field: "Pointages intégrés", before: "0", after: String(records.length) }] });
       return records.length;
+    },
+    onSuccess: () => {
+      const queryClient = queryClientForImport;
+      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
+      void queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["changelog"] });
     },
   });
 }
@@ -124,17 +133,22 @@ export function usePayroll(month: string) {
         : scopeEmployees(overlay(getDataset().employees, getOverrides().employees));
       const attendance: AttendanceRecord[] = useRemoteData() && session?.organizationId && session.uid
         ? (await listAttendances(requireFirebase().db, session.organizationId, session.uid, dataScope(session.role) === "all"))
-            .map((r) => ({
-              id: String(r.id),
-              employeeId: String(r.employeeId ?? ""),
-              date: String(r.date ?? ""),
-              checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
-              checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
-              hours: 0,
-              status: String(r.state ?? "present") === "absent" ? "absent" : String(r.state ?? "present") === "leave" ? "justified" : "present",
-              site: String(r.siteName ?? ""),
-              comment: typeof r.comment === "string" ? r.comment : undefined,
-            }))
+            .map((r) => {
+              const state = String(r.state ?? "present");
+              const baseStatus: AttendanceStatus = state === "absent" || state === "refused" ? "absent" : state === "leave" ? "justified" : "present";
+              const record: AttendanceRecord = {
+                id: String(r.id),
+                employeeId: String(r.employeeId ?? ""),
+                date: String(r.date ?? ""),
+                checkIn: typeof r.checkIn === "string" ? r.checkIn : null,
+                checkOut: typeof r.checkOut === "string" ? r.checkOut : null,
+                hours: 0,
+                status: baseStatus,
+                site: String(r.siteName ?? ""),
+                comment: typeof r.comment === "string" ? r.comment : undefined,
+              };
+              return recomputeRecord(record, settings);
+            })
         : scopeAttendance(overlay(getDataset().attendance, getOverrides().attendance), employees);
       return buildPayroll(employees, attendance, settings, month);
     },
@@ -465,27 +479,56 @@ export function useDashboard() {
       const scopedEmployees = scopeEmployees(employees as Employee[]);
       const employeeIds = new Set(scopedEmployees.map((e) => e.id));
       const rawAttendance = (attendance as Array<Record<string, unknown>>).filter((r) => remote || employeeIds.has(String(r.employeeId)));
+      const settings = remote && session?.organizationId
+        ? (await listSettings(requireFirebase().db, session.organizationId)) ?? readSettings()
+        : readSettings();
       const normalized = rawAttendance.map((r) => {
         const checkIn = typeof r.checkIn === "string" ? r.checkIn : null;
         const checkOut = typeof r.checkOut === "string" ? r.checkOut : null;
-        const start = checkIn ? Date.parse(checkIn) : NaN;
-        const end = checkOut ? Date.parse(checkOut) : NaN;
-        const hours = Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 3600000 : 0;
         const state = String(r.state ?? r.status ?? "present");
-        return { date: String(r.date ?? ""), hours, status: state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : state === "late" ? "late" : "present", employeeId: String(r.employeeId ?? "") };
+        const baseStatus: AttendanceStatus = state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : "present";
+        const computed = computeDay({ checkIn, checkOut, status: baseStatus, comment: String(r.comment ?? "") }, settings);
+        const status: AttendanceStatus = baseStatus === "absent" || baseStatus === "justified" ? baseStatus : computed.status;
+        return { date: String(r.date ?? ""), hours: computed.hours, status, employeeId: String(r.employeeId ?? "") };
       });
       const today = todayKey();
+      const todayDate = new Date(`${today}T12:00:00`);
+      const weekday = todayDate.getDay();
+      // ArchiPoint's default work week excludes Friday and Saturday.
+      const workingDay = weekday !== 5 && weekday !== 6;
       const todayRows = normalized.filter((a) => a.date === today);
-      const rows = todayRows.length ? todayRows : normalized.slice(0, Math.max(scopedEmployees.length, 1));
-      const count = (status: string) => rows.filter((r) => r.status === status).length;
+      const activeEmployees = scopedEmployees.filter((employee) => employee.status === "active");
+      const todayEmployeeIds = new Set(todayRows.map((row) => row.employeeId));
+      const approvedLeaveIds = new Set((leaves as LeaveRequest[])
+        .filter((leave) => leave.status === "approuvé" && leave.startDate <= today && today <= leave.endDate)
+        .map((leave) => leave.employeeId));
+      const inferredAbsences = workingDay
+        ? activeEmployees.filter((employee) => !todayEmployeeIds.has(employee.id) && !approvedLeaveIds.has(employee.id)).length
+        : 0;
+      const count = (status: string) => {
+        const matched = new Set(todayRows.filter((row) => row.status === status).map((row) => row.employeeId));
+        if (status === "absent") return matched.size + inferredAbsences;
+        return matched.size;
+      };
       const monthRows = normalized.filter((r) => r.date.startsWith(today.slice(0, 7)));
       const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0));
       const days = new Set(monthRows.map((r) => r.date)).size || 1;
+      const weekStart = new Date();
+      weekStart.setHours(12, 0, 0, 0);
+      weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
       const weekly = Array.from({ length: 8 }, (_, i) => {
-        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - (7 - i) * 7);
-        const key = cutoff.toISOString().slice(0, 10);
-        const slice = normalized.filter((r) => r.date <= key);
-        return { label: `S-${8 - i}`, heures: Math.round(slice.slice(-Math.max(scopedEmployees.length, 1) * 5).reduce((s, r) => s + r.hours, 0)), presents: slice.slice(-Math.max(scopedEmployees.length, 1) * 5).filter((r) => r.status === "present").length };
+        const start = new Date(weekStart);
+        start.setDate(start.getDate() - (7 * (7 - i)));
+        const end = new Date(start);
+        end.setDate(end.getDate() + 7);
+        const startKey = start.toISOString().slice(0, 10);
+        const endKey = end.toISOString().slice(0, 10);
+        const slice = normalized.filter((r) => r.date >= startKey && r.date < endKey);
+        return {
+          label: `S-${8 - i}`,
+          heures: Math.round(slice.reduce((sum, row) => sum + row.hours, 0)),
+          presents: slice.filter((row) => row.status === "present" || row.status === "late").length,
+        };
       });
       const departments = [...new Set(scopedEmployees.map((e) => e.department))];
       const byDepartment = departments.map((name) => {

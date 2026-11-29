@@ -278,6 +278,25 @@ service cloud.firestore {
       allow update: if manager() && sameOrg(resource.data) && validDocument() && request.resource.data.organizationId == resource.data.organizationId;
       allow delete: if admin() && sameOrg(resource.data);
     }
+    match /projectContributions/{contributionId} {
+      allow read: if sameOrg(resource.data) && (hrManager() || resource.data.employeeId == userDoc().data.employeeId);
+      allow create: if hasUserProfile()
+        && request.resource.data.organizationId == organizationId()
+        && request.resource.data.employeeId == userDoc().data.employeeId
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.employeeName is string
+        && request.resource.data.allocations is map;
+      allow update: if sameOrg(resource.data)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.employeeId == resource.data.employeeId
+        && request.resource.data.employeeId == userDoc().data.employeeId
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.allocations is map;
+      allow delete: if false;
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

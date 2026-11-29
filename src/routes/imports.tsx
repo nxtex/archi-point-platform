@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, CloudUpload, Copy, FileSpreadsheet, XCircle } from "lucide-react";
+import { CheckCircle2, CloudUpload, Copy, FileSpreadsheet, XCircle, ClipboardPaste, Workflow } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { KpiCard, PageHeader, Panel } from "@/components/kit";
 import { ChangeTimeline } from "@/components/kit/history";
 import { Button } from "@/components/ui/button";
-import { useEmployees, useImportAttendance, useSaveEmployee } from "@/data/hooks";
+import { Textarea } from "@/components/ui/textarea";
+import { useEmployees, useImportAttendance, useSaveEmployee, useProjects, useSaveProject } from "@/data/hooks";
 import { newId } from "@/data/store";
 import { computeDay } from "@/data/rules";
-import type { AttendanceRecord, Employee } from "@/data/types";
+import type { AttendanceRecord, Employee, Project } from "@/data/types";
 import { useAuth } from "@/lib/auth";
 import { normalize } from "@/lib/search";
 import { useSettings } from "@/lib/settings";
@@ -81,12 +82,17 @@ function ImportsPage() {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [busy, setBusy] = useState(false);
   const [imported, setImported] = useState<number | null>(null);
+  const [emissionText, setEmissionText] = useState("");
+  const [emissionPreview, setEmissionPreview] = useState<Project[]>([]);
+  const [emissionBusy, setEmissionBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: employees } = useEmployees();
+  const { data: projects = [] } = useProjects();
   const { settings } = useSettings();
   const { user, can } = useAuth();
   const importAttendance = useImportAttendance();
   const saveEmployee = useSaveEmployee();
+  const saveProject = useSaveProject();
 
   async function handleFile(file: File) {
     setBusy(true);
@@ -129,6 +135,127 @@ function ImportsPage() {
       toast.error("Fichier illisible", { description: "Formats acceptés : CSV, XLS, XLSX." });
     } finally {
       setBusy(false);
+    }
+  }
+
+  function prepareEmissionPaste() {
+    try {
+      const parsedJson = JSON.parse(emissionText) as unknown;
+      const root = parsedJson as { type?: string; version?: string; items?: unknown[]; data?: Record<string, unknown> };
+      const rawItems = Array.isArray(parsedJson)
+        ? parsedJson
+        : Array.isArray(root.items)
+          ? root.items
+          : root.data && typeof root.data === "object"
+            ? [{ type: root.type ?? "pilotage_emission", data: root.data }]
+            : null;
+      if (!rawItems?.length) {
+        toast.error("Format JSON invalide", { description: "Attendu : un objet avec items, ou un tableau d'éléments pilotage_emission." });
+        return;
+      }
+      const getData = (item: unknown): Record<string, unknown> | null => {
+        if (!item || typeof item !== "object") return null;
+        const candidate = item as { type?: string; data?: Record<string, unknown> };
+        if (candidate.type && !["pilotage_emission", "projet", "project"].includes(candidate.type)) return null;
+        const data = candidate.data && typeof candidate.data === "object" ? candidate.data : item as Record<string, unknown>;
+        return data;
+      };
+      const text = (data: Record<string, unknown>, ...keys: string[]) => {
+        for (const key of keys) {
+          const value = data[key];
+          if (value !== undefined && value !== null && String(value).trim() !== "") return String(value).trim();
+        }
+        return "";
+      };
+      const numeric = (value: unknown, fallback = 0) => {
+        if (value === undefined || value === null || String(value).trim() === "") return fallback;
+        const raw = String(value).trim();
+        const parsed = Number(raw.replace(/[%\\s]/g, "").replace(",", "."));
+        if (!Number.isFinite(parsed)) return fallback;
+        return raw.includes("%") && parsed > 1 ? parsed / 100 : parsed;
+      };
+      const rate = (value: unknown, fallback = 0) => {
+        const parsed = numeric(value, fallback);
+        return (String(value ?? "").includes("%") || parsed > 1) ? parsed / 100 : parsed;
+      };
+      const date = (value: unknown) => {
+        const raw = String(value ?? "").trim();
+        return raw ? (toIsoDate(raw) ?? raw) : "";
+      };
+      const next: Project[] = rawItems.map((item, index) => {
+        const data = getData(item);
+        if (!data) throw new Error("Un élément n'est pas de type pilotage_emission.");
+        const name = text(data, "name", "projectName", "nomProjet", "nom_projet", "intitule", "projet");
+        const codeText = text(data, "code", "projectCode", "codeProjet", "code_projet");
+        if (!name && !codeText) throw new Error("Chaque ligne doit contenir un nom de projet ou un code projet.");
+        const existing = projects.find((p) =>
+          (codeText && String(p.code) === codeText) ||
+          (name && normalize(p.name) === normalize(name))
+        );
+        const statusRaw = normalize(text(data, "status", "statut"));
+        const status: Project["status"] = statusRaw.includes("liv") ? "livré" : statusRaw.includes("exec") ? "exécution" : statusRaw.includes("conc") ? "conception" : existing?.status ?? "cadrage";
+        const priorityRaw = normalize(text(data, "priority", "priorite", "priorité"));
+        const priority: Project["priority"] = priorityRaw.includes("crit") ? "critique" : priorityRaw.includes("haut") ? "haute" : priorityRaw.includes("bas") ? "basse" : existing?.priority ?? "normale";
+        const globalRate = rate(data.globalRate ?? data.tauxGlobal ?? data.taux_global, existing?.globalRate ?? 0);
+        const progressRaw = data.progress ?? data.progression;
+        const progress = progressRaw !== undefined ? Math.max(0, Math.min(100, numeric(progressRaw))) : Math.round(globalRate * 100);
+        const missionRaw = text(data, "mission", "phase").toUpperCase();
+        return {
+          id: existing?.id ?? newId("proj"),
+          code: Number(codeText) || existing?.code || (index + 1),
+          mission: missionRaw === "B" ? "B" : missionRaw === "A" ? "A" : existing?.mission ?? "A",
+          lot: text(data, "lot", "lotTechnique", "lot_technique") || existing?.lot || "",
+          location: text(data, "location", "localisation", "lieu", "ville") || existing?.location || "",
+          owner: text(data, "owner", "maitreOuvrage", "maitre_ouvrage", "client") || existing?.owner || "",
+          odsDate: date(data.odsDate ?? data.ods ?? data.ordreService) || existing?.odsDate || "",
+          currentMission: text(data, "currentMission", "missionEnCours", "mission_en_cours") || existing?.currentMission || "",
+          missionRate: rate(data.missionRate ?? data.tauxMission ?? data.taux_mission, existing?.missionRate ?? 0),
+          globalRate,
+          previousGlobalRate: existing?.previousGlobalRate,
+          monthProgress: numeric(data.monthProgress ?? data.realiseMois ?? data.realise_du_mois, existing?.monthProgress ?? 0),
+          objectiveDate: date(data.objectiveDate ?? data.dateObjectif ?? data.date_objectif) || existing?.objectiveDate,
+          objectiveMission: text(data, "objectiveMission", "objectifMission") || existing?.objectiveMission,
+          objectiveMissionRate: data.objectiveMissionRate !== undefined ? numeric(data.objectiveMissionRate) : existing?.objectiveMissionRate,
+          objectiveGlobalRate: data.objectiveGlobalRate !== undefined ? numeric(data.objectiveGlobalRate) : existing?.objectiveGlobalRate,
+          requiredGlobalProgress: data.requiredGlobalProgress !== undefined ? numeric(data.requiredGlobalProgress) : existing?.requiredGlobalProgress,
+          nextDeposit: date(data.nextDeposit ?? data.prochaineEmission ?? data.prochaine_emission ?? data.prochainDepot) || existing?.nextDeposit || "",
+          monthDone: numeric(data.monthDone ?? data.realiseMois ?? data.realise_du_mois, existing?.monthDone ?? 0),
+          nextMonth: numeric(data.nextMonth ?? data.objectifMoisSuivant ?? data.objectif_mois_suivant, existing?.nextMonth ?? 0),
+          observations: text(data, "observations", "observation", "commentaires") || existing?.observations || "",
+          name: name || existing?.name || codeText,
+          client: text(data, "client", "owner", "maitreOuvrage", "maitre_ouvrage") || existing?.client || "",
+          budget: numeric(data.budget, existing?.budget ?? 0),
+          spent: numeric(data.spent ?? data.depenses, existing?.spent ?? 0),
+          status, priority,
+          manager: text(data, "manager", "chefProjet", "chef_projet", "responsable") || existing?.manager || "",
+          progress,
+          taskIds: existing?.taskIds ?? [],
+          dueAt: date(data.dueAt ?? data.echeance ?? data.dateLivraison) || existing?.dueAt || "",
+          image: existing?.image || "",
+        };
+      }).filter((p) => p.name.trim());
+      setEmissionPreview(next);
+      toast.success("JSON prêt à vérifier", { description: `${next.length} projet(s) reconnu(s) dans le JSON.` });
+    } catch (error) {
+      toast.error("JSON invalide ou incomplet", { description: error instanceof Error ? error.message : "Vérifie la syntaxe JSON et réessaie." });
+    }
+  }
+
+  async function confirmEmissionImport() {
+    if (!can("write") || !emissionPreview.length) return;
+    setEmissionBusy(true);
+    try {
+      for (const project of emissionPreview) {
+        const previous = projects.find((p) => p.id === project.id) ?? null;
+        await saveProject.mutateAsync({ next: project, previous, user: user?.name });
+      }
+      toast.success("Pilotage d'émission intégré", { description: `${emissionPreview.length} projet(s) créé(s) ou mis à jour.` });
+      setEmissionText("");
+      setEmissionPreview([]);
+    } catch {
+      toast.error("Import partiel ou échoué", { description: "Vérifie les droits et les données, puis consulte la gestion de projet avant de relancer." });
+    } finally {
+      setEmissionBusy(false);
     }
   }
 

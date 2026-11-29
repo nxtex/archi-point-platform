@@ -271,7 +271,12 @@ export async function listEvents(db: Firestore, organizationId: string, uid: str
   return [...unique.values()];
 }
 
-export const saveProject = (db: Firestore, organizationId: string, item: Project) => upsertOrganizationDoc(db, "projects", organizationId, item);
+export async function saveProject(db: Firestore, organizationId: string, item: Project): Promise<Project> {
+  const { id, ...data } = item;
+  // Await Firestore acknowledgement so the UI cannot report success for a rejected write.
+  await setDoc(doc(db, "projects", id), { ...data, organizationId }, { merge: true });
+  return item;
+}
 export async function saveSite(db: Firestore, organizationId: string, item: Site): Promise<Site> {
   const { id, manager, team, ...data } = item;
   const employeeSnap = await getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId)));

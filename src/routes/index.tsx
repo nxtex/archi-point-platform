@@ -35,8 +35,8 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ARCHI_IMAGES, initials } from "@/data/demo";
-import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects, useTasks } from "@/data/hooks";
+import { ARCHI_IMAGES, initials, todayKey } from "@/data/demo";
+import { useAlerts, useAttendance, useDashboard, useEmployees, useLeaves, useProjects, useTasks } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { greetingFor } from "@/lib/greeting";
 
@@ -78,6 +78,7 @@ function Dashboard() {
   const { data: metrics, isLoading } = useDashboard();
   const { data: employees } = useEmployees();
   const { data: attendance } = useAttendance();
+  const { data: leaves } = useLeaves();
   const { data: alerts } = useAlerts();
   const { data: projects } = useProjects();
   const { data: tasks } = useTasks();
@@ -86,7 +87,31 @@ function Dashboard() {
   const firstName = (user?.name ?? "").split(" ")[0] || "";
   const greeting = useMemo(() => greetingFor(), []);
 
-  const latest = (attendance ?? []).slice(0, 6);
+  const today = todayKey();
+  const weekday = new Date(`${today}T12:00:00`).getDay();
+  const workingDay = weekday !== 5 && weekday !== 6;
+  const todayAttendance = (attendance ?? []).filter((row) => row.date === today);
+  const checkedEmployeeIds = new Set(todayAttendance.map((row) => row.employeeId));
+  const approvedLeaveIds = new Set((leaves ?? [])
+    .filter((leave) => leave.status === "approuvé" && leave.startDate <= today && today <= leave.endDate)
+    .map((leave) => leave.employeeId));
+  const inferredAbsences = !personal && workingDay
+    ? (employees ?? [])
+        .filter((employee) => employee.status === "active" && !checkedEmployeeIds.has(employee.id) && !approvedLeaveIds.has(employee.id))
+        .map((employee) => ({
+          id: `inferred-absence-${employee.id}-${today}`,
+          employeeId: employee.id,
+          date: today,
+          checkIn: null,
+          checkOut: null,
+          hours: 0,
+          status: "absent" as const,
+          site: "Aucun pointage enregistré",
+        }))
+    : [];
+  const latest = [...inferredAbsences, ...(attendance ?? [])]
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.status === "absent" ? -1 : 1))
+    .slice(0, 6);
   const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
 
   return (
@@ -276,7 +301,7 @@ function Dashboard() {
                         {emp ? `${emp.firstName} ${emp.lastName}` : row.employeeId}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {row.site} · {row.checkIn ?? "—"} → {row.checkOut ?? "—"}
+                        {row.status === "absent" && row.id.startsWith("inferred-absence-") ? "Absent · aucun pointage enregistré" : `${row.site} · ${row.checkIn ?? "—"} → ${row.checkOut ?? "—"}`}
                       </p>
                     </div>
                     <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block">

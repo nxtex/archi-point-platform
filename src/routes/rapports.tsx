@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, FileSpreadsheet, FileText, PieChart as PieIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import {
   Bar,
   BarChart,
@@ -19,7 +20,9 @@ import { toast } from "sonner";
 import { KpiCard, PageHeader, Panel, TableSkeleton } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useDashboard, useEmployees } from "@/data/hooks";
+import { useDashboard, useEmployees, useProjects } from "@/data/hooks";
+import { useAuth } from "@/lib/auth";
+import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
 
 export const Route = createFileRoute("/rapports")({
   head: () => ({
@@ -38,6 +41,10 @@ export const Route = createFileRoute("/rapports")({
 const PIE_COLORS = ["var(--color-success)", "var(--color-warning)", "var(--color-primary)", "var(--color-destructive)"];
 
 function Page() {
+  const { user } = useAuth();
+  const { data: projects } = useProjects();
+  const [contributionRows, setContributionRows] = useState<Array<{ id: string; employeeName: string; date: string; allocations: Record<string, number> }>>([]);
+  const [contributionsLoading, setContributionsLoading] = useState(false);
   const { data: metrics } = useDashboard();
   const { data: employees } = useEmployees();
   const [department, setDepartment] = useState("all");
@@ -49,6 +56,29 @@ function Page() {
   );
 
   const departments = useMemo(() => [...new Set((employees ?? []).map((e) => e.department))], [employees]);
+  useEffect(() => {
+    if (!user || !["Direction", "RH"].includes(user.role) || !firebaseConfigured || !user.organizationId) { setContributionRows([]); return; }
+    let active = true;
+    setContributionsLoading(true);
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    void getDocs(query(collection(requireFirebase().db, "projectContributions"), where("organizationId", "==", user.organizationId)))
+      .then((snapshot) => { if (active) setContributionRows(snapshot.docs.map((item) => ({ id: item.id, employeeName: String(item.data().employeeName ?? "Collaborateur"), date: String(item.data().date ?? ""), allocations: (item.data().allocations ?? {}) as Record<string, number> })).filter((row) => row.date.startsWith(month))); })
+      .catch((error) => { if (active) toast.error("Impossible de charger les contributions pour le rapport", { description: error instanceof Error ? error.message : "Erreur de lecture." }); })
+      .finally(() => { if (active) setContributionsLoading(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  const contributionSummary = useMemo(() => {
+    const summary = new Map<string, { projectId: string; name: string; percentTotal: number; declarations: number; employees: Set<string> }>();
+    contributionRows.forEach((row) => Object.entries(row.allocations).forEach(([projectId, percent]) => {
+      const name = projects?.find((project) => project.id === projectId)?.name ?? "Projet archivé";
+      const item = summary.get(projectId) ?? { projectId, name, percentTotal: 0, declarations: 0, employees: new Set<string>() };
+      item.percentTotal += Number(percent) || 0; item.declarations += 1; item.employees.add(row.employeeName); summary.set(projectId, item);
+    }));
+    return [...summary.values()].sort((a, b) => b.percentTotal - a.percentTotal);
+  }, [contributionRows, projects]);
+
 
   async function exportExcel() {
     setBusy("xlsx");
@@ -68,6 +98,10 @@ function Page() {
     );
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, sheet, "Presences");
+    if (user && ["Direction", "RH"].includes(user.role)) {
+      const contributionsSheet = XLSX.utils.json_to_sheet(contributionRows.map((row) => ({ Date: row.date, Collaborateur: row.employeeName, ...Object.fromEntries(Object.entries(row.allocations).map(([id, percent]) => [projects?.find((p) => p.id === id)?.name ?? id, percent])) })));
+      XLSX.utils.book_append_sheet(wb, contributionsSheet, "Contributions");
+    }
     XLSX.writeFile(wb, `archipoint-rapport-presences.xlsx`);
     setBusy(null);
     toast.success("Export Excel généré");
@@ -75,7 +109,8 @@ function Page() {
 
   async function exportPdf() {
     setBusy("pdf");
-    const { jsPDF } = await import("jspdf");
+    try {
+      const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     doc.setFontSize(18);
     doc.text("ArchiPoint. — Rapport de présences", 40, 50);
@@ -100,9 +135,19 @@ function Page() {
       doc.text(`${e.attendanceRate} %`, 460, y);
       y += 16;
     });
-    doc.save("archipoint-rapport-presences.pdf");
-    setBusy(null);
-    toast.success("Export PDF généré");
+    if (user && ["Direction", "RH"].includes(user.role)) {
+      doc.addPage(); doc.setFontSize(18); doc.text("Contributions par projet", 40, 50); doc.setFontSize(10);
+      let cy = 82; doc.text("Projet", 40, cy); doc.text("Somme des %", 300, cy); doc.text("Collaborateurs", 420, cy); cy += 18;
+      contributionSummary.forEach((item) => { if (cy > 780) { doc.addPage(); cy = 60; } doc.text(item.name.slice(0, 45), 40, cy); doc.text(String(item.percentTotal), 300, cy); doc.text(String(item.employees.size), 420, cy); cy += 16; });
+    }
+      doc.save("archipoint-rapport-presences.pdf");
+      toast.success("Export PDF généré");
+    } catch (error) {
+      console.error("[ArchiPoint] PDF export failed:", error);
+      toast.error("Impossible de générer le PDF", { description: error instanceof Error ? error.message : "Une erreur inattendue est survenue." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -242,6 +287,19 @@ function Page() {
           </div>
         )}
       </Panel>
+
+      {user && ["Direction", "RH"].includes(user.role) && (
+        <Panel title="Contributions par projet" description="Déclarations enregistrées ce mois-ci. Les pourcentages cumulés correspondent aux contributions déclarées, pas à l'avancement du projet." bodyClassName="p-0">
+          {contributionsLoading ? <div className="p-5"><TableSkeleton rows={4} cols={3} /></div> : contributionSummary.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead><tr className="border-b border-border text-left text-[0.68rem] uppercase tracking-[0.14em] text-muted-foreground"><th className="px-5 py-3 font-normal">Projet</th><th className="px-5 py-3 font-normal">Contributions cumulées (%)</th><th className="px-5 py-3 font-normal">Collaborateurs</th><th className="px-5 py-3 font-normal">Déclarations</th></tr></thead>
+                <tbody className="divide-y divide-border">{contributionSummary.map((item) => <tr key={item.projectId}><td className="px-5 py-3 font-medium">{item.name}</td><td className="px-5 py-3 tabular-nums">{item.percentTotal}%</td><td className="px-5 py-3 tabular-nums">{item.employees.size}</td><td className="px-5 py-3 tabular-nums">{item.declarations}</td></tr>)}</tbody>
+              </table>
+            </div>
+          ) : <p className="p-6 text-sm text-muted-foreground">Aucune contribution enregistrée ce mois-ci.</p>}
+        </Panel>
+      )}
     </div>
   );
 }

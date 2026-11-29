@@ -77,6 +77,7 @@ const PEOPLE: Array<[string, string, string, string, Department]> = [
   ["24", "Riadh", "Benharira", "Conducteur de travaux", "Chantier"],
   ["25", "Nawal", "Boukhezzar", "Architecte paysagiste", "Urbanisme"],
   ["26", "Rania", "Ali Ou Salah", "Assistante de direction", "Administration"],
+  ["27", "anas", "mesri", "Collaborateur", "Technique"],
 ];
 
 const SITE_NAMES = [

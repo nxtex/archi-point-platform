@@ -4,6 +4,7 @@ import type { Role } from "@/lib/auth";
 export type ModuleKey =
   | "dashboard"
   | "rapports"
+  | "contributions"
   | "exports"
   | "calendrier"
   | "employes"
@@ -27,23 +28,23 @@ export type ModuleKey =
 const ACCESS: Record<Role, ModuleKey[] | "all"> = {
   Direction: "all",
   RH: [
-    "dashboard", "rapports", "exports", "calendrier", "employes", "presences", "imports",
+    "dashboard", "rapports", "exports", "contributions", "calendrier", "employes", "presences", "imports",
     "paie", "conges", "chantiers", "projets", "taches", "documents", "notifications", "parametres", "audit",
   ],
   "Chef de projet": [
-    "dashboard", "rapports", "calendrier", "employes", "presences", "conges", "chantiers",
+    "dashboard", "rapports", "contributions", "calendrier", "employes", "presences", "conges", "chantiers",
     "pointeuse", "projets", "taches", "documents", "notifications", "parametres",
   ],
   "Conducteur de travaux": [
-    "dashboard", "calendrier", "presences", "conges", "chantiers", "pointeuse",
+    "dashboard", "contributions", "calendrier", "presences", "conges", "chantiers", "pointeuse",
     "projets", "taches", "documents", "notifications", "parametres",
   ],
   Employé: [
-    "dashboard", "calendrier", "employes", "presences", "conges", "chantiers",
+    "dashboard", "contributions", "calendrier", "employes", "presences", "conges", "chantiers",
     "pointeuse", "projets", "taches", "documents", "notifications", "parametres",
   ],
   Consultation: [
-    "dashboard", "rapports", "calendrier", "chantiers", "projets", "taches", "documents", "notifications", "parametres",
+    "dashboard", "rapports", "contributions", "calendrier", "chantiers", "projets", "taches", "documents", "notifications", "parametres",
   ],
 };
 
@@ -67,6 +68,7 @@ export function canInvite(role: Role | undefined): boolean {
 
 const ROUTE_MODULES: Array<[string, ModuleKey]> = [
   ["/rapports", "rapports"],
+  ["/contributions", "contributions"],
   ["/exports", "exports"],
   ["/calendrier", "calendrier"],
   ["/employes", "employes"],
