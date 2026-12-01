@@ -1,4 +1,4 @@
-import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getBlob, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
 import { firebaseConfigured, requireFirebase } from "@/lib/firebase";
 import { readSession } from "@/lib/auth";
@@ -99,13 +99,16 @@ export async function uploadDocumentFile(file: File, documentId: string, organiz
 }
 
 /**
- * Lien de téléchargement obtenu à la demande. getDownloadURL est soumis aux règles Storage :
- * un contrat ou un justificatif n'est donc délivré qu'à la Direction/RH et à son déposant.
- * Le lien n'est plus enregistré dans Firestore (un lien à jeton contourne les règles).
+ * Lien de téléchargement obtenu à la demande, soumis aux règles Storage.
+ * Contrat / justificatif : on télécharge le contenu avec getBlob (authentifié, règles appliquées)
+ * et on renvoie une URL locale, car un lien à jeton de getDownloadURL contournerait les règles
+ * (nécessite le CORS du bucket : voir cors.json). Autres catégories : lien classique.
  */
-export async function getDocumentUrl(storagePath: string): Promise<string> {
+export async function getDocumentUrl(storagePath: string, confidential = false): Promise<string> {
   if (!firebaseConfigured || !storagePath.startsWith("organizations/")) throw new Error("Fichier indisponible.");
-  return getDownloadURL(ref(requireFirebase().storage, storagePath));
+  const objectRef = ref(requireFirebase().storage, storagePath);
+  if (!confidential) return getDownloadURL(objectRef);
+  return URL.createObjectURL(await getBlob(objectRef));
 }
 
 function isObjectNotFound(error: unknown): boolean {

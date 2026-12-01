@@ -165,24 +165,23 @@ service firebase.storage {
     }
 
     // Contrats et justificatifs : lecture réservée à la Direction/RH et à la
-    // personne qui a déposé le fichier. La catégorie est lue dans les
-    // métadonnées Firestore (document portant le même identifiant que
-    // {documentId}). Tant que ces métadonnées n'existent pas (envoi en cours),
-    // seul le déposant peut lire : c'est ce qui permet getDownloadURL juste
-    // après l'envoi.
-    function documentCategorySensitive(documentId) {
+    // personne qui a déposé le fichier. Les autres catégories ne sont lisibles
+    // que si le document Firestore de même identifiant existe et n'est pas
+    // sensible : sans métadonnées, l'accès est REFUSÉ (le déposant lit par
+    // ses propres métadonnées, ce qui permet la lecture juste après l'envoi).
+    function documentReadableByTeam(documentId) {
       return firestore.exists(
           /databases/(default)/documents/documents/$(documentId)
         )
-        && firestore.get(
+        && !(firestore.get(
           /databases/(default)/documents/documents/$(documentId)
-        ).data.category in ['Contrat', 'Justificatif'];
+        ).data.category in ['Contrat', 'Justificatif']);
     }
 
     function canReadDocument(documentId) {
       return isHr()
         || resource.metadata.uploaderId == request.auth.uid
-        || !documentCategorySensitive(documentId);
+        || documentReadableByTeam(documentId);
     }
 
     // Documents (contrats, justificatifs, plans, rapports).
@@ -190,8 +189,16 @@ service firebase.storage {
       allow read: if sameOrg(orgId)
         && canReadDocument(documentId);
 
-      allow create, update: if sameOrg(orgId)
+      allow create: if sameOrg(orgId)
         && canUpload()
+        && request.resource.metadata.uploaderId == request.auth.uid
+        && request.resource.metadata.organizationId == orgId
+        && validDocument();
+
+      allow update: if sameOrg(orgId)
+        && canUpload()
+        && (isHr() || resource.metadata.uploaderId == request.auth.uid)
+        && request.resource.metadata.uploaderId == resource.metadata.uploaderId
         && validDocument();
 
       allow delete: if canDelete(orgId);

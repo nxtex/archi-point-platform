@@ -571,15 +571,25 @@ service cloud.firestore {
         ) <= 129600000;
     }
 
-    // Garde-fou GROSSIER côté serveur : la position envoyée doit tomber dans
-    // un carré autour du point de pointage (±0,0003° de latitude, environ
-    // 33 m ; ±0,0006° de longitude). Le calcul exact des 20 m reste fait par
-    // l'application. Une règle ne peut pas prouver que le GPS est authentique.
+    // Garde-fou côté serveur : la position envoyée doit tomber dans un cercle
+    // d'environ 20 m (+ 5 m de tolérance d'arrondi) autour du point de
+    // pointage. Distance équirectangulaire ; cosinus par série de Taylor
+    // (précis à 1e-6 aux latitudes habitées). Une règle ne peut pas prouver
+    // que le GPS est authentique : ce contrôle borne seulement l'écart.
     function nearPoint(lat, lng, targetLat, targetLng) {
       return lat is number && lng is number
         && targetLat is number && targetLng is number
-        && math.abs(lat - targetLat) <= 0.0003
-        && math.abs(lng - targetLng) <= 0.0006;
+        && math.abs(targetLat) <= 85
+        && math.sqrt(
+          math.pow((lat - targetLat) * 111320, 2)
+          + math.pow(
+              (lng - targetLng) * 111320 * (
+                1
+                - math.pow(targetLat * 0.017453292519943295, 2) / 2
+                + math.pow(targetLat * 0.017453292519943295, 4) / 24
+                - math.pow(targetLat * 0.017453292519943295, 6) / 720
+              ), 2)
+        ) <= 25;
     }
 
     // Lieu de pointage : le Bureau Archimed (point fixe, identique à
@@ -737,7 +747,11 @@ service cloud.firestore {
         && sameOrg(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.employeeId == resource.data.employeeId
-        && request.resource.data.userId == resource.data.userId;
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.createdByUid == resource.data.createdByUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid;
 
       // Un utilisateur peut uniquement enregistrer sa sortie (une seule fois).
       allow update: if canWriteOps()

@@ -64,7 +64,7 @@ async function openDocument(entry: DocumentEntry) {
   // Fenêtre ouverte tout de suite (geste de l'utilisateur) pour ne pas être bloquée par le navigateur.
   const target = window.open("", "_blank");
   try {
-    const url = await getDocumentUrl(entry.storagePath);
+    const url = await getDocumentUrl(entry.storagePath, entry.category === "Contrat" || entry.category === "Justificatif");
     if (target) target.location.href = url;
     else window.location.assign(url);
   } catch {
