@@ -45,6 +45,10 @@ export interface AttendanceRecord {
   status: AttendanceStatus;
   site: string;
   comment?: string | undefined;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracy?: number | null;
+  geolocationUsed?: boolean;
 }
 
 export interface Site {
