@@ -144,7 +144,7 @@ export function DashboardLayout({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
           <LayoutDashboard className="size-4" />
@@ -199,7 +199,7 @@ export function DashboardLayout({
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={available.map((module) => module.id)} strategy={verticalListSortingStrategy}>
-          <div className="space-y-8">
+          <div className="space-y-10 xl:space-y-12">
             {available.map((module, index) => {
               const child = childArray[index];
               if (!module.visible || !child) return null;
