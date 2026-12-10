@@ -118,7 +118,7 @@ function AttendancePage() {
   const openPolicyEditor = (id: string) => { const employee = collaborators.find((item) => item.id === id); if (!employee) return; setEmployeeId(id); const employeePolicy = policies.find((item) => item.employeeId === id); setDraft(employeePolicy ?? { id, organizationId: org, employeeId: id, ...DEFAULT_PRESENCE_POLICY, updatedAt: "", updatedBy: "" }); };
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const saveDraft = () => { if (!draft || !user) return; savePolicy.mutate({ ...draft, fixedSiteId: null, fixedSiteName: null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
-  const dailyCollaborators = collaborators.filter((employee) => employee.status !== "inactive");
+  const dailyCollaborators = collaborators.filter((employee) => employee.status === "active");
   const presentEmployeeIds = new Set(records.filter((record) => record.date === date && typeof record.checkIn === "string" && record.checkIn.length > 0 && !["absent", "refused", "leave"].includes(record.state)).map((record) => record.employeeId));
   const presentCount = dailyCollaborators.filter((employee) => presentEmployeeIds.has(employee.id)).length;
   const stats = { present: presentCount, absent: Math.max(0, dailyCollaborators.length - presentCount) };
