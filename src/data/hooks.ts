@@ -512,6 +512,7 @@ export interface DashboardMetrics {
   present: number; absent: number; late: number; justified: number; monthHours: number; dailyAverage: number; attendanceRate: number;
   weekly: Array<{ label: string; heures: number; presents: number }>;
   byDepartment: Array<{ name: string; taux: number }>;
+  employeeRates: Array<{ employeeId: string; rate: number | null; presentDays: number; observedDays: number }>;
   statusSplit: Array<{ name: string; value: number; key: AttendanceStatus }>;
   activeEmployees: number; activeSites: number; activeProjects: number; openTasks: number; overdueTasks: number; pendingLeaves: number;
 }
@@ -551,12 +552,36 @@ export function useDashboard() {
         return { date: String(r.date ?? ""), hours, status: state === "leave" || state === "justified" ? "justified" : state === "absent" || state === "refused" ? "absent" : state === "late" ? "late" : "present", employeeId: String(r.employeeId ?? "") };
       });
       const today = todayKey();
-      const todayRows = normalized.filter((a) => a.date === today);
-      const rows = todayRows.length ? todayRows : normalized.slice(0, Math.max(scopedEmployees.length, 1));
-      const count = (status: string) => rows.filter((r) => r.status === status).length;
+      const activeEmployees = scopedEmployees.filter((employee) => employee.status === "active");
+      const activeEmployeeIds = new Set(activeEmployees.map((employee) => employee.id));
+      const todayRows = normalized.filter((row) => row.date === today && activeEmployeeIds.has(row.employeeId));
+      const hasCheckIn = (row: (typeof normalized)[number]) =>
+        rawAttendance.some((raw) => String(raw.employeeId ?? "") === row.employeeId
+          && String(raw.date ?? "") === row.date
+          && typeof raw.checkIn === "string" && raw.checkIn.length > 0
+          && !["absent", "refused", "leave", "justified"].includes(String(raw.state ?? raw.status ?? "")));
+      const todayPresentIds = new Set(todayRows.filter(hasCheckIn).map((row) => row.employeeId));
+      const present = todayPresentIds.size;
+      const absent = Math.max(0, activeEmployees.length - present);
+      const late = new Set(todayRows.filter((row) => row.status === "late" && hasCheckIn(row)).map((row) => row.employeeId)).size;
+      const justified = new Set(todayRows.filter((row) => row.status === "justified").map((row) => row.employeeId)).size;
       const monthRows = normalized.filter((r) => r.date.startsWith(today.slice(0, 7)));
       const monthHours = Math.round(monthRows.reduce((sum, r) => sum + r.hours, 0));
       const days = new Set(monthRows.map((r) => r.date)).size || 1;
+      const observedDates = [...new Set(normalized.filter((row) => {
+        const age = Math.floor((new Date(today + "T12:00:00").getTime() - new Date(row.date + "T12:00:00").getTime()) / 86400000);
+        return age >= 0 && age < 30;
+      }).map((row) => row.date))].sort();
+      const employeeRates = activeEmployees.map((employee) => {
+        const employeeRows = normalized.filter((row) => row.employeeId === employee.id && observedDates.includes(row.date));
+        const presentDates = new Set(employeeRows.filter(hasCheckIn).map((row) => row.date));
+        return {
+          employeeId: employee.id,
+          rate: observedDates.length ? Math.round((presentDates.size / observedDates.length) * 100) : null,
+          presentDays: presentDates.size,
+          observedDays: observedDates.length,
+        };
+      });
       const weekly = Array.from({ length: 8 }, (_, i) => {
         const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - (7 - i) * 7);
         const key = cutoff.toISOString().slice(0, 10);
@@ -565,27 +590,32 @@ export function useDashboard() {
       });
       const departments = [...new Set(scopedEmployees.map((e) => e.department))];
       const byDepartment = departments.map((name) => {
-        const list = scopedEmployees.filter((e) => e.department === name);
-        const ids = new Set(list.map((e) => e.id));
-        const deptRows = normalized.filter((r) => ids.has(r.employeeId));
-        const rate = deptRows.length ? Math.round((deptRows.filter((r) => r.status !== "absent").length / deptRows.length) * 100) : 0;
-        return { name, taux: rate };
+        const list = activeEmployees.filter((employee) => employee.department === name);
+        const ids = new Set(list.map((employee) => employee.id));
+        const presentSlots = new Set(recentRows.filter((row) => ids.has(row.employeeId) && hasCheckIn(row)).map((row) => `${row.employeeId}:${row.date}`)).size;
+        const expectedSlots = list.length * observedDates.length;
+        return { name, taux: expectedSlots ? Math.round((presentSlots / expectedSlots) * 100) : 0 };
       });
-      const total = normalized.length || 1;
+      const recentRows = normalized.filter((row) => observedDates.includes(row.date));
+      const recentPresent = recentRows.filter(hasCheckIn).length;
+      const recentJustified = recentRows.filter((row) => row.status === "justified").length;
+      const recentLate = recentRows.filter((row) => row.status === "late" && hasCheckIn(row)).length;
+      const expectedSlots = activeEmployees.length * observedDates.length;
+      const inferredAbsent = Math.max(0, expectedSlots - recentPresent - recentJustified);
       const statusSplit = [
-        { name: "Présent", key: "present" as AttendanceStatus, value: normalized.filter((a) => a.status === "present").length },
-        { name: "Retard", key: "late" as AttendanceStatus, value: normalized.filter((a) => a.status === "late").length },
-        { name: "Justifié", key: "justified" as AttendanceStatus, value: normalized.filter((a) => a.status === "justified").length },
-        { name: "Absent", key: "absent" as AttendanceStatus, value: normalized.filter((a) => a.status === "absent").length },
+        { name: "Présent", key: "present" as AttendanceStatus, value: recentPresent },
+        { name: "Retard", key: "late" as AttendanceStatus, value: recentLate },
+        { name: "Justifié", key: "justified" as AttendanceStatus, value: recentJustified },
+        { name: "Absent", key: "absent" as AttendanceStatus, value: inferredAbsent },
       ];
       const taskRows = (tasks as Task[]).filter((t) => t.column !== "done");
       const leaveRows = (leaves as LeaveRequest[]).filter((l) => l.status === "en attente");
       return {
-        present: count("present"), absent: count("absent"), late: count("late"), justified: count("justified"),
+        present, absent, late, justified,
         monthHours, dailyAverage: Number((monthHours / days).toFixed(1)),
-        attendanceRate: Math.round((normalized.filter((a) => a.status !== "absent").length / total) * 1000) / 10,
-        weekly, byDepartment, statusSplit,
-        activeEmployees: scopedEmployees.filter((e) => e.status === "active").length,
+        attendanceRate: activeEmployees.length ? Math.round((present / activeEmployees.length) * 1000) / 10 : 0,
+        employeeRates, weekly, byDepartment, statusSplit,
+        activeEmployees: activeEmployees.length,
         activeSites: (sites as Site[]).filter((s) => s.status === "active").length,
         activeProjects: (projects as Project[]).filter((p) => p.status !== "livré").length,
         openTasks: taskRows.length,
