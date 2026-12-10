@@ -93,11 +93,10 @@ function Dashboard() {
     .filter((entry) => entry.rate !== null)
     .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))
     .slice(0, 5)
-    .map((entry) => {
+    .flatMap((entry) => {
       const employee = (employees ?? []).find((item) => item.id === entry.employeeId);
-      return employee ? { ...employee, attendanceRate: entry.rate ?? 0, presentDays: entry.presentDays, observedDays: entry.observedDays } : null;
-    })
-    .filter((employee): employee is NonNullable<typeof employee> => employee !== null);
+      return employee ? [{ ...employee, attendanceRate: entry.rate ?? 0, presentDays: entry.presentDays, observedDays: entry.observedDays }] : [];
+    });
 
   return (
     <DashboardLayout>
