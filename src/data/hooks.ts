@@ -597,11 +597,12 @@ export function useDashboard() {
         return { name, taux: expectedSlots ? Math.round((presentSlots / expectedSlots) * 100) : 0 };
       });
       const recentRows = normalized.filter((row) => observedDates.includes(row.date));
-      const recentPresent = recentRows.filter(hasCheckIn).length;
+      const recentPunched = recentRows.filter(hasCheckIn).length;
       const recentJustified = recentRows.filter((row) => row.status === "justified").length;
       const recentLate = recentRows.filter((row) => row.status === "late" && hasCheckIn(row)).length;
+      const recentPresent = Math.max(0, recentPunched - recentLate);
       const expectedSlots = activeEmployees.length * observedDates.length;
-      const inferredAbsent = Math.max(0, expectedSlots - recentPresent - recentJustified);
+      const inferredAbsent = Math.max(0, expectedSlots - recentPunched - recentJustified);
       const statusSplit = [
         { name: "Présent", key: "present" as AttendanceStatus, value: recentPresent },
         { name: "Retard", key: "late" as AttendanceStatus, value: recentLate },
