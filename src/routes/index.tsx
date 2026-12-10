@@ -175,7 +175,7 @@ function Dashboard() {
         <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
         <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
         <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
-        <KpiCard label={personal ? "Mes absences justifiées" : "Présences justifiées"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
+        <KpiCard label={personal ? "Mes absences justifiées" : "Présents justifiés"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
