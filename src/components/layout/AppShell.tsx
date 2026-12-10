@@ -337,7 +337,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 title="Archi IA — Ctrl + Shift + Espace"
               >
                 <BrainCircuit className="size-4" />
-                <span className="text-xs font-medium">IA</span>
+                <span className="text-xs font-medium">Orb</span>
               </Button>
               <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
                 {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
