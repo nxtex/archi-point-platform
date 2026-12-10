@@ -570,7 +570,7 @@ export function useDashboard() {
       const days = new Set(monthRows.map((r) => r.date)).size || 1;
       const observedDates = [...new Set(normalized.filter((row) => {
         const age = Math.floor((new Date(today + "T12:00:00").getTime() - new Date(row.date + "T12:00:00").getTime()) / 86400000);
-        return age >= 0 && age < 30;
+        return activeEmployeeIds.has(row.employeeId) && age >= 0 && age < 30;
       }).map((row) => row.date))].sort();
       const employeeRates = activeEmployees.map((employee) => {
         const employeeRows = normalized.filter((row) => row.employeeId === employee.id && observedDates.includes(row.date));
