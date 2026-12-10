@@ -58,6 +58,7 @@ function AttendancePage() {
   const effective = useMemo<PresencePolicy>(() => policy ?? { id: selectedEmployee?.id ?? "", organizationId: org, employeeId: selectedEmployee?.id ?? "", ...DEFAULT_PRESENCE_POLICY, fixedSiteId: null, fixedSiteName: null, updatedAt: "", updatedBy: "" }, [org, policy, selectedEmployee]);
   const current = records.find((record) => record.employeeId === selectedEmployee?.id && record.date === date);
   const leave = selectedEmployee ? isOnApprovedLeave(date, leaves.filter((item) => item.employeeId === selectedEmployee.id)) : null;
+  // Les anciennes absences enregistrées manuellement restent pointables : elles deviennent présentes après validation du pointage.
   const modes = useMemo<PresenceMode[]>(() => [
     ...(effective.workMode === "fixed_site" ? ["site" as const] : []),
     ...(effective.workMode === "mobile" && effective.allowMobileSiteSelection ? ["mobile" as const] : []),
@@ -78,7 +79,7 @@ function AttendancePage() {
       const decision = decidePunch(selectedEmployee, effective, sites, { mode: activeMode, siteId: activeMode === "mobile" ? mobileSite : fixedSite, latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null }, date);
       if (!decision.allowed) { toast.error("Pointage refusé", { description: decision.reason ?? "Action non autorisée." }); return; }
       const now = new Date().toISOString();
-      const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: user.uid, createdByUid: user.uid, date, checkIn: clock(), checkOut: null, mode: activeMode, state: "present", siteId: decision.site?.id ?? null, siteName: decision.site?.name ?? (activeMode === "telework" ? "Télétravail" : ""), latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null, distanceMeters: decision.distanceMeters, geolocationUsed: !!coords, authorization: decision.authorization, refusalReason: null, comment: comment.trim(), createdAt: now, updatedAt: now, updatedBy: user.uid };
+      const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: user.uid, createdByUid: current?.createdByUid ?? user.uid, date, checkIn: clock(), checkOut: null, mode: activeMode, state: "present", siteId: decision.site?.id ?? null, siteName: decision.site?.name ?? (activeMode === "telework" ? "Télétravail" : ""), latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null, accuracy: coords?.accuracy ?? null, distanceMeters: decision.distanceMeters, geolocationUsed: !!coords, authorization: decision.authorization, refusalReason: null, comment: comment.trim(), createdAt: current?.createdAt ?? now, updatedAt: now, updatedBy: user.uid };
       saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && record.checkIn) void notifyLateCheckIn(requireFirebase().db, org, { uid: user.uid, employeeName: `${selectedEmployee.firstName} ${selectedEmployee.lastName}`, checkIn: record.checkIn, date }); } });
     };
     if (activeMode === "site" && !fixedSite) return toast.error("Sélectionnez un chantier ou le Bureau Archimed.");
@@ -174,7 +175,7 @@ function AttendancePage() {
                 </div>
                 {manager && <div className="space-y-2"><Label>Collaborateur</Label><Select value={employeeId} onValueChange={setEmployeeId}><SelectTrigger><SelectValue placeholder="Choisir un collaborateur" /></SelectTrigger><SelectContent>{collaborators.map((item) => <SelectItem key={item.id} value={item.id}>{item.firstName} {item.lastName}</SelectItem>)}</SelectContent></Select></div>}
                 {leave && <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">Cette journée est couverte par un congé approuvé. Aucun pointage ne sera enregistré.</div>}
-                {!current && !leave && modes.length > 0 && (
+                {(!current || current.state === "absent") && !leave && modes.length > 0 && (
                   <>
                     <div data-guide="presence-mode" className="space-y-2">
                       <Label>Mode</Label>
@@ -220,7 +221,7 @@ function AttendancePage() {
                   </>
                 )}
                 {current?.checkIn && !current.checkOut && current.state === "present" && <div className="space-y-4"><div className="rounded-xl border border-border p-4 text-sm">Arrivée <strong>{current.checkIn}</strong>{current.siteName ? ` · ${current.siteName}` : ""}</div><Button size="lg" className="w-full" onClick={punch} disabled={saveRecord.isPending}>Pointer la sortie</Button></div>}
-                {!current && !leave && (activeMode === "site" || activeMode === "mobile") && <div className="rounded-xl border border-border bg-muted/30 p-4">
+                {(!current || current.state === "absent") && !leave && (activeMode === "site" || activeMode === "mobile") && <div className="rounded-xl border border-border bg-muted/30 p-4">
                   <div className="mb-3 flex items-center gap-2"><MapPin className="size-4" /><div><p className="text-sm font-medium">Vérification du lieu</p><p className="text-xs text-muted-foreground">"Votre position GPS sera récupérée et affichée sur la carte au moment du pointage."</p></div></div>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="rounded-lg border border-border bg-background p-3"><p className="text-xs text-muted-foreground">Chantier</p><p className="mt-1 text-sm font-medium">{(activeMode === "mobile" ? mapSites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite))?.name ?? "Non sélectionné"}</p></div>
@@ -229,7 +230,7 @@ function AttendancePage() {
                   </div>
                 </div>}
                 {current?.checkOut && <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm"><strong>Journée clôturée.</strong> {current.checkIn} → {current.checkOut}{current.siteName ? ` · ${current.siteName}` : ""}</div>}
-                {!current && !leave && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
+                {(!current || current.state === "absent") && !leave && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
                 {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark()}>Déclarer un congé</Button></div>}
               </div>
             )}
