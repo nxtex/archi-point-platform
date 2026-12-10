@@ -45,8 +45,8 @@ La file conserve l'ordre des entrées. Un lot peut mélanger les types.
 | `mission` | Projet avec champs de mission/phase | `name`, `location`, `owner`, `manager` |
 | `tache` | Tâche | `title` |
 | `employe` | Employé | `firstName`, `lastName`, `email` |
-| `presence` | Pointage / présence | `employeeId`, `date` |
-| `conge` | Demande de congé | `employeeId`, `startDate`, `endDate` |
+| `presence` | Pointage / présence | `employeeId` ou `employeeName`, `date` |
+| `conge` | Demande de congé | `employeeId` ou `employeeName`, `startDate`, `endDate` |
 | `evenement` | Événement calendrier | `title`, `date` |
 | `document` | Fiche documentaire et métadonnées | `name` |
 
@@ -75,12 +75,12 @@ Le JSON peut créer la fiche et ses métadonnées (`name`, `category`, `linkedTo
 
 1. La version doit être exactement la chaîne `"1.0"`.
 2. Un élément contient `type` et `data`. Un lot contient `type: "archipoint_import"`, `version: "1.0"` et un tableau `items` non vide.
-3. Les champs non reconnus sont ignorés par la normalisation ; ils ne sont pas écrits directement dans Firestore.
+3. Pour un pointage ou un congé, l'employé peut être résolu par son identifiant exact ou par son nom complet exact déjà présent dans ArchiPoint. Les champs non reconnus sont ignorés par la normalisation ; ils ne sont pas écrits directement dans Firestore.
 4. Ne demande pas à l'IA d'inventer des identifiants techniques : `id`, `employeeId`, `projectId`, `assigneeId`, `createdByUid`, `updatedBy`. Laisse-les absents sauf si tu connais les identifiants exacts.
 5. N'invente jamais des budgets, coordonnées GPS, dates, heures de pointage, personnes ou pièces jointes.
 6. L'import utilise les hooks d'enregistrement de l'application et conserve les validations métier, l'historique et l'invalidation des données.
 7. Les éléments sont ajoutés un par un dans l'ordre du JSON. En cas d'erreur, l'import s'arrête sur l'élément concerné ; corrige-le ou annule le lot.
-8. Le JSON ne déclenche ni suppression ni modification d'une fiche existante : il sert à ajouter des éléments.
+8. Le JSON est destiné à créer des éléments. N'inclus pas de champ `id` : un identifiant explicitement fourni peut cibler un document existant selon le comportement d'enregistrement du module.
 9. Paie, calculs de paie, paramètres système, rôles et permissions ne sont pas des types d'import v1.0.
 
 ## Parcours
