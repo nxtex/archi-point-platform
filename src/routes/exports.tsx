@@ -507,6 +507,10 @@ function Page() {
         sections,
       });
       toast.success(`PDF généré · ${sections.length} section(s)`);
+    } catch (error) {
+      console.error("ArchiPoint PDF export failed:", error);
+      const message = error instanceof Error ? error.message : "Erreur inconnue";
+      toast.error("Impossible de générer le PDF", { description: message.slice(0, 180) });
     } finally {
       setBusy(null);
     }
