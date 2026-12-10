@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/dashboard-beta.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -283,5 +284,3 @@
   top: max(1.5rem, calc(env(safe-area-inset-top) + 0.75rem)) !important;
 }
 
-
-@import "./styles/dashboard-beta.css";
