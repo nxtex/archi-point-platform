@@ -753,6 +753,21 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedBy == request.auth.uid;
 
+      // Une absence manuelle historique peut être remplacée par un pointage valide du salarié
+      // le même jour. Les métadonnées de création restent immuables et les contrôles GPS/politique
+      // de selfPunchAllowed restent obligatoires.
+      allow update: if canWriteOps()
+        && sameOrg(resource.data)
+        && resource.data.userId == request.auth.uid
+        && resource.data.state == "absent"
+        && resource.data.checkIn == null
+        && resource.data.checkOut == null
+        && request.resource.data.createdByUid == resource.data.createdByUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && validPresenceRecord()
+        && selfPunchAllowed(id);
+
       // Un utilisateur peut uniquement enregistrer sa sortie (une seule fois).
       allow update: if canWriteOps()
         && sameOrg(resource.data)
