@@ -208,7 +208,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen w-full bg-background">
+    <div className={cn("flex min-h-screen w-full bg-background", pathname === "/" && "dashboard-shell")}>
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 lg:flex",
