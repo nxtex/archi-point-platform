@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -17,7 +17,7 @@ const RED_LIGHT = "#E46B60";
 const PALETTE = [RED, "#B02E26", "#D98277", "#E7D2C6", "#8F8A86"];
 const tooltipStyle = { background: "#111A16", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, color: "#F4F6F4", fontSize: 12 };
 
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`db-card ${className}`}>{children}</section>;
 }
 function Heading({ title, note, action }: { title: string; note?: string; action?: React.ReactNode }) {
