@@ -20,6 +20,7 @@ type Widget = { id: string; label: string; group: GroupId; visible: boolean; ord
 function nodeLabel(node: ReactNode, index: number): string {
   if (!isValidElement(node)) return `Widget ${index + 1}`;
   const props = node.props as Record<string, unknown>;
+  if (typeof props.className === "string" && props.className.includes("surface-panel") && props.className.includes("relative")) return "En-tête et actions";
   const typeName = typeof node.type === "function" ? node.type.name : "";
   if (typeof props.title === "string" && props.title) return props.title;
   if (typeof props.label === "string" && props.label) return props.label;
