@@ -193,7 +193,7 @@ function Dashboard() {
 
 
       {!personal && (
-        <>
+        <div className="space-y-10 xl:space-y-12">
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:max-w-2xl">
             <KpiCard label="Chantiers en cours" value={(sites ?? []).filter((site) => site.status === "active").length} icon={MapPin} loading={!sites} />
             <KpiCard label="Avancement global" value={globalProjectProgress + "%"} icon={Activity} loading={!projects} />
@@ -262,7 +262,7 @@ function Dashboard() {
           <Panel title="Carte des présences" description={gpsToday.length ? "Positions GPS enregistrées lors des pointages d'aujourd'hui." : "Aucun pointage GPS aujourd'hui : affichage des localisations de chantiers à titre de repère."} actions={<Button asChild variant="ghost" size="sm"><Link to="/presences">Gérer les présences ↗</Link></Button>} bodyClassName="p-0 overflow-hidden rounded-b-xl">
             {!mapReady || (!attendance && !sites) ? <Skeleton className="h-[360px] w-full" /> : mapPoints.length === 0 ? <div className="p-8"><EmptyState icon={MapPin} title="Aucune position disponible" description="Les positions GPS apparaîtront après les premiers pointages géolocalisés." /></div> : <Suspense fallback={<Skeleton className="h-[360px] w-full" />}><PointsMap points={mapPoints} height={360} /></Suspense>}
           </Panel>
-        </>
+        </div>
       )}
 
       <section className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
