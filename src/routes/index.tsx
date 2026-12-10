@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -126,7 +127,7 @@ function Dashboard() {
     });
 
   return (
-    <div className="space-y-6">
+    <DashboardLayout>
       <section className="surface-panel relative overflow-hidden">
         <img
           src={ARCHI_IMAGES.plans}
@@ -510,6 +511,6 @@ function Dashboard() {
           <QuickLink to="/presences" label="Mes présences" hint="Pointages et heures" />
         )}
       </section>
-    </div>
+    </DashboardLayout>
   );
 }
