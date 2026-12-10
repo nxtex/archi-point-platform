@@ -32,6 +32,8 @@ function AttendancePage() {
   const { data: employees = [], isLoading: loadingEmployees } = useEmployees();
   const { data: sites = [] } = useSites();
   const collaborators = useMemo(() => employees.filter((item) => (item as { role?: string }).role !== EXCLUDED_ROLE), [employees]);
+  // Seuls les collaborateurs non inactifs entrent dans le calcul quotidien.
+  // Sans pointage PRESENT pour la date, le statut quotidien est ABSENT.
   const [employeeId, setEmployeeId] = useState(user?.employeeId ?? "");
   const [mode, setMode] = useState<PresenceMode>("site");
   const [mobileSite, setMobileSite] = useState("");
@@ -113,7 +115,10 @@ function AttendancePage() {
   const openPolicyEditor = (id: string) => { const employee = collaborators.find((item) => item.id === id); if (!employee) return; setEmployeeId(id); const employeePolicy = policies.find((item) => item.employeeId === id); setDraft(employeePolicy ?? { id, organizationId: org, employeeId: id, ...DEFAULT_PRESENCE_POLICY, updatedAt: "", updatedBy: "" }); };
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const saveDraft = () => { if (!draft || !user) return; savePolicy.mutate({ ...draft, fixedSiteId: null, fixedSiteName: null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
-  const stats = { present: records.filter((record) => record.date === date && record.state === "present").length, absent: records.filter((record) => record.date === date && record.state === "absent").length, leave: records.filter((record) => record.date === date && record.state === "leave").length, refused: records.filter((record) => record.date === date && record.state === "refused").length };
+  const dailyCollaborators = collaborators.filter((employee) => employee.status !== "inactive");
+  const presentEmployeeIds = new Set(records.filter((record) => record.date === date && record.state === "present").map((record) => record.employeeId));
+  const presentCount = dailyCollaborators.filter((employee) => presentEmployeeIds.has(employee.id)).length;
+  const stats = { present: presentCount, absent: Math.max(0, dailyCollaborators.length - presentCount) };
   const mapSites = withOffice(sites);
   const mapPoints = mapSites.filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng)).map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng, radius: PUNCH_RADIUS_METERS }));
   const activeSite = activeMode === "mobile" ? mapSites.find((site) => site.id === mobileSite) : fixedSiteOptions.find((site) => site.id === fixedSite);
@@ -155,7 +160,7 @@ function AttendancePage() {
         </div> : <div className="flex h-[420px] items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 text-sm text-muted-foreground">Aucun chantier avec coordonnées GPS.</div>}
       </Panel>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><KpiCard label="Présences aujourd'hui" value={stats.present} icon={CheckCircle2} loading={loadingRecords} /><KpiCard label="Absences" value={stats.absent} icon={CircleSlash2} loading={loadingRecords} /><KpiCard label="Congés" value={stats.leave} icon={ShieldCheck} loading={loadingRecords} /><KpiCard label="Refus" value={stats.refused} icon={AlertTriangle} loading={loadingRecords} /></div>
+      <div className="grid gap-4 sm:grid-cols-2"><KpiCard label="Présents aujourd'hui" value={stats.present} icon={CheckCircle2} loading={loadingRecords || loadingEmployees} /><KpiCard label="Absents aujourd'hui" value={stats.absent} icon={CircleSlash2} loading={loadingRecords || loadingEmployees} /></div>
 
       <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
         <div>
@@ -164,6 +169,9 @@ function AttendancePage() {
               <p className="text-sm text-muted-foreground">Sélectionnez un collaborateur dans la liste ci-dessus.</p>
             ) : (
               <div className="space-y-5">
+                <div className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${current?.state === "present" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
+                  {current?.state === "present" ? "Présent · pointage effectué" : "Absent · en attente du pointage"}
+                </div>
                 {manager && <div className="space-y-2"><Label>Collaborateur</Label><Select value={employeeId} onValueChange={setEmployeeId}><SelectTrigger><SelectValue placeholder="Choisir un collaborateur" /></SelectTrigger><SelectContent>{collaborators.map((item) => <SelectItem key={item.id} value={item.id}>{item.firstName} {item.lastName}</SelectItem>)}</SelectContent></Select></div>}
                 {leave && <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">Cette journée est couverte par un congé approuvé. Aucun pointage ne sera enregistré.</div>}
                 {!current && !leave && modes.length > 0 && (
@@ -222,7 +230,7 @@ function AttendancePage() {
                 </div>}
                 {current?.checkOut && <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm"><strong>Journée clôturée.</strong> {current.checkIn} → {current.checkOut}{current.siteName ? ` · ${current.siteName}` : ""}</div>}
                 {!current && !leave && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
-                {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark("absent")}>Déclarer une absence</Button><Button variant="outline" onClick={() => void mark("leave")}>Déclarer un congé</Button></div>}
+                {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark("leave")}>Déclarer un congé</Button></div>}
               </div>
             )}
           </Panel>
@@ -240,7 +248,7 @@ function AttendancePage() {
       </div>
     </div>}
 
-    {!excludedFromPunch && <Panel title="Historique des présences" description="Données réelles disponibles pour votre périmètre.">{loadingRecords ? <TableSkeleton rows={8} cols={7} /> : records.length === 0 ? <div className="p-2 text-sm text-muted-foreground">Aucun historique disponible.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="px-4 py-3">Date</th><th className="px-4 py-3">Collaborateur</th><th className="px-4 py-3">État</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Mode</th><th className="px-4 py-3">Lieu</th></tr></thead><tbody className="divide-y divide-border">{records.slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0,100).map((record) => { const item = employees.find((e) => e.id === record.employeeId); return <tr key={record.id}><td className="px-4 py-3">{new Date(record.date).toLocaleDateString("fr-FR")}</td><td className="px-4 py-3">{item ? `${item.firstName} ${item.lastName}` : "—"}</td><td className="px-4 py-3">{record.state === "present" ? "Présent" : record.state === "leave" ? "Congé" : record.state === "absent" ? "Absent" : "Refusé"}</td><td className="px-4 py-3">{record.checkIn ?? "—"}</td><td className="px-4 py-3">{record.checkOut ?? "—"}</td><td className="px-4 py-3">{record.mode}</td><td className="px-4 py-3">{record.siteName || "—"}</td></tr>; })}</tbody></table></div>}</Panel>}
+    {!excludedFromPunch && <Panel title="Historique des présences" description="Données réelles disponibles pour votre périmètre.">{loadingRecords ? <TableSkeleton rows={8} cols={7} /> : records.length === 0 ? <div className="p-2 text-sm text-muted-foreground">Aucun historique disponible.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="px-4 py-3">Date</th><th className="px-4 py-3">Collaborateur</th><th className="px-4 py-3">État</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Mode</th><th className="px-4 py-3">Lieu</th></tr></thead><tbody className="divide-y divide-border">{records.slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0,100).map((record) => { const item = employees.find((e) => e.id === record.employeeId); return <tr key={record.id}><td className="px-4 py-3">{new Date(record.date).toLocaleDateString("fr-FR")}</td><td className="px-4 py-3">{item ? `${item.firstName} ${item.lastName}` : "—"}</td><td className="px-4 py-3">{record.state === "present" ? "Présent" : "Absent"}</td><td className="px-4 py-3">{record.checkIn ?? "—"}</td><td className="px-4 py-3">{record.checkOut ?? "—"}</td><td className="px-4 py-3">{record.mode}</td><td className="px-4 py-3">{record.siteName || "—"}</td></tr>; })}</tbody></table></div>}</Panel>}
     <Panel title="Historique RH"><ChangeTimeline scope="rh" limit={8} emptyHint="Aucune modification RH à afficher." /></Panel>
 
     <Dialog
