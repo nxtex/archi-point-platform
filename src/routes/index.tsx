@@ -171,21 +171,21 @@ function Dashboard() {
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 sm:gap-5 xl:grid-cols-4">
         <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
         <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
         <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
         <KpiCard label={personal ? "Mes absences justifiées" : "Présences justifiées"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
         <KpiCard label="Employés actifs" value={metrics?.activeEmployees ?? 0} icon={Users} loading={isLoading} />
         <KpiCard label="Chantiers actifs" value={metrics?.activeSites ?? 0} icon={Building2} loading={isLoading} />
         <KpiCard label="Projets en cours" value={metrics?.activeProjects ?? 0} icon={FolderKanban} loading={isLoading} />
         <KpiCard label="Tâches ouvertes" value={metrics?.openTasks ?? 0} icon={ListChecks} loading={isLoading} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5">
         <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
         <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} />
@@ -194,11 +194,7 @@ function Dashboard() {
 
       {!personal && (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            <KpiCard label="Projets actifs" value={metrics?.activeProjects ?? 0} icon={FolderKanban} loading={isLoading} />
-            <KpiCard label="Sites suivis" value={metrics?.activeSites ?? 0} icon={Building2} loading={isLoading} />
-            <KpiCard label="Présents aujourd'hui" value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
-            <KpiCard label="Absents aujourd'hui" value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:max-w-2xl">
             <KpiCard label="Chantiers en cours" value={(sites ?? []).filter((site) => site.status === "active").length} icon={MapPin} loading={!sites} />
             <KpiCard label="Avancement global" value={globalProjectProgress + "%"} icon={Activity} loading={!projects} />
           </section>
