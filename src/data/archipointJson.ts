@@ -62,7 +62,7 @@ export const ARCHIPOINT_JSON_FIELDS = {
     "phone", "photo", "hiredAt", "status", "site", "monthHours", "yearHours",
     "attendanceRate", "lateCount", "absenceCount", "justifiedCount", "contract",
   ],
-  presence: ["id", "employeeId", "date", "checkIn", "checkOut", "hours", "status", "site", "comment"],
+  presence: ["id", "employeeId", "employeeName", "date", "checkIn", "checkOut", "hours", "status", "site", "comment"],
   conge: [
     "id", "employeeId", "employeeName", "department", "type", "startDate", "endDate",
     "days", "reason", "status", "createdAt", "decidedBy", "decidedAt", "decisionNote",
