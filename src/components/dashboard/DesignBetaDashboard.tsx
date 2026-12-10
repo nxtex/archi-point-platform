@@ -1,19 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, type ReactNode } from "react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart,
+  Bar, BarChart, CartesianGrid, Cell, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  Activity, ArrowUpRight, Bell, Building2, CalendarDays, CheckCircle2,
-  Clock3, FolderKanban, MapPin, Search, ShieldCheck, Users, UserMinus,
-  HardHat, Layers3, Timer, ListChecks,
+  Activity, ArrowUpRight, Bell, Building2, CalendarDays, Clock3,
+  MapPin, Users, UserMinus, HardHat, Layers3, ListChecks,
 } from "lucide-react";
 import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects, useSites, useTasks } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 
 const RED = "#D0392E";
-const RED_LIGHT = "#E46B60";
 const PALETTE = [RED, "#B02E26", "#D98277", "#E7D2C6", "#8F8A86"];
 const tooltipStyle = { background: "#111A16", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, color: "#F4F6F4", fontSize: 12 };
 
