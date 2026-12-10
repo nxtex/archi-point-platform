@@ -100,7 +100,7 @@ function AttendancePage() {
       .finally(() => setLocating(false));
   };
 
-  const mark = async () => {
+  const mark = async (state: "absent" | "leave") => {
     if (!manager || !selectedEmployee || !user) return;
     let targetUid: string | null = null;
     try {
@@ -109,9 +109,9 @@ function AttendancePage() {
       return toast.error("Impossible de retrouver le compte de cet employé. Veuillez réessayer.");
     }
     if (!targetUid) return toast.error("Aucun compte utilisateur n'est lié à cet employé.");
-    const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: user.uid, date, checkIn: null, checkOut: null, mode: "site", state: "leave", siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || "Congé enregistré par le responsable.", createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid };
+    const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: user.uid, date, checkIn: null, checkOut: null, mode: "site", state, siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || (state === "absent" ? "Absence enregistrée par le responsable." : "Congé enregistré par le responsable."), createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid };
     const targetUserId = targetUid;
-    saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && targetUserId !== user.uid) void notifyEmployee(requireFirebase().db, org, user.uid, selectedEmployee.id, targetUserId, { type: "conge", severity: "info", title: "Congé enregistré", detail: `Un congé a été enregistré pour le ${date}.`, entityType: "attendances", entityId: record.id }); } });
+    saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && targetUserId !== user.uid) void notifyEmployee(requireFirebase().db, org, user.uid, selectedEmployee.id, targetUserId, { type: state === "absent" ? "absence" : "conge", severity: state === "absent" ? "warning" : "info", title: state === "absent" ? "Absence enregistrée" : "Congé enregistré", detail: state === "absent" ? `Une absence a été enregistrée pour le ${date}.` : `Un congé a été enregistré pour le ${date}.`, entityType: "attendances", entityId: record.id }); } });
   };
 
   const editPolicy = () => { if (!selectedEmployee) return; setDraft({ ...effective }); };
@@ -119,7 +119,7 @@ function AttendancePage() {
   const [draft, setDraft] = useState<PresencePolicy | null>(null);
   const saveDraft = () => { if (!draft || !user) return; savePolicy.mutate({ ...draft, fixedSiteId: null, fixedSiteName: null, updatedAt: new Date().toISOString(), updatedBy: user.uid }); setDraft(null); };
   const dailyCollaborators = collaborators.filter((employee) => employee.status !== "inactive");
-  const presentEmployeeIds = new Set(records.filter((record) => record.date === date && record.state === "present" && typeof record.checkIn === "string" && record.checkIn.length > 0).map((record) => record.employeeId));
+  const presentEmployeeIds = new Set(records.filter((record) => record.date === date && typeof record.checkIn === "string" && record.checkIn.length > 0 && !["absent", "refused", "leave"].includes(record.state)).map((record) => record.employeeId));
   const presentCount = dailyCollaborators.filter((employee) => presentEmployeeIds.has(employee.id)).length;
   const stats = { present: presentCount, absent: Math.max(0, dailyCollaborators.length - presentCount) };
   const mapSites = withOffice(sites);
@@ -233,7 +233,7 @@ function AttendancePage() {
                 </div>}
                 {current?.checkOut && <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm"><strong>Journée clôturée.</strong> {current.checkIn} → {current.checkOut}{current.siteName ? ` · ${current.siteName}` : ""}</div>}
                 {canStartPunch && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
-                {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark()}>Déclarer un congé</Button></div>}
+                {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark("absent")}>Déclarer une absence</Button><Button variant="outline" onClick={() => void mark("leave")}>Déclarer un congé</Button></div>}
               </div>
             )}
           </Panel>
