@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, CircleSlash2, MapPin, Settings2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CircleSlash2, MapPin, Settings2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { KpiCard, PageHeader, Panel, TableSkeleton } from "@/components/kit";
@@ -97,7 +97,7 @@ function AttendancePage() {
       .finally(() => setLocating(false));
   };
 
-  const mark = async (state: "absent" | "leave") => {
+  const mark = async () => {
     if (!manager || !selectedEmployee || !user) return;
     let targetUid: string | null = null;
     try {
@@ -106,9 +106,9 @@ function AttendancePage() {
       return toast.error("Impossible de retrouver le compte de cet employé. Veuillez réessayer.");
     }
     if (!targetUid) return toast.error("Aucun compte utilisateur n'est lié à cet employé.");
-    const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: user.uid, date, checkIn: null, checkOut: null, mode: "site", state, siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || (state === "leave" ? "Congé enregistré par le responsable." : "Absence enregistrée par le responsable."), createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid };
+    const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: user.uid, date, checkIn: null, checkOut: null, mode: "site", state: "leave", siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || "Congé enregistré par le responsable.", createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid };
     const targetUserId = targetUid;
-    saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && targetUserId !== user.uid) void notifyEmployee(requireFirebase().db, org, user.uid, selectedEmployee.id, targetUserId, state === "absent" ? { type: "absence", severity: "warning", title: "Absence enregistrée", detail: `Une absence a été enregistrée pour le ${date}.`, entityType: "attendances", entityId: record.id } : { type: "conge", severity: "info", title: "Congé enregistré", detail: `Un congé a été enregistré pour le ${date}.`, entityType: "attendances", entityId: record.id }); } });
+    saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && targetUserId !== user.uid) void notifyEmployee(requireFirebase().db, org, user.uid, selectedEmployee.id, targetUserId, { type: "conge", severity: "info", title: "Congé enregistré", detail: `Un congé a été enregistré pour le ${date}.`, entityType: "attendances", entityId: record.id }); } });
   };
 
   const editPolicy = () => { if (!selectedEmployee) return; setDraft({ ...effective }); };
@@ -230,7 +230,7 @@ function AttendancePage() {
                 </div>}
                 {current?.checkOut && <div className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm"><strong>Journée clôturée.</strong> {current.checkIn} → {current.checkOut}{current.siteName ? ` · ${current.siteName}` : ""}</div>}
                 {!current && !leave && modes.length === 0 && <div className="rounded-xl border border-border bg-surface p-4 text-sm">Aucun mode de pointage n'est actuellement autorisé pour ce collaborateur.</div>}
-                {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark("leave")}>Déclarer un congé</Button></div>}
+                {manager && <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button variant="outline" onClick={() => void mark()}>Déclarer un congé</Button></div>}
               </div>
             )}
           </Panel>
