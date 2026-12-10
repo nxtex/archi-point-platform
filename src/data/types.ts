@@ -44,6 +44,10 @@ export interface AttendanceRecord {
   hours: number;
   status: AttendanceStatus;
   site: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracy?: number | null;
+  geolocationUsed?: boolean;
   comment?: string | undefined;
 }
 
