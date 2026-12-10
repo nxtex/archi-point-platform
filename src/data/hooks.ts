@@ -588,6 +588,7 @@ export function useDashboard() {
         const slice = normalized.filter((r) => r.date <= key);
         return { label: `S-${8 - i}`, heures: Math.round(slice.slice(-Math.max(scopedEmployees.length, 1) * 5).reduce((s, r) => s + r.hours, 0)), presents: slice.slice(-Math.max(scopedEmployees.length, 1) * 5).filter((r) => r.status === "present").length };
       });
+      const recentRows = normalized.filter((row) => observedDates.includes(row.date));
       const departments = [...new Set(scopedEmployees.map((e) => e.department))];
       const byDepartment = departments.map((name) => {
         const list = activeEmployees.filter((employee) => employee.department === name);
@@ -596,7 +597,6 @@ export function useDashboard() {
         const expectedSlots = list.length * observedDates.length;
         return { name, taux: expectedSlots ? Math.round((presentSlots / expectedSlots) * 100) : 0 };
       });
-      const recentRows = normalized.filter((row) => observedDates.includes(row.date));
       const recentPunched = recentRows.filter(hasCheckIn).length;
       const recentJustified = recentRows.filter((row) => row.status === "justified").length;
       const recentLate = recentRows.filter((row) => row.status === "late" && hasCheckIn(row)).length;
