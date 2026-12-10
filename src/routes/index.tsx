@@ -87,7 +87,17 @@ function Dashboard() {
   const greeting = useMemo(() => greetingFor(), []);
 
   const latest = (attendance ?? []).slice(0, 6);
-  const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
+  // Ne pas afficher les taux préremplis des fiches employés : le classement
+  // repose uniquement sur les pointages réellement observés sur la période.
+  const top = (metrics?.employeeRates ?? [])
+    .filter((entry) => entry.rate !== null)
+    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))
+    .slice(0, 5)
+    .map((entry) => {
+      const employee = (employees ?? []).find((item) => item.id === entry.employeeId);
+      return employee ? { ...employee, attendanceRate: entry.rate ?? 0, presentDays: entry.presentDays, observedDays: entry.observedDays } : null;
+    })
+    .filter((employee): employee is NonNullable<typeof employee> => employee !== null);
 
   return (
     <DashboardLayout>
@@ -323,6 +333,8 @@ function Dashboard() {
         <Panel title="Top employés" description="Taux de présence">
           {!employees ? (
             <TableSkeleton rows={5} cols={2} />
+          ) : top.length === 0 ? (
+            <EmptyState icon={Users} title="Pas encore de données" description="Le classement apparaîtra après les premiers pointages réels." />
           ) : (
             <ol className="space-y-4">
               {top.map((e, i) => (
@@ -341,6 +353,7 @@ function Dashboard() {
                       {e.firstName} {e.lastName}
                     </Link>
                     <Progress value={e.attendanceRate} className="mt-1.5" />
+                    <p className="mt-0.5 text-[0.68rem] text-muted-foreground">{e.presentDays}/{e.observedDays} jours pointés</p>
                   </div>
                   <span className="shrink-0 text-xs tabular-nums">{e.attendanceRate} %</span>
                 </li>
