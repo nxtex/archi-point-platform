@@ -759,7 +759,7 @@ service cloud.firestore {
       allow update: if canWriteOps()
         && sameOrg(resource.data)
         && resource.data.userId == request.auth.uid
-        && resource.data.state == "absent"
+        && resource.data.state == 'absent'
         && resource.data.checkIn == null
         && resource.data.checkOut == null
         && request.resource.data.createdByUid == resource.data.createdByUid
