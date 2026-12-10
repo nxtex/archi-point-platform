@@ -61,8 +61,8 @@ CHAMPS ET VALEURS
 - Projet et mission : name, location, owner et manager obligatoires ; status = cadrage/conception/exécution/livré ; mission = A/B ; priority = basse/normale/haute/critique.
 - Tâche : title obligatoire ; column = todo/doing/review/done ; priority = basse/normale/haute/critique.
 - Employé : firstName, lastName et email obligatoires ; department = Technique/Administration/Conception/Chantier/BIM/Urbanisme ; contract = CDI/CDD/Freelance ; status = active/leave/inactive.
-- Présence : employeeId et date obligatoires ; status = present/absent/late/justified.
-- Congé : employeeId, startDate et endDate obligatoires ; type = Congé annuel/Maladie/Sans solde/Récupération/Événement familial ; status = en attente/approuvé/refusé/annulé.
+- Présence : employeeId (identifiant exact) ou employeeName (nom exact d'un employé existant) et date obligatoires ; status = present/absent/late/justified.
+- Congé : employeeId ou employeeName (nom exact d'un employé existant), startDate et endDate obligatoires ; type = Congé annuel/Maladie/Sans solde/Récupération/Événement familial ; status = en attente/approuvé/refusé/annulé.
 - Événement : title et date obligatoires ; kind = pointage/congé/échéance/réunion ; visibility = public/private/selected.
 - Document : name obligatoire ; category = Contrat/Justificatif/Plan/Rapport/Administratif.
 - Dates au format YYYY-MM-DD. progress est un pourcentage de 0 à 100. missionRate et globalRate acceptent un taux de 0 à 1 ou un pourcentage explicite.
