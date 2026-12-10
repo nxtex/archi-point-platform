@@ -218,11 +218,13 @@ function normalizeEmployee(data: Record<string, unknown>): Employee {
 function normalizeAttendance(data: Record<string, unknown>): AttendanceRecord {
   const checkIn = typeof data.checkIn === "string" ? data.checkIn : null;
   const checkOut = typeof data.checkOut === "string" ? data.checkOut : null;
+  const employeeId = stringValue(data, "employeeId");
+  const date = stringValue(data, "date");
   const rawStatus = stringValue(data, "status", "present");
   return {
-    id: stringValue(data, "id") || newId("att"),
-    employeeId: stringValue(data, "employeeId"),
-    date: stringValue(data, "date"),
+    id: stringValue(data, "id") || `${employeeId}_${date}`,
+    employeeId,
+    date,
     checkIn,
     checkOut,
     hours: numberValue(data, "hours"),
