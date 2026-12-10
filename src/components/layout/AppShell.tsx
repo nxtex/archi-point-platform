@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
+  BrainCircuit,
   CalendarDays,
   Construction,
   CalendarOff,
@@ -30,6 +31,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import ArchiAI from "@/components/ai/ArchiAI";
+import { ArchiSiteResults } from "@/components/ai/ArchiSiteResults";
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
@@ -175,6 +178,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [archiAiOpen, setArchiAiOpen] = useState(false);
   const [constructionModule, setConstructionModule] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const { theme, toggle } = useTheme();
@@ -198,13 +202,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+      const key = e.key.toLowerCase();
+      const modifier = e.metaKey || e.ctrlKey;
+      const aiShortcut = (e.code === "Space" || e.key === " ") && e.shiftKey && modifier && !e.altKey;
+      if (aiShortcut) {
         e.preventDefault();
-        setPaletteOpen((v) => !v);
+        e.stopPropagation();
+        setPaletteOpen(false);
+        setArchiAiOpen((open) => !open);
+        return;
       }
+      if (modifier && !e.shiftKey && key === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
+      if (key === "escape") setArchiAiOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, []);
 
   return (
@@ -312,6 +328,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Search className="size-5" />
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => { setPaletteOpen(false); setArchiAiOpen(true); }}
+                className="h-9 gap-1.5 border-primary/20 bg-primary/[0.04] px-2.5 text-primary hover:bg-primary/10 hover:text-primary"
+                aria-label="Ouvrir Archi IA"
+                title="Archi IA — Ctrl + Shift + Espace"
+              >
+                <BrainCircuit className="size-4" />
+                <span className="text-xs font-medium">IA</span>
+              </Button>
               <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
                 {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
               </Button>
@@ -381,6 +408,23 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
       <GlobalJsonImport />
+
+      {archiAiOpen && (
+        <ArchiAI
+          minThinkMs={2200}
+          onClose={() => setArchiAiOpen(false)}
+          onSubmit={(question) =>
+            "Recherche ArchiPoint : " + question.trim() + ". Résultats préparés à partir des données disponibles."
+          }
+          renderAnswer={(question) => <ArchiSiteResults question={question} />}
+          demoQuestions={[
+            "DEMO: Qui est présent au chantier d’Oran ?",
+            "DEMO: Quelles tâches sont en retard à Oran ?",
+            "DEMO: Quelles tâches restent à terminer à Oran ?",
+            "DEMO: Compare la présence et les tâches ouvertes à Alger.",
+          ]}
+        />
+      )}
 
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <CommandInput placeholder="Naviguer vers…" />
