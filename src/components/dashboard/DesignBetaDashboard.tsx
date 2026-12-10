@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, type ReactNode } from "react";
+import { greetingFor } from "@/lib/greeting";
+import AttendanceMap, { type AttendanceMapPoint } from "@/components/map/AttendanceMap";
 import {
   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -21,8 +23,8 @@ function Card({ children, className = "" }: { children: ReactNode; className?: s
 function Heading({ title, note, action }: { title: string; note?: string; action?: React.ReactNode }) {
   return <div className="db-card-heading"><div><h2>{title}</h2>{note && <p>{note}</p>}</div>{action}</div>;
 }
-function Metric({ label, value, icon: Icon, hint }: { label: string; value: React.ReactNode; icon: typeof Layers3; hint: string }) {
-  return <Card className="db-metric"><span className="db-metric-icon"><Icon size={22}/></span><div className="db-metric-copy"><span>{label}</span><strong>{value}</strong><small>{hint}</small></div></Card>;
+function Metric({ label, value, icon: Icon, hint, href }: { label: string; value: React.ReactNode; icon: typeof Layers3; hint: string; href: string }) {
+  return <Link to={href as never} className="db-metric-link" aria-label={`${label} : ${value}`}><Card className="db-metric"><span className="db-metric-icon"><Icon size={22}/></span><div className="db-metric-copy"><span>{label}</span><strong>{value}</strong><small>{hint}</small></div><ArrowUpRight className="db-metric-arrow" size={15}/></Card></Link>;
 }
 function Empty({ children }: { children: React.ReactNode }) {
   return <div className="db-empty">{children}</div>;
@@ -43,6 +45,14 @@ export function DesignBetaDashboard() {
 
   const activeProjects = projects.filter((project) => project.status !== "livré");
   const activeSites = sites.filter((site) => site.status === "active");
+  const greeting = useMemo(() => greetingFor(), []);
+  const dateKey = new Date().toLocaleDateString("en-CA");
+  const todayAttendance = attendance.filter((row) => row.date === dateKey);
+  const mapPoints: AttendanceMapPoint[] = todayAttendance.flatMap((row) => {
+    if ((row.status !== "present" && row.status !== "late") || !Number.isFinite(row.latitude) || !Number.isFinite(row.longitude) || !row.geolocationUsed) return [];
+    const employee = employees.find((entry) => entry.id === row.employeeId);
+    return [{ id: row.id, name: employee ? `${employee.firstName} ${employee.lastName}` : row.employeeId, site: row.site || "Site non renseigné", status: row.status, checkIn: row.checkIn, lat: row.latitude!, lng: row.longitude!, accuracy: row.accuracy ?? null }];
+  });
   const globalProgress = activeProjects.length
     ? Math.round(activeProjects.reduce((total, project) => total + (Number.isFinite(project.progress) ? project.progress : 0), 0) / activeProjects.length)
     : null;
@@ -71,25 +81,21 @@ export function DesignBetaDashboard() {
 
       <header className="db-hero">
         <div className="db-hero-content">
-          <span className="db-eyebrow">SUIVI DES SITES ET DES PROJETS</span>
-          <h2>Vos projets,<br/><em>en temps réel.</em></h2>
-          <p>Présence terrain, avancement, performance et coordination — sur une seule plateforme.</p>
-          <div className="db-hero-meta"><span><span className="db-live-dot"/> Données synchronisées</span><span>Bienvenue, {firstName}</span></div>
+          <span className="db-eyebrow">PILOTAGE · {today}</span>
+          <h2>{greeting.hello}{firstName ? ` ${firstName}` : ""}.</h2>
+          <p>{greeting.note} {personal ? "Votre espace réunit vos pointages, vos heures et votre activité." : "Vue consolidée des présences, des projets et des chantiers Archimed."}</p>
+          <div className="db-hero-actions">{canSee("imports") && <Link to="/imports">Importer des données <ArrowUpRight size={14}/></Link>}<Link to={canSee("rapports") ? "/rapports" : "/pointeuse"}>{canSee("rapports") ? "Rapport du mois" : "Pointer maintenant"} <ArrowUpRight size={14}/></Link></div>
         </div>
-        <div className="db-hero-art" aria-hidden="true">
-          <div className="db-blueprint-grid"/><div className="db-blueprint-ring ring-one"/><div className="db-blueprint-ring ring-two"/>
-          <div className="db-blueprint-building"><span/><span/><span/><span/><span/><span/></div>
-          <div className="db-hero-stamp">ARCHIPOINT<br/><b>STUDIO / 01</b></div>
-        </div>
+        <div className="db-hero-art" aria-hidden="true"><div className="db-blueprint-grid"/><div className="db-blueprint-ring ring-one"/><div className="db-blueprint-ring ring-two"/><div className="db-blueprint-building"><span/><span/><span/><span/><span/><span/></div></div>
       </header>
 
       <div className="db-metrics-grid">
-        <Metric label="Projets actifs" value={isLoading ? "…" : canProjects ? activeProjects.length : metrics?.activeProjects ?? 0} icon={Layers3} hint="Projets non livrés"/>
-        <Metric label="Sites suivis" value={isLoading ? "…" : canSites ? sites.length : metrics?.activeSites ?? 0} icon={MapPin} hint="Sites enregistrés"/>
-        <Metric label={personal ? "Ma présence aujourd'hui" : "Présents aujourd'hui"} value={isLoading ? "…" : metrics?.present ?? 0} icon={Users} hint="Pointages enregistrés"/>
-        <Metric label={personal ? "Mes absences" : "Absents aujourd'hui"} value={isLoading ? "…" : metrics?.absent ?? 0} icon={UserMinus} hint="Calculé depuis l'effectif actif"/>
-        <Metric label="Chantiers en cours" value={isLoading ? "…" : metrics?.activeSites ?? 0} icon={HardHat} hint="Sites au statut actif"/>
-        <Metric label="Avancement global" value={isLoading ? "…" : globalProgress === null ? "—" : globalProgress + "%"} icon={Activity} hint="Moyenne des projets actifs"/>
+        <Metric label="Projets actifs" value={isLoading ? "…" : canProjects ? activeProjects.length : metrics?.activeProjects ?? 0} icon={Layers3} hint="Projets non livrés · ouvrir les projets" href="/projets"/>
+        <Metric label="Sites suivis" value={isLoading ? "…" : canSites ? sites.length : metrics?.activeSites ?? 0} icon={MapPin} hint="Sites enregistrés · ouvrir les chantiers" href="/chantiers"/>
+        <Metric label={personal ? "Ma présence aujourd'hui" : "Présents aujourd'hui"} value={isLoading ? "…" : metrics?.present ?? 0} icon={Users} hint="Pointages du jour · voir les présences" href="/presences"/>
+        <Metric label={personal ? "Mes absences" : "Absents aujourd'hui"} value={isLoading ? "…" : metrics?.absent ?? 0} icon={UserMinus} hint="Absences enregistrées · gérer les présences" href="/presences"/>
+        <Metric label="Chantiers en cours" value={isLoading ? "…" : activeSites.length} icon={HardHat} hint="Sites au statut actif · ouvrir les chantiers" href="/chantiers"/>
+        <Metric label="Avancement global" value={isLoading ? "…" : globalProgress === null ? "—" : globalProgress + "%"} icon={Activity} hint="Moyenne des projets actifs · voir les projets" href="/projets"/>
       </div>
 
       <div className="db-row-main">
@@ -130,6 +136,7 @@ export function DesignBetaDashboard() {
           <div className="db-follow-links"><Link to="/taches">Ouvrir les tâches <ArrowUpRight size={13}/></Link><Link to="/notifications">Centre de notifications <ArrowUpRight size={13}/></Link></div>
         </Card>
       </div>
+      <div className="db-map-row"><Card className="db-map-card"><Heading title="Carte des présences" note="Positions GPS associées aux pointages du jour — pas de suivi continu." action={<Link className="db-text-link" to="/presences">Gérer les présences <ArrowUpRight size={14}/></Link>}/><div className="db-map-summary"><span><i className="db-dot green"/> {mapPoints.length} position{mapPoints.length > 1 ? "s" : ""} GPS enregistrée{mapPoints.length > 1 ? "s" : ""} aujourd’hui</span><span>Les personnes sans GPS ne sont pas placées sur la carte.</span></div><AttendanceMap points={mapPoints} sites={activeSites.map((site) => ({ id: site.id, name: site.name, city: site.city, lat: site.lat, lng: site.lng }))}/></Card></div>
       <footer className="db-footnote">ARCHIPOINT · ARCHIMED <span>Tableau de bord connecté aux données de l’organisation</span></footer>
     </div>
   );
