@@ -450,10 +450,10 @@ export function GlobalJsonImport() {
   }
 
   return (
-    <div className="fixed inset-0 z-[80] pointer-events-none">
-      <div className="absolute inset-x-0 top-0 flex justify-center p-4">
-        <div className="pointer-events-auto w-full max-w-xl rounded-2xl border border-border bg-card/95 p-5 shadow-2xl backdrop-blur-xl">
-          <div className="flex items-start gap-3">
+    <div className="fixed inset-0 z-[80] pointer-events-none bg-black/35 backdrop-blur-sm">
+      <div className="absolute inset-0 flex items-center justify-center overflow-y-auto p-3 sm:p-6">
+        <div className="pointer-events-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
+          <div className="flex items-start gap-4 border-b border-border px-5 py-5 sm:px-7 sm:py-6">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileJson className="size-5" /></div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Import JSON ArchiPoint</p>
@@ -462,34 +462,34 @@ export function GlobalJsonImport() {
             </div>
             <Button variant="ghost" size="icon" onClick={() => setState(null)} aria-label="Fermer"><X className="size-4" /></Button>
           </div>
-          <div className="mt-5 max-h-[45vh] overflow-y-auto rounded-xl border border-border bg-background/70 p-3">
-            <div className="mb-3 text-xs text-muted-foreground">Modifie directement les champs ci-dessous. Les changements seront enregistrés avec le bouton Ajouter.</div>
-            <div className="grid gap-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+            <div className="mb-5 rounded-xl bg-muted/50 px-4 py-3 text-sm leading-relaxed text-muted-foreground">Modifie les informations directement ici. Rien ne sera enregistré avant ton clic sur « Ajouter ».</div>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
               {fields.map(({ key, value, kind }) => (
-                <label key={key} className="grid gap-1.5 text-xs">
-                  <span className="font-medium text-muted-foreground">{key}</span>
-                  <input value={value} type={kind === "number" ? "number" : "text"} step={kind === "number" ? "any" : undefined} onChange={(event) => updateCurrentField(key, event.target.value, kind)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
-                  {kind === "array" && <span className="text-[0.68rem] text-muted-foreground">Sépare les valeurs par des virgules.</span>}
+                <label key={key} className="grid min-w-0 gap-2">
+                  <span className="text-sm font-semibold text-foreground">{key.replace(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase())}</span>
+                  <input value={value} type={kind === "number" ? "number" : "text"} step={kind === "number" ? "any" : undefined} onChange={(event) => updateCurrentField(key, event.target.value, kind)} className="h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" />
+                  {kind === "array" && <span className="text-xs text-muted-foreground">Sépare les valeurs par des virgules.</span>}
                 </label>
               ))}
             </div>
           </div>
-          {current.type === "document" && <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-muted-foreground">Le JSON crée uniquement la fiche et les métadonnées du document. Le fichier lui-même doit être téléversé séparément.</p>}
-          <div className="mt-5 flex items-center gap-3">
-            <Button onClick={addCurrent} disabled={busy} className="min-h-11">
+          {current.type === "document" && <p className="mx-5 mb-4 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-muted-foreground sm:mx-7">Le JSON crée uniquement la fiche et les métadonnées du document. Le fichier lui-même doit être téléversé séparément.</p>}
+          <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-4 sm:px-7">
+            <Button onClick={addCurrent} disabled={busy} className="min-h-12 px-5 text-sm">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
               Ajouter {LABELS[current.type].toLowerCase()}
             </Button>
-            <Button variant="outline" onClick={skipCurrent} disabled={busy}>Skip / Ignorer</Button>
-            <Button variant="ghost" onClick={() => setState(null)} disabled={busy}>Annuler tout</Button>
+            <Button variant="outline" onClick={skipCurrent} disabled={busy} className="min-h-12 px-5">Skip / Ignorer</Button>
+            <Button variant="ghost" onClick={() => setState(null)} disabled={busy} className="min-h-12 px-4">Annuler tout</Button>
           </div>
-          <div className="mt-5 rounded-xl border border-border bg-surface/60 p-3">
-            <div className="flex items-center justify-between text-xs">
+          <div className="border-t border-border bg-muted/20 px-5 py-4 sm:px-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="font-medium">{state.index} traité(s) / {total}</span>
               <span className="text-muted-foreground">{state.added} ajouté(s) · {state.skipped} ignoré(s) · {Math.max(total - state.index, 0)} restant(s)</span>
             </div>
-            <Progress value={progress} className="mt-2 h-2" />
-            <p className="mt-2 flex items-center gap-1.5 text-[0.7rem] text-muted-foreground"><ClipboardPaste className="size-3.5" />Collez un autre JSON à tout moment pour lancer un nouvel import.</p>
+            <Progress value={progress} className="mt-3 h-2.5" />
+            <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><ClipboardPaste className="size-3.5" />Collez un autre JSON à tout moment pour lancer un nouvel import.</p>
           </div>
         </div>
       </div>
