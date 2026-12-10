@@ -66,6 +66,7 @@ export function canInvite(role: Role | undefined): boolean {
 }
 
 const ROUTE_MODULES: Array<[string, ModuleKey]> = [
+  ["/beta", "dashboard"],
   ["/rapports", "rapports"],
   ["/exports", "exports"],
   ["/calendrier", "calendrier"],
