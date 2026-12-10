@@ -282,3 +282,6 @@
 [data-sonner-toaster][data-position^="top"] {
   top: max(1.5rem, calc(env(safe-area-inset-top) + 0.75rem)) !important;
 }
+
+
+@import "./styles/dashboard-beta.css";
