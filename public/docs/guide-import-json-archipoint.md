@@ -2,120 +2,95 @@
 
 **ArchiPoint · by Archimed**
 
-Ce guide explique comment transformer une idée en chantiers, projets et tâches structurés, puis préparer un import JSON.
 
-## Le principe
 
-Tu n'as pas besoin de connaître le JSON. Décris ton besoin en langage naturel à l’IA de ton choix. L’assistant t’aide à organiser les informations, pose les questions indispensables et affiche une prévisualisation avant de produire le JSON.
+ArchiPoint détecte un bloc JSON collé n'importe où dans l'application lorsque sa racine contient un type ArchiPoint reconnu. Le collage ouvre une file de validation : chaque fiche est vérifiée puis enregistrée avec les fonctions métier existantes. Rien n'est enregistré avant le clic sur **Ajouter**.
 
-## Les 5 étapes
+## Format d'un élément
 
-1. **Copie le prompt maître.** Dans le Centre d'aide ArchiPoint, clique sur « Copier le prompt maître ».
-2. **Ouvre une nouvelle conversation avec l’IA.** Colle et envoie le prompt une seule fois.
-3. **Décris tes idées librement.** Par exemple : « Je veux un chantier à Oran, dirigé par Samir, et trois tâches pour préparer les plans, les achats et le démarrage. »
-4. **Relis la prévisualisation.** Vérifie les noms, responsables, dates, priorités et liens entre projets et tâches. Demande des corrections si nécessaire.
-5. **Valide et copie le JSON.** Colle le bloc JSON complet dans ArchiPoint. Vérifie chaque élément affiché, puis clique sur « Ajouter ». L'importateur actuel traite les éléments un par un.
+```json
+{
+  "type": "chantier",
+  "version": "1.0",
+  "data": {
+    "name": "Construction siège Alger",
+    "city": "Alger",
+    "country": "Algérie",
+    "status": "active",
+    "priority": "haute",
+    "progress": 25
+  }
+}
+```
 
-## Exemple de demande
+## Format d'un lot
 
-> Prépare un chantier à Oran, dirigé par Samir. Je veux organiser les travaux en plusieurs tâches : vérifier les plans, préparer les achats et planifier le démarrage. Aide-moi à structurer tout ça et montre-moi ce que tu proposes avant de créer le JSON.
-
-L’IA doit d'abord présenter ce qu'il a compris, proposer une organisation, signaler les informations manquantes et demander validation. Il ne doit pas inventer des dates, des budgets, des personnes ou des identifiants.
-
-## Qu'est-ce qu'une prévisualisation ?
-
-Avant de générer le JSON, l’IA doit présenter :
-- un résumé de la demande ;
-- un tableau des éléments à ajouter ;
-- l'organisation hiérarchique des chantiers, projets et tâches ;
-- les champs inconnus ou à confirmer ;
-- les propositions qu'il suggère et qui ne sont pas encore des décisions confirmées.
-
-Tu peux ensuite demander : « Change cette priorité », « Supprime cette tâche », « Ajoute une étape » ou « Sépare ce projet en deux phases ». L’IA doit mettre à jour l'aperçu avant de finaliser.
-
-## Informations obligatoires
-
-### Chantier
-Le nom du chantier est obligatoire. La ville, le pays, le responsable, l'équipe, la progression et les dates peuvent être ajoutés s'ils sont connus.
-
-### Projet
-Les champs suivants doivent être renseignés : nom, localisation, maître d'ouvrage et chef de projet.
-
-### Tâche
-Le titre de la tâche est obligatoire. Le statut, la priorité, le responsable, le projet associé et l'échéance peuvent être ajoutés si les informations sont connues.
-
-Ne donne pas à l’IA de faux identifiants techniques. S'il manque un identifiant nécessaire pour lier une tâche à un projet ou à un collaborateur, demande de l'aide ou laisse le lien non renseigné.
-
-## Types reconnus et disponibilité
-
-Le format JSON reconnaît les types suivants :
-- `chantier`
-- `projet`
-- `tache`
-- `employe`
-- `presence`
-- `conge`
-- `evenement`
-
-**L'import effectif par le flux JSON actuel est disponible pour les chantiers, projets et tâches uniquement.** Les employés, présences, congés et événements peuvent être préparés, mais ne sont pas encore activés dans cet importateur.
-
-## Exemple de format pour plusieurs éléments
+La file conserve l'ordre des entrées. Un lot peut mélanger les types.
 
 ```json
 {
   "type": "archipoint_import",
   "version": "1.0",
   "items": [
-    {
-      "type": "chantier",
-      "data": {
-        "name": "Résidence El Bahia",
-        "city": "Oran",
-        "country": "Algérie",
-        "manager": "Samir",
-        "progress": 0,
-        "status": "study",
-        "priority": "normale"
-      }
-    },
-    {
-      "type": "tache",
-      "data": {
-        "title": "Vérifier les plans",
-        "column": "todo",
-        "priority": "normale",
-        "progress": 0,
-        "tags": []
-      }
-    }
+    { "type": "chantier", "data": { "name": "Construction siège Alger", "city": "Alger", "country": "Algérie" } },
+    { "type": "projet", "data": { "name": "Études techniques", "location": "Alger", "owner": "Archimed", "manager": "Chef de projet" } },
+    { "type": "mission", "data": { "name": "Études d'exécution", "mission": "A", "currentMission": "Études d'exécution", "missionRate": 0 } },
+    { "type": "tache", "data": { "title": "Valider les plans", "column": "todo", "priority": "haute", "progress": 0 } }
   ]
 }
 ```
 
-Cet exemple illustre la structure générale. Adapte les éléments aux informations réellement confirmées. N'inclus pas de relations techniques entre éléments si tu ne connais pas les identifiants correspondants.
+## Types pris en charge
 
-## Valeurs autorisées utiles
+| Type JSON | Enregistrement ArchiPoint | Champs obligatoires |
+|---|---|---|
+| `chantier` | Chantier | `name` |
+| `projet` | Projet | `name`, `location`, `owner`, `manager` |
+| `mission` | Projet avec champs de mission/phase | `name`, `location`, `owner`, `manager` |
+| `tache` | Tâche | `title` |
+| `employe` | Employé | `firstName`, `lastName`, `email` |
+| `presence` | Pointage / présence | `employeeId`, `date` |
+| `conge` | Demande de congé | `employeeId`, `startDate`, `endDate` |
+| `evenement` | Événement calendrier | `title`, `date` |
+| `document` | Fiche documentaire et métadonnées | `name` |
 
-- Statut chantier : `study`, `active`, `paused`, `delivered`.
-- Statut projet : `cadrage`, `conception`, `exécution`, `livré`.
-- Statut de tâche : `todo`, `doing`, `review`, `done`.
+### Mission
+
+Il n'existe pas de collection métier séparée pour les missions : le type `mission` est un raccourci de saisie qui crée un enregistrement Projet et utilise ses champs `mission`, `currentMission`, `missionRate`, `objectiveMission`, `objectiveDate`, etc.
+
+### Document
+
+Le JSON peut créer la fiche et ses métadonnées (`name`, `category`, `linkedTo`, `mime`, `size`, `addedBy`, `addedAt`, `note`). Il ne transporte pas le contenu binaire du fichier ni ne téléverse une pièce jointe. Le fichier doit être ajouté séparément.
+
+## Valeurs autorisées
+
+- Chantier : statut `study`, `active`, `paused`, `delivered`.
+- Projet : statut `cadrage`, `conception`, `exécution`, `livré`.
+- Tâche : colonne `todo`, `doing`, `review`, `done`.
 - Priorité : `basse`, `normale`, `haute`, `critique`.
-- Dates : `YYYY-MM-DD`.
-- Progression : nombre de 0 à 100.
+- Employé : département `Technique`, `Administration`, `Conception`, `Chantier`, `BIM`, `Urbanisme` ; contrat `CDI`, `CDD`, `Freelance` ; statut `active`, `leave`, `inactive`.
+- Présence : statut `present`, `absent`, `late`, `justified`.
+- Congé : type `Congé annuel`, `Maladie`, `Sans solde`, `Récupération`, `Événement familial` ; statut `en attente`, `approuvé`, `refusé`, `annulé`.
+- Événement : type `pointage`, `congé`, `échéance`, `réunion` ; visibilité `public`, `private`, `selected`.
+- Document : catégorie `Contrat`, `Justificatif`, `Plan`, `Rapport`, `Administratif`.
+- Dates au format `YYYY-MM-DD`. `progress` est un pourcentage de 0 à 100. Les taux `missionRate` et `globalRate` acceptent un ratio ou un pourcentage.
 
-## Conseils avant de coller le JSON
+## Règles de sécurité et de qualité
 
-- Vérifie que le nom de chaque élément est correct.
-- Vérifie les responsables et les dates.
-- Vérifie que chaque tâche est associée au bon projet si cette relation est connue.
-- N'importe que les éléments que tu souhaites réellement créer.
-- Si un message d'erreur apparaît, lis-le et corrige les données avant de recommencer.
-- Un JSON généré par l’IA n'est pas encore enregistré : l'enregistrement n'a lieu qu'après l'action d'ajout dans ArchiPoint.
+1. La version doit être exactement la chaîne `"1.0"`.
+2. Un élément contient `type` et `data`. Un lot contient `type: "archipoint_import"`, `version: "1.0"` et un tableau `items` non vide.
+3. Les champs non reconnus sont ignorés par la normalisation ; ils ne sont pas écrits directement dans Firestore.
+4. Ne demande pas à l'IA d'inventer des identifiants techniques : `id`, `employeeId`, `projectId`, `assigneeId`, `createdByUid`, `updatedBy`. Laisse-les absents sauf si tu connais les identifiants exacts.
+5. N'invente jamais des budgets, coordonnées GPS, dates, heures de pointage, personnes ou pièces jointes.
+6. L'import utilise les hooks d'enregistrement de l'application et conserve les validations métier, l'historique et l'invalidation des données.
+7. Les éléments sont ajoutés un par un dans l'ordre du JSON. En cas d'erreur, l'import s'arrête sur l'élément concerné ; corrige-le ou annule le lot.
+8. Le JSON ne déclenche ni suppression ni modification d'une fiche existante : il sert à ajouter des éléments.
+9. Paie, calculs de paie, paramètres système, rôles et permissions ne sont pas des types d'import v1.0.
 
-## Imprimer ou enregistrer en PDF
+## Parcours
 
-Ouvre le Centre d'aide ArchiPoint et utilise le bouton **« Imprimer / Enregistrer en PDF »**. Dans la fenêtre d'impression du navigateur, choisis « Enregistrer au format PDF ».
+Copier un bloc JSON depuis une IA → coller n'importe où dans ArchiPoint → détection → aperçu de l'élément → validation **Ajouter** → élément suivant → progression du lot → confirmation de fin.
 
----
+## Prompt à donner à une IA
 
-*Documentation interne ArchiPoint — by Archimed.*
+« Convertis les informations que je vais te donner en JSON compatible avec ArchiPoint v1.0. Tu peux produire chantier, projet, mission, tâche, employé, présence, congé, événement ou document. Pose les questions nécessaires, ne fabrique aucune donnée, présente d'abord un aperçu et attends ma validation. Ensuite, génère un seul bloc `archipoint_import` avec `version: "1.0"`, des entrées `type` et `data`, et uniquement les champs connus. N'invente aucun identifiant technique. »
