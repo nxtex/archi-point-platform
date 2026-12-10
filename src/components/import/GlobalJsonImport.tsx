@@ -34,7 +34,7 @@ import { ARCHI_IMAGES } from "@/data/demo";
 import { useAuth } from "@/lib/auth";
 
 type ImportItem = ArchiPointJsonItem<Record<string, unknown>>;
-type ImportState = { items: ImportItem[]; index: number };
+type ImportState = { items: ImportItem[]; index: number; added: number; skipped: number };
 
 const ROUTES: Record<ImportItem["type"], string> = {
   chantier: "/chantiers",
@@ -335,7 +335,7 @@ export function GlobalJsonImport() {
       event.preventDefault();
       try {
         const items = parsePayload(parsed);
-        setState({ items, index: 0 });
+        setState({ items, index: 0, added: 0, skipped: 0 });
       } catch (error) {
         toast.error("JSON ArchiPoint invalide", { description: error instanceof Error ? error.message : "Format non reconnu." });
       }
@@ -349,13 +349,39 @@ export function GlobalJsonImport() {
     void navigate({ to: ROUTES[current.type] as never });
   }, [current, navigate]);
 
-  const details = useMemo(() => {
+  const fields = useMemo(() => {
     if (!current) return [];
-    return Object.entries(current.data)
-      .filter(([, value]) => value !== undefined && value !== null && value !== "")
-      .slice(0, 9)
-      .map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : typeof value === "object" ? JSON.stringify(value) : String(value)] as const);
+    return Object.entries(current.data).map(([key, value]) => ({
+      key,
+      value: Array.isArray(value) ? value.join(", ") : value !== null && typeof value === "object" ? JSON.stringify(value) : value == null ? "" : String(value),
+      kind: Array.isArray(value) ? "array" : typeof value,
+    }));
   }, [current]);
+
+  function updateCurrentField(key: string, rawValue: string, kind: string) {
+    setState((previous) => {
+      if (!previous) return previous;
+      const item = previous.items[previous.index];
+      if (!item) return previous;
+      let value: unknown = rawValue;
+      if (kind === "number") value = rawValue.trim() === "" ? 0 : Number(rawValue);
+      if (kind === "array") value = rawValue.split(",").map((part) => part.trim()).filter(Boolean);
+      if (kind === "object") { try { value = rawValue.trim() ? JSON.parse(rawValue) : {}; } catch { value = rawValue; } }
+      const items = [...previous.items];
+      items[previous.index] = { ...item, data: { ...item.data, [key]: value } };
+      return { ...previous, items };
+    });
+  }
+
+  function skipCurrent() {
+    if (!state || busy) return;
+    const nextIndex = state.index + 1;
+    const skipped = state.skipped + 1;
+    if (nextIndex >= total) {
+      setState(null);
+      toast.success("Import terminé", { description: state.added + " ajouté(s), " + skipped + " ignoré(s)." });
+    } else setState({ ...state, index: nextIndex, skipped });
+  }
 
   if (!current || !state) return null;
 
@@ -412,9 +438,9 @@ export function GlobalJsonImport() {
       const nextIndex = state.index + 1;
       if (nextIndex >= total) {
         setState(null);
-        toast.success("Import terminé", { description: `${total} élément(s) ajouté(s).` });
+        toast.success("Import terminé", { description: state.added + 1 + " ajouté(s), " + state.skipped + " ignoré(s)." });
       } else {
-        setState({ ...state, index: nextIndex });
+        setState({ ...state, index: nextIndex, added: state.added + 1 });
       }
     } catch (error) {
       toast.error("Ajout impossible", { description: error instanceof Error ? error.message : "Erreur inconnue." });
@@ -432,12 +458,21 @@ export function GlobalJsonImport() {
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Import JSON ArchiPoint</p>
               <h2 className="mt-1 text-lg font-semibold">{LABELS[current.type]} · {preview(current)}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Ajout {state.index + 1} sur {total} · validation avant enregistrement</p>
+              <p className="mt-1 text-sm text-muted-foreground">Élément {state.index + 1} sur {total} · modifiable avant enregistrement</p>
             </div>
             <Button variant="ghost" size="icon" onClick={() => setState(null)} aria-label="Fermer"><X className="size-4" /></Button>
           </div>
-          <div className="mt-5 grid gap-2 rounded-xl border border-border bg-background/70 p-3">
-            {details.map(([key, value]) => <div key={key} className="flex gap-3 text-xs"><span className="w-32 shrink-0 text-muted-foreground">{key}</span><span className="min-w-0 truncate">{value}</span></div>)}
+          <div className="mt-5 max-h-[45vh] overflow-y-auto rounded-xl border border-border bg-background/70 p-3">
+            <div className="mb-3 text-xs text-muted-foreground">Modifie directement les champs ci-dessous. Les changements seront enregistrés avec le bouton Ajouter.</div>
+            <div className="grid gap-3">
+              {fields.map(({ key, value, kind }) => (
+                <label key={key} className="grid gap-1.5 text-xs">
+                  <span className="font-medium text-muted-foreground">{key}</span>
+                  <input value={value} type={kind === "number" ? "number" : "text"} step={kind === "number" ? "any" : undefined} onChange={(event) => updateCurrentField(key, event.target.value, kind)} className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
+                  {kind === "array" && <span className="text-[0.68rem] text-muted-foreground">Sépare les valeurs par des virgules.</span>}
+                </label>
+              ))}
+            </div>
           </div>
           {current.type === "document" && <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-muted-foreground">Le JSON crée uniquement la fiche et les métadonnées du document. Le fichier lui-même doit être téléversé séparément.</p>}
           <div className="mt-5 flex items-center gap-3">
@@ -445,12 +480,13 @@ export function GlobalJsonImport() {
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
               Ajouter {LABELS[current.type].toLowerCase()}
             </Button>
-            <Button variant="outline" onClick={() => setState(null)} disabled={busy}>Annuler l'import</Button>
+            <Button variant="outline" onClick={skipCurrent} disabled={busy}>Skip / Ignorer</Button>
+            <Button variant="ghost" onClick={() => setState(null)} disabled={busy}>Annuler tout</Button>
           </div>
           <div className="mt-5 rounded-xl border border-border bg-surface/60 p-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium">{state.index + 1} / {total}</span>
-              <span className="text-muted-foreground">{Math.max(total - state.index - 1, 0)} restant(s)</span>
+              <span className="font-medium">{state.index} traité(s) / {total}</span>
+              <span className="text-muted-foreground">{state.added} ajouté(s) · {state.skipped} ignoré(s) · {Math.max(total - state.index, 0)} restant(s)</span>
             </div>
             <Progress value={progress} className="mt-2 h-2" />
             <p className="mt-2 flex items-center gap-1.5 text-[0.7rem] text-muted-foreground"><ClipboardPaste className="size-3.5" />Collez un autre JSON à tout moment pour lancer un nouvel import.</p>
