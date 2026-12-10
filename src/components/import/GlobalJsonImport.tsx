@@ -14,6 +14,7 @@ import {
   useSaveProject,
   useSaveSite,
   useSaveTask,
+  useEmployees,
 } from "@/data/hooks";
 import { newId } from "@/data/store";
 import {
@@ -215,6 +216,18 @@ function normalizeEmployee(data: Record<string, unknown>): Employee {
   };
 }
 
+function resolveEmployee(data: Record<string, unknown>, employees: Employee[] | undefined): Employee {
+  const rows = employees ?? [];
+  const supplied = stringValue(data, "employeeId");
+  const byId = rows.find((employee) => employee.id === supplied);
+  if (byId) return byId;
+  const name = stringValue(data, "employeeName", supplied).trim().toLocaleLowerCase("fr");
+  const matches = rows.filter((employee) => `${employee.firstName} ${employee.lastName}`.trim().toLocaleLowerCase("fr") === name);
+  if (matches.length === 1) return matches[0]!;
+  if (matches.length > 1) throw new Error(`Plusieurs employés correspondent à « ${name} ». Utilise leur identifiant exact.`);
+  throw new Error(`Employé « ${supplied || name || "non renseigné"} » introuvable. Vérifie qu'il existe dans ArchiPoint ou ajoute sa fiche avant ce pointage/congé.`);
+}
+
 function normalizeAttendance(data: Record<string, unknown>): AttendanceRecord {
   const checkIn = typeof data.checkIn === "string" ? data.checkIn : null;
   const checkOut = typeof data.checkOut === "string" ? data.checkOut : null;
@@ -295,6 +308,7 @@ function preview(item: ImportItem): string {
 export function GlobalJsonImport() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { data: employees } = useEmployees();
   const saveSite = useSaveSite();
   const saveProject = useSaveProject();
   const saveTask = useSaveTask();
@@ -370,12 +384,18 @@ export function GlobalJsonImport() {
         if (!item.email.trim()) throw new Error("L'adresse e-mail de l'employé est obligatoire.");
         await saveEmployee.mutateAsync({ next: item, previous: null, user: user.name });
       } else if (current.type === "presence") {
-        const item = normalizeAttendance(current.data);
-        if (!item.employeeId.trim() || !item.date.trim()) throw new Error("L'identifiant de l'employé et la date sont obligatoires.");
-        await saveAttendance.mutateAsync({ next: item, previous: null, user: user.name, label: item.employeeId });
+        const employee = resolveEmployee(current.data, employees);
+        const item = normalizeAttendance({ ...current.data, employeeId: employee.id });
+        if (!item.date.trim()) throw new Error("La date du pointage est obligatoire.");
+        await saveAttendance.mutateAsync({ next: item, previous: null, user: user.name, label: `${employee.firstName} ${employee.lastName}` });
       } else if (current.type === "conge") {
-        const item = normalizeLeave(current.data);
-        if (!item.employeeId.trim()) throw new Error("L'identifiant de l'employé est obligatoire.");
+        const employee = resolveEmployee(current.data, employees);
+        const item = normalizeLeave({
+          ...current.data,
+          employeeId: employee.id,
+          employeeName: stringValue(current.data, "employeeName", `${employee.firstName} ${employee.lastName}`),
+          department: stringValue(current.data, "department", employee.department),
+        });
         if (item.endDate < item.startDate) throw new Error("La date de fin précède la date de début.");
         await saveLeave.mutateAsync({ next: item, previous: null, user: user.name });
       } else if (current.type === "evenement") {
