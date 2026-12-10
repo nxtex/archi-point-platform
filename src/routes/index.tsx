@@ -330,7 +330,7 @@ function Dashboard() {
 
       {!personal && <section className="grid gap-5 lg:grid-cols-[1fr_1fr_1fr]">
         <Panel title="Top employés" description="Taux de présence">
-          {!employees ? (
+          {!employees || isLoading ? (
             <TableSkeleton rows={5} cols={2} />
           ) : top.length === 0 ? (
             <EmptyState icon={Users} title="Pas encore de données" description="Le classement apparaîtra après les premiers pointages réels." />
