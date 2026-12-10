@@ -39,7 +39,7 @@ export function useAttendance() {
           const hours = Number(workedHours(checkIn, checkOut).toFixed(2));
           const state = String(r.state ?? "present");
           const status: AttendanceStatus = state === "absent" ? "absent" : state === "leave" ? "justified" : state === "refused" ? "absent" : "present";
-          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours, status, site: String(r.siteName ?? "") };
+          return { id: r.id, employeeId: String(r.employeeId ?? ""), date: String(r.date ?? ""), checkIn, checkOut, hours, status, site: String(r.siteName ?? ""), latitude: typeof r.latitude === "number" ? r.latitude : null, longitude: typeof r.longitude === "number" ? r.longitude : null, accuracy: typeof r.accuracy === "number" ? r.accuracy : null, geolocationUsed: Boolean(r.geolocationUsed) };
         }).sort((a, b) => b.date.localeCompare(a.date));
       }
       const settings = readSettings();
