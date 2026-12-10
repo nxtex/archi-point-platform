@@ -46,7 +46,8 @@ export function DesignBetaDashboard() {
   const activeProjects = projects.filter((project) => project.status !== "livré");
   const activeSites = sites.filter((site) => site.status === "active");
   const greeting = useMemo(() => greetingFor(), []);
-  const dateKey = new Date().toLocaleDateString("en-CA");
+  const now = new Date();
+  const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const todayAttendance = attendance.filter((row) => row.date === dateKey);
   const mapPoints: AttendanceMapPoint[] = todayAttendance.flatMap((row) => {
     if ((row.status !== "present" && row.status !== "late") || !Number.isFinite(row.latitude) || !Number.isFinite(row.longitude) || !row.geolocationUsed) return [];
