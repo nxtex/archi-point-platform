@@ -562,7 +562,12 @@ export function useDashboard() {
           && !["absent", "refused", "leave", "justified"].includes(String(raw.state ?? raw.status ?? "")));
       const todayPresentIds = new Set(todayRows.filter(hasCheckIn).map((row) => row.employeeId));
       const present = todayPresentIds.size;
-      const absent = Math.max(0, activeEmployees.length - present);
+      // Une absence est comptée uniquement lorsqu’un enregistrement la déclare explicitement.
+      // Un salarié sans pointage (ou en congé/absence justifiée) n’est pas assimilé à un absent.
+      const todayAbsentIds = new Set(todayRows
+        .filter((row) => row.status === "absent" && !todayPresentIds.has(row.employeeId))
+        .map((row) => row.employeeId));
+      const absent = todayAbsentIds.size;
       const late = new Set(todayRows.filter((row) => row.status === "late" && hasCheckIn(row)).map((row) => row.employeeId)).size;
       const justified = new Set(todayRows.filter((row) => row.status === "justified").map((row) => row.employeeId)).size;
       const monthRows = normalized.filter((r) => r.date.startsWith(today.slice(0, 7)));
