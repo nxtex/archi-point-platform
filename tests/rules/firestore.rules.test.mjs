@@ -76,6 +76,13 @@ describe("Pointage", () => {
   it("pointer aujourd'hui près du chantier (équipe) : autorisé", async () => {
     const p = punch(); await assertSucceeds(as("emp").doc(`attendances/${p.id}`).set(p.data));
   });
+  it("un employé peut pointer pour remplacer une absence historique du jour", async () => {
+    const p = punch({ createdByUid: "rh", createdAt: "created-before" });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendances/" + p.id).set({ ...p.data, state: "absent", checkIn: null, createdByUid: "rh", createdAt: "created-before" });
+    });
+    await assertSucceeds(as("emp").doc("attendances/" + p.id).set({ ...p.data, createdByUid: "rh", createdAt: "created-before" }));
+  });
   it("pointer pour une date passée : refusé", async () => {
     const p = punch({ date: daysAgo(5) }); await assertFails(as("emp").doc(`attendances/${p.id}`).set(p.data));
   });
