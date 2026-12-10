@@ -151,19 +151,25 @@ export function DashboardLayout({ children, storageKey = "archipoint-dashboard-w
         </div>)}
       </div>
     </div>}
-    {GROUPS.filter((group) => configured.some((widget) => widget.group === group.id && widget.visible)).map((group) => {
-      const widgets = configured.filter((widget) => widget.group === group.id && widget.visible).sort((a, b) => a.order - b.order);
-      return <section key={group.id} className="space-y-4">
-        {configured.some((widget) => widget.group === group.id && configured.length > 1) && <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{group.label}</h2>}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => onDragEnd(event, group.id)}>
-          <SortableContext items={widgets.map((widget) => widget.id)} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {widgets.map((widget) => <SortableWidget key={widget.id} widget={widget} editing={editing} onToggle={() => toggle(widget.id)} onMove={(next) => moveGroup(widget.id, next)}>{widget.node}</SortableWidget>)}
-            </div>
-          </SortableContext>
-        </DndContext>
-      </section>;
-    })}
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => {
+      const { active, over } = event;
+      if (!over || active.id === over.id) return;
+      setSettings((current) => {
+        const members = current.filter((item) => item.visible).sort((a, b) => a.order - b.order);
+        const oldIndex = members.findIndex((item) => item.id === active.id);
+        const newIndex = members.findIndex((item) => item.id === over.id);
+        if (oldIndex < 0 || newIndex < 0) return current;
+        const reordered = arrayMove(members, oldIndex, newIndex);
+        const positions = new Map(reordered.map((item, index) => [item.id, index]));
+        return current.map((item) => positions.has(item.id) ? { ...item, order: positions.get(item.id)! } : item);
+      });
+    }}>
+      <SortableContext items={configured.filter((widget) => widget.visible).sort((a, b) => a.order - b.order).map((widget) => widget.id)} strategy={rectSortingStrategy}>
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {configured.filter((widget) => widget.visible).sort((a, b) => a.order - b.order).map((widget) => <SortableWidget key={widget.id} widget={widget} editing={editing} onToggle={() => toggle(widget.id)} onMove={(next) => moveGroup(widget.id, next)}>{widget.node}</SortableWidget>)}
+        </div>
+      </SortableContext>
+    </DndContext>
     {editing && configured.some((widget) => !widget.visible) && <section className="surface-panel p-4"><h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Widgets masqués</h3><div className="flex flex-wrap gap-2">{configured.filter((widget) => !widget.visible).map((widget) => <button key={widget.id} type="button" onClick={() => toggle(widget.id)} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs hover:bg-muted"><Eye className="size-3.5" />{widget.label}</button>)}</div></section>}
   </div>;
 }
