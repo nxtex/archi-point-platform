@@ -38,7 +38,7 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ARCHI_IMAGES, initials } from "@/data/demo";
+import { ARCHI_IMAGES, initials, todayKey as getTodayKey } from "@/data/demo";
 import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects, useSites, useTasks, useLeaves } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { greetingFor } from "@/lib/greeting";
@@ -96,7 +96,7 @@ function Dashboard() {
   const greeting = useMemo(() => greetingFor(), []);
 
   const latest = (attendance ?? []).slice(0, 6);
-  const todayKey = new Date().toLocaleDateString("en-CA");
+  const todayKey = getTodayKey();
   const gpsToday = (attendance ?? []).filter((row) => row.date === todayKey && typeof row.latitude === "number" && typeof row.longitude === "number");
   const projectStatus = [
     { name: "Cadrage", value: (projects ?? []).filter((p) => p.status === "cadrage").length },
