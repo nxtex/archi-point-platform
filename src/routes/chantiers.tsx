@@ -23,9 +23,9 @@ const PointsMap = lazy(() => import("@/components/map/PointsMap"));
 export const Route = createFileRoute("/chantiers")({
   head: () => ({
     meta: [
-      { title: "Chantiers — ArchiPoint." },
+      { title: "Chantiers — ArchiPoint" },
       { name: "description", content: "Suivi des chantiers : responsable, équipe affectée, localisation, avancement et priorité." },
-      { property: "og:title", content: "Chantiers — ArchiPoint." },
+      { property: "og:title", content: "Chantiers — ArchiPoint" },
       { property: "og:description", content: "Suivi des chantiers : responsable, équipe affectée, localisation, avancement et priorité." },
       { property: "og:url", content: "/chantiers" },
     ],
