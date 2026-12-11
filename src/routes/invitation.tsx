@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getFirebaseInvitation, acceptFirebaseInvitation, invitationFromLink, invitationStatus, type FirebaseInvitation } from "@/lib/firebase-invitations";
-import { uploadImage } from "@/lib/firebase-storage";
+import { fileContentType, uploadImage } from "@/lib/firebase-storage";
 import { requireFirebase } from "@/lib/firebase";
 
 export const Route = createFileRoute("/invitation")({ component: InvitationPage });
@@ -43,7 +43,7 @@ function InvitationPage() {
 
   function selectPhoto(file: File | undefined) {
     if (!file) return;
-    if (!file.type.match(/^image\/(jpeg|png|webp|heic|heif)$/i)) { toast.error("Format non pris en charge", { description: "Utilisez JPG, PNG, WebP ou HEIC." }); return; }
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(fileContentType(file))) { toast.error("Format non pris en charge", { description: "Utilisez JPG, PNG, WebP ou HEIC." }); return; }
     if (file.size > 8 * 1024 * 1024) { toast.error("Image trop lourde", { description: "8 Mo maximum." }); return; }
     setPhotoFile(file);
     setPhoto(URL.createObjectURL(file));

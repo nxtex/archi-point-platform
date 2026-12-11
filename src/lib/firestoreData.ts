@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where, type DocumentData, type Firestore } from "firebase/firestore";
+import { PUNCH_RADIUS_METERS } from "@/lib/geofence";
 import type { AppSettings, CalendarEvent, DocumentEntry, Employee, LeaveRequest, OrganizationUser, Project, Site, Task } from "@/data/types";
 
 function fromDoc<T>(snapshot: { id: string; data: () => DocumentData }): T & { id: string } {
@@ -10,23 +11,36 @@ export async function listCollection<T>(db: Firestore, collectionName: string, o
   return snap.docs.map((item) => fromDoc<T>(item));
 }
 
-function queueFirestoreWrite(operation: Promise<void>, action: string) {
-  // Firestore applies writes to its local persistent cache immediately. Do not await the
-  // remote acknowledgement here: while offline, that promise intentionally waits for the
-  // network to return and would otherwise leave React Query mutations stuck in "pending".
-  void operation.catch((error) => {
-    console.error(`ArchiPoint Firestore ${action} failed after local write:`, error);
-  });
+/**
+ * Attend la confirmation du serveur pour que les refus (permissions, règles de validation)
+ * remontent à l'interface au lieu d'être perdus dans la console.
+ * Hors ligne, l'écriture est appliquée au cache local et synchronisée au retour du réseau :
+ * on n'attend pas l'accusé de réception, sinon la mutation resterait bloquée « en cours ».
+ */
+export async function commitWrite(operation: Promise<void>, action: string): Promise<void> {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (offline) {
+    void operation.catch((error) => {
+      console.error(`ArchiPoint Firestore ${action} failed after local write:`, error);
+    });
+    return;
+  }
+  try {
+    await operation;
+  } catch (error) {
+    console.error(`ArchiPoint Firestore ${action} failed:`, error);
+    throw error;
+  }
 }
 
-export function upsertOrganizationDoc<T extends { id: string }>(db: Firestore, collectionName: string, organizationId: string, item: T) {
+export async function upsertOrganizationDoc<T extends { id: string }>(db: Firestore, collectionName: string, organizationId: string, item: T) {
   const { id, ...data } = item;
-  queueFirestoreWrite(setDoc(doc(db, collectionName, id), { ...data, organizationId }, { merge: true }), `upsert ${collectionName}/${id}`);
+  await commitWrite(setDoc(doc(db, collectionName, id), { ...data, organizationId }, { merge: true }), `upsert ${collectionName}/${id}`);
   return item;
 }
 
-export function removeOrganizationDoc(db: Firestore, collectionName: string, id: string) {
-  queueFirestoreWrite(deleteDoc(doc(db, collectionName, id)), `delete ${collectionName}/${id}`);
+export async function removeOrganizationDoc(db: Firestore, collectionName: string, id: string) {
+  await commitWrite(deleteDoc(doc(db, collectionName, id)), `delete ${collectionName}/${id}`);
 }
 
 export async function listAttendances(db: Firestore, organizationId: string, uid: string, canManage: boolean): Promise<Array<Record<string, unknown> & { id: string }>> {
@@ -50,31 +64,44 @@ export async function listLeaves(db: Firestore, organizationId: string, uid: str
   return snap.docs.map((item) => fromDoc<LeaveRequest>(item));
 }
 
+/**
+ * Enregistre une demande de congé.
+ * userId (compte propriétaire) est résolu sans interroger la collection users quand c'est possible :
+ * champ déjà présent sur la demande, ou demande de l'utilisateur lui-même.
+ */
 export async function saveLeaveRemote(
   db: Firestore,
   organizationId: string,
   leave: LeaveRequest,
   actorUid: string,
+  actorEmployeeId?: string | null,
 ): Promise<LeaveRequest> {
-  const users = await getDocs(
-    query(
-      collection(db, "users"),
-      where("organizationId", "==", organizationId),
-      where("employeeId", "==", leave.employeeId),
-    ),
-  );
-  const employeeUid = users.docs[0]?.id ?? actorUid;
+  const { id, ...data } = leave;
+  const existingUserId = (leave as LeaveRequest & { userId?: unknown }).userId;
+  let userId = typeof existingUserId === "string" ? existingUserId : "";
+  if (!userId && actorEmployeeId && leave.employeeId === actorEmployeeId) userId = actorUid;
+  if (!userId) {
+    const users = await getDocs(
+      query(
+        collection(db, "users"),
+        where("organizationId", "==", organizationId),
+        where("employeeId", "==", leave.employeeId),
+      ),
+    );
+    userId = users.docs[0]?.id ?? actorUid;
+  }
+  const now = new Date().toISOString();
   const payload = {
-    ...leave,
+    ...data,
     organizationId,
-    userId: employeeUid,
-    createdAt: leave.createdAt,
-    updatedAt: new Date().toISOString(),
+    userId,
+    createdAt: leave.createdAt || now,
+    updatedAt: now,
     decidedBy: leave.decidedBy ?? null,
     decidedAt: leave.decidedAt ?? null,
     decisionNote: leave.decisionNote ?? null,
   };
-  queueFirestoreWrite(setDoc(doc(db, "leaveRequests", leave.id), payload, { merge: true }), `upsert leaveRequests/${leave.id}`);
+  await commitWrite(setDoc(doc(db, "leaveRequests", id), payload, { merge: true }), `upsert leaveRequests/${id}`);
   return leave;
 }
 
@@ -82,8 +109,27 @@ export const deleteLeaveRemote = (db: Firestore, id: string) => removeOrganizati
 
 export const listProjects = (db: Firestore, organizationId: string) => listCollection<Project>(db, "projects", organizationId);
 
-export async function listDocuments(db: Firestore, organizationId: string): Promise<DocumentEntry[]> {
-  const rows = await listCollection<Record<string, unknown>>(db, "documents", organizationId);
+const OPEN_DOCUMENT_CATEGORIES = ["Plan", "Rapport", "Administratif"] as const;
+
+/**
+ * Direction/RH : toute l'organisation. Autres rôles : catégories ouvertes + leurs propres dépôts.
+ * Les règles Firestore ne filtrent pas : chaque requête doit prouver qu'elle respecte la règle de lecture,
+ * d'où des requêtes séparées (égalité simple) fusionnées ici.
+ */
+export async function listDocuments(db: Firestore, organizationId: string, viewer?: { uid: string; canViewAll: boolean }): Promise<DocumentEntry[]> {
+  let rows: Record<string, unknown>[];
+  if (!viewer || viewer.canViewAll) {
+    rows = await listCollection<Record<string, unknown>>(db, "documents", organizationId);
+  } else {
+    const ref = collection(db, "documents");
+    const snaps = await Promise.all([
+      ...OPEN_DOCUMENT_CATEGORIES.map((category) => getDocs(query(ref, where("organizationId", "==", organizationId), where("category", "==", category)))),
+      getDocs(query(ref, where("organizationId", "==", organizationId), where("addedByUid", "==", viewer.uid))),
+    ]);
+    const unique = new Map<string, Record<string, unknown>>();
+    for (const snap of snaps) snap.docs.forEach((item) => unique.set(item.id, fromDoc<Record<string, unknown>>(item)));
+    rows = [...unique.values()];
+  }
   return rows.map((data) => ({
     id: String(data.id),
     name: String(data.name ?? ""),
@@ -93,7 +139,9 @@ export async function listDocuments(db: Firestore, organizationId: string): Prom
     mime: String(data.mime ?? "application/octet-stream"),
     addedBy: String(data.addedBy ?? data.addedByUid ?? ""),
     addedAt: String(data.addedAt ?? ""),
-    note: typeof data.note === "string" ? data.note : undefined,
+    note: typeof data.note === "string" && data.note ? data.note : undefined,
+    storagePath: typeof data.storagePath === "string" && data.storagePath ? data.storagePath : undefined,
+    downloadUrl: typeof data.downloadUrl === "string" && data.downloadUrl ? data.downloadUrl : null,
   }));
 }
 
@@ -104,16 +152,18 @@ export async function saveDocumentRemote(db: Firestore, organizationId: string, 
     category: item.category,
     employeeId: null,
     projectId: null,
-    storagePath: `documents/${organizationId}/${item.id}`,
+    storagePath: item.storagePath ?? "",
+    // Jamais de lien à jeton en base : le téléchargement passe par getDocumentUrl (règles Storage).
     downloadUrl: null,
     size: item.size,
     mime: item.mime,
     addedByUid: actorUid,
+    addedBy: item.addedBy,
     addedAt: item.addedAt,
     note: item.note ?? "",
     linkedTo: item.linkedTo,
   };
-  await setDoc(doc(db, "documents", item.id), payload, { merge: true });
+  await commitWrite(setDoc(doc(db, "documents", item.id), payload, { merge: true }), `upsert documents/${item.id}`);
   return item;
 }
 
@@ -131,8 +181,11 @@ export async function saveSettingsRemote(db: Firestore, organizationId: string, 
 
 export async function saveAttendanceRemote(db: Firestore, organizationId: string, record: Record<string, unknown>, actorUid: string): Promise<void> {
   const employeeId = String(record.employeeId ?? "");
-  const userSnap = await getDocs(query(collection(db, "users"), where("organizationId", "==", organizationId), where("employeeId", "==", employeeId)));
-  const userId = String(record.userId ?? userSnap.docs[0]?.id ?? actorUid);
+  let userId = typeof record.userId === "string" && record.userId ? record.userId : "";
+  if (!userId) {
+    const userSnap = await getDocs(query(collection(db, "users"), where("organizationId", "==", organizationId), where("employeeId", "==", employeeId)));
+    userId = userSnap.docs[0]?.id ?? actorUid;
+  }
   const payload = {
     organizationId,
     employeeId,
@@ -157,7 +210,7 @@ export async function saveAttendanceRemote(db: Firestore, organizationId: string
     updatedAt: new Date().toISOString(),
     updatedBy: actorUid,
   };
-  await setDoc(doc(db, "attendances", String(record.id)), payload, { merge: true });
+  await commitWrite(setDoc(doc(db, "attendances", String(record.id)), payload, { merge: true }), `upsert attendances/${String(record.id)}`);
 }
 
 export async function listAuditLogs(db: Firestore, organizationId: string): Promise<Array<Record<string, unknown> & { id: string }>> {
@@ -187,6 +240,7 @@ export async function listSites(db: Firestore, organizationId: string): Promise<
     return {
       id: item.id,
       ...(data as Omit<Site, "id" | "manager" | "team">),
+      radius: PUNCH_RADIUS_METERS,
       manager,
       team: Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [],
     };
@@ -281,6 +335,7 @@ export async function saveSite(db: Firestore, organizationId: string, item: Site
   });
   const payload = {
     ...data,
+    radius: PUNCH_RADIUS_METERS,
     organizationId,
     manager,
     managerId: managerEntry?.id ?? null,
@@ -340,10 +395,10 @@ export async function saveEmployeeRemote(db: Firestore, organizationId: string, 
   return item;
 }
 
-export function saveEventRemote(db: Firestore, organizationId: string, item: CalendarEvent) {
+export async function saveEventRemote(db: Firestore, organizationId: string, item: CalendarEvent) {
   const { id, organizationId: _itemOrganizationId, ...data } = item;
   const event = { ...data, eventId: id, organizationId };
-  queueFirestoreWrite(setDoc(doc(db, "events", id), event, { merge: true }), `upsert events/${id}`);
+  await commitWrite(setDoc(doc(db, "events", id), event, { merge: true }), `upsert events/${id}`);
   return { ...item, ...event };
 }
 

@@ -54,6 +54,7 @@ import {
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
+import { useAlerts } from "@/data/hooks";
 import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
@@ -178,6 +179,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const { theme, toggle } = useTheme();
   const { user, setRole, signOut, can, canSee } = useAuth();
+  const { data: alerts } = useAlerts();
+  const unreadAlerts = (alerts ?? []).filter((alert) => !alert.read).length;
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -316,10 +319,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 data-guide="notifications"
                 to="/notifications"
                 className="relative inline-flex size-9 items-center justify-center rounded-md text-foreground transition-colors hover:bg-secondary"
-                aria-label="Notifications"
+                aria-label={unreadAlerts > 0 ? `Notifications (${unreadAlerts} non lues)` : "Notifications"}
               >
                 <Bell className="size-5" />
-                <span className="absolute right-2 top-2 size-1.5 rounded-full bg-destructive" />
+                {unreadAlerts > 0 && <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-semibold leading-4 text-destructive-foreground">{unreadAlerts > 9 ? "9+" : unreadAlerts}</span>}
               </Link>
 
               <DropdownMenu>

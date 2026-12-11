@@ -121,12 +121,13 @@ export interface FirestoreSettings {
   updatedBy: string;
 }
 
-export type NotificationType = "retard" | "absence" | "anomalie" | "import" | "erreur";
+export type NotificationType = "retard" | "absence" | "anomalie" | "import" | "erreur" | "conge";
 export type NotificationSeverity = "info" | "warning" | "critical" | "success";
 
 export interface FirestoreNotification {
   organizationId: string;
   recipientUid: string;
+  createdByUid: string;
   type: NotificationType;
   severity: NotificationSeverity;
   title: string;

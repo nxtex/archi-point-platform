@@ -1,0 +1,9 @@
+{
+  "name": "archipoint-rules-tests",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "latest",
+    "firebase": "^12.2.1"
+  }
+}

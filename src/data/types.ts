@@ -45,6 +45,10 @@ export interface AttendanceRecord {
   status: AttendanceStatus;
   site: string;
   comment?: string | undefined;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracy?: number | null;
+  geolocationUsed?: boolean;
 }
 
 export interface Site {
@@ -123,7 +127,7 @@ export interface Task {
 
 export interface Alert {
   id: string;
-  type: "retard" | "absence" | "anomalie" | "import" | "erreur";
+  type: "retard" | "absence" | "anomalie" | "import" | "erreur" | "conge";
   severity: "info" | "warning" | "critical" | "success";
   title: string;
   detail: string;
@@ -195,7 +199,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   toleranceMinutes: 10,
   pauseMinutes: 60,
   geofenceRequired: true,
-  defaultRadius: 200,
+  defaultRadius: 20,
   hourlyRate: 950,
   overtimeMultiplier: 1.25,
   currency: "DA",
@@ -270,6 +274,9 @@ export interface DocumentEntry {
   addedBy: string;
   addedAt: string;
   note?: string | undefined;
+  /** Chemin du fichier dans Firebase Storage (organizations/{org}/documents/{id}/{fichier}). */
+  storagePath?: string | undefined;
+  downloadUrl?: string | null | undefined;
 }
 
 export interface MonthlyDayCell {

@@ -2,37 +2,226 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() { return request.auth != null; }
-    function userDoc() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)); }
-    function sameOrganization(orgId) { return signedIn() && userDoc().data.organizationId == orgId; }
-    function canWrite(orgId) {
-      return sameOrganization(orgId)
-        && userDoc().data.role in ['Direction', 'RH', 'Chef de projet', 'Conducteur de travaux', 'Employé'];
+
+    function signedIn() {
+      return request.auth != null;
     }
+
+    function userDoc() {
+      return firestore.get(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      );
+    }
+
+    function hasUserProfile() {
+      return signedIn() && userDoc().data != null;
+    }
+
+    function role() {
+      return userDoc().data.role;
+    }
+
+    function organizationId() {
+      return userDoc().data.organizationId;
+    }
+
+    function sameOrg(orgId) {
+      return hasUserProfile() && organizationId() == orgId;
+    }
+
+    // Tous les rôles sauf « Consultation » (lecture seule).
+    function canUpload() {
+      return hasUserProfile()
+        && role() in [
+          'Direction',
+          'RH',
+          'Chef de projet',
+          'Conducteur de travaux',
+          'Employé'
+        ];
+    }
+
+    function isManager() {
+      return hasUserProfile()
+        && role() in [
+          'Direction',
+          'RH',
+          'Chef de projet',
+          'Conducteur de travaux'
+        ];
+    }
+
+    function isHr() {
+      return hasUserProfile()
+        && role() in ['Direction', 'RH'];
+    }
+
+    // Suppression : un manager, ou la personne qui a envoyé le fichier
+    // (identifiant enregistré dans les métadonnées à l'envoi).
+    // request.resource vaut null à la suppression : aucune validation de
+    // contenu ici.
+    function canDelete(orgId) {
+      return sameOrg(orgId)
+        && (
+          isManager()
+          || resource.metadata.uploaderId == request.auth.uid
+        );
+    }
+
+    function validImage() {
+      return request.resource.contentType in [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif'
+      ]
+      && request.resource.size < 8 * 1024 * 1024;
+    }
+
+    // Documents : PDF, images, bureautique, texte.
+    function validDocument() {
+      return request.resource.contentType in [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'text/plain',
+        'text/csv'
+      ]
+      && request.resource.size < 20 * 1024 * 1024;
+    }
+
+    // Photos envoyées par un utilisateur (chemin par défaut du composant).
     match /organizations/{orgId}/uploads/{uploaderId}/{fileName} {
-      allow read: if sameOrganization(orgId);
-      allow write: if canWrite(orgId) && request.auth.uid == uploaderId
-        && request.resource.size < 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+      allow read: if sameOrg(orgId);
+
+      allow create, update: if sameOrg(orgId)
+        && uploaderId == request.auth.uid
+        && canUpload()
+        && validImage();
+
+      allow delete: if canDelete(orgId);
     }
+
+    // Photo de profil : la personne concernée, ou la Direction / les RH.
     match /organizations/{orgId}/profiles/{userId}/{fileName} {
-      allow read: if sameOrganization(orgId);
-      allow write: if canWrite(orgId)
-        && request.resource.size < 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+      allow read: if sameOrg(orgId);
+
+      allow create, update: if sameOrg(orgId)
+        && canUpload()
+        && (
+          userId == request.auth.uid
+          || isHr()
+        )
+        && validImage();
+
+      allow delete: if sameOrg(orgId)
+        && (
+          userId == request.auth.uid
+          || isHr()
+        );
     }
+
+    // Visuels de projet : managers.
     match /organizations/{orgId}/projects/{projectId}/{fileName} {
-      allow read: if sameOrganization(orgId);
-      allow write: if canWrite(orgId)
-        && request.resource.size < 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+      allow read: if sameOrg(orgId);
+
+      allow create, update: if sameOrg(orgId)
+        && isManager()
+        && validImage();
+
+      allow delete: if canDelete(orgId);
     }
+
+    // Visuels de chantier : managers.
     match /organizations/{orgId}/sites/{siteId}/{fileName} {
-      allow read: if sameOrganization(orgId);
-      allow write: if canWrite(orgId)
-        && request.resource.size < 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+      allow read: if sameOrg(orgId);
+
+      allow create, update: if sameOrg(orgId)
+        && isManager()
+        && validImage();
+
+      allow delete: if canDelete(orgId);
     }
-    match /{allPaths=**} { allow read, write: if false; }
+
+    // Photos générales (ex. photo d'un collaborateur, d'un chantier).
+    match /organizations/{orgId}/images/{fileName} {
+      allow read: if sameOrg(orgId);
+
+      allow create, update: if sameOrg(orgId)
+        && canUpload()
+        && validImage();
+
+      allow delete: if canDelete(orgId);
+    }
+
+    // Contrats et justificatifs : lecture réservée à la Direction/RH et à la
+    // personne qui a déposé le fichier. Les autres catégories ne sont lisibles
+    // que si le document Firestore de même identifiant existe et n'est pas
+    // sensible : sans métadonnées, l'accès est REFUSÉ (le déposant lit par
+    // ses propres métadonnées, ce qui permet la lecture juste après l'envoi).
+    function documentReadableByTeam(documentId) {
+      return firestore.exists(
+          /databases/(default)/documents/documents/$(documentId)
+        )
+        && !(firestore.get(
+          /databases/(default)/documents/documents/$(documentId)
+        ).data.category in ['Contrat', 'Justificatif']);
+    }
+
+    function canReadDocument(documentId) {
+      return isHr()
+        || resource.metadata.uploaderId == request.auth.uid
+        || documentReadableByTeam(documentId);
+    }
+
+    // Documents (contrats, justificatifs, plans, rapports).
+    match /organizations/{orgId}/documents/{documentId}/{fileName} {
+      allow read: if sameOrg(orgId)
+        && canReadDocument(documentId);
+
+      allow create: if sameOrg(orgId)
+        && canUpload()
+        && request.resource.metadata.uploaderId == request.auth.uid
+        && request.resource.metadata.organizationId == orgId
+        && validDocument();
+
+      allow update: if sameOrg(orgId)
+        && canUpload()
+        && (isHr() || resource.metadata.uploaderId == request.auth.uid)
+        && request.resource.metadata.uploaderId == resource.metadata.uploaderId
+        && validDocument();
+
+      allow delete: if canDelete(orgId);
+    }
+
+    // Pièces des dossiers collaborateurs : Direction et RH.
+    match /organizations/{orgId}/employees/{employeeId}/{fileName} {
+      allow read: if sameOrg(orgId)
+        && (
+          isHr()
+          || employeeId == userDoc().data.employeeId
+        );
+
+      allow create, update: if sameOrg(orgId)
+        && isHr()
+        && validDocument();
+
+      allow delete: if sameOrg(orgId)
+        && isHr();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
   }
 }

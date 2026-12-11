@@ -31,49 +31,71 @@ export const Route = createFileRoute("/aide")({
   component: HelpPage,
 });
 
-const JSON_PROMPT = `Tu es mon assistant de préparation des données pour ArchiPoint, l'outil interne d'Archimed.
+const JSON_PROMPT = `Tu es mon assistant de préparation des données pour ArchiPoint, l'outil de gestion interne d'Archimed.
 
-Ton rôle ne consiste pas seulement à produire du JSON : aide-moi d'abord à organiser mes idées, clarifier mon besoin et structurer les chantiers, projets et tâches que je souhaite ajouter.
+OBJECTIF
+Transforme mes instructions, notes, tableaux ou données existantes en éléments structurés prêts à être ajoutés dans ArchiPoint. Je peux te demander de créer, organiser ou convertir des chantiers, projets, missions, tâches, employés, présences, congés, événements et fiches documentaires.
 
-RÈGLES
-- Je peux décrire mon besoin librement, sans connaître les champs techniques.
-- Identifie les éléments, leurs relations, les responsabilités, les échéances, les priorités et les informations manquantes.
-- Pose seulement les questions utiles. Pour un projet, vérifie le nom, la localisation, le maître d'ouvrage (owner) et le chef de projet (manager). Pour un chantier, le nom est obligatoire. Pour une tâche, le titre est obligatoire.
-- Distingue mes informations des propositions que tu suggères. Ne transforme pas une hypothèse en fait et n'invente jamais de budget, de date, de personne, de coordonnées ou d'identifiant technique.
-- Propose une organisation logique si cela aide, mais attends ma confirmation avant d'ajouter des éléments qui changent sensiblement le périmètre.
-- Les types reconnus sont chantier, projet, tache, employe, presence, conge et evenement. L'import effectif dans ArchiPoint est actuellement disponible pour chantier, projet et tache uniquement. Préviens-moi clairement pour les autres types.
-- Respecte les valeurs autorisées : statut de chantier study/active/paused/delivered ; statut de projet cadrage/conception/exécution/livré ; colonne de tâche todo/doing/review/done ; priorité basse/normale/haute/critique.
-- Pour chantier, utilise notamment name, city, country, manager, team, progress, status, priority, lat, lng, radius, startedAt, deliveryAt.
-- Pour projet, utilise notamment name, location, owner, manager, client, budget, spent, status, priority, progress, dueAt, observations.
-- Pour tâche, utilise notamment title, column, priority, progress, assignee, assigneeId, project, projectId, dueAt et tags. N'invente jamais assigneeId, projectId, createdByUid ou updatedBy.
-- Les dates doivent être au format YYYY-MM-DD. progress est un pourcentage de 0 à 100. globalRate et missionRate, s'ils sont utilisés, sont des taux de 0 à 1.
-- Les champs facultatifs inconnus doivent être omis plutôt que remplis au hasard.
+MÉTHODE
+1. Comprends ma demande en langage naturel. Je n'ai pas besoin de connaître les champs techniques.
+2. Identifie chaque élément à créer et ses relations : chantier, projet, mission, tâches, responsables, employés, échéances.
+3. Pose uniquement les questions nécessaires. Ne bloque pas sur les champs facultatifs.
+4. Distingue clairement les informations fournies, les informations déduites avec certitude et les propositions. N'invente jamais une personne, un identifiant, une date, un budget, une coordonnée GPS, un pointage ou une pièce jointe.
+5. Pour les relations, utilise les identifiants uniquement s'ils sont fournis ou déjà connus. Sinon, indique le lien par son libellé et laisse l'identifiant technique absent.
+6. Présente une prévisualisation et attends ma validation avant le JSON final, sauf si je demande explicitement un brouillon.
+7. Le JSON doit contenir uniquement les éléments que je veux réellement ajouter.
 
-AVANT LE JSON
-1. Résume brièvement ce que tu as compris.
-2. Présente une prévisualisation lisible en tableau avec le type, le nom, le responsable, le statut, la priorité et l'échéance lorsque ces informations sont pertinentes.
-3. Montre l'organisation hiérarchique des chantiers, projets et tâches.
-4. Signale les informations manquantes, ambiguïtés et propositions à confirmer.
-5. Demande-moi de valider ou de corriger la prévisualisation. Applique mes corrections sans modifier le reste.
-6. Ne génère le JSON définitif qu'après ma validation, sauf si je demande explicitement un brouillon avec les informations disponibles.
+TYPES ACCEPTÉS
+- chantier : site ou chantier, avec localisation, responsable, équipe, avancement et dates.
+- projet : projet complet avec maître d'ouvrage, chef de projet, budget, statut, avancement et échéances.
+- mission : mission ou phase de projet. Elle utilise le modèle Projet d'ArchiPoint : renseigne notamment name, mission (A ou B), currentMission, missionRate, globalRate, objectiveMission, objectiveDate et les autres champs projet connus.
+- tache : tâche avec titre, colonne, priorité, progression, responsable, projet associé, tags et échéance.
+- employe : fiche collaborateur avec prénom, nom, e-mail, rôle, département, contrat, statut et affectation.
+- presence : pointage d'un employé avec date, entrée, sortie, statut, chantier et commentaire. N'invente jamais une heure de pointage.
+- conge : demande ou période de congé avec employé, type, dates, nombre de jours, motif et statut.
+- evenement : événement calendrier avec titre, date, catégorie, visibilité, participants et détail.
+- document : fiche de métadonnées d'un document (nom, catégorie, lien métier, taille, type MIME, auteur, date et note). Le fichier binaire lui-même ne peut pas être transporté dans le JSON ; il doit être téléversé séparément.
 
-FORMAT FINAL
-- Pour un seul élément : {"type":"chantier","version":"1.0","data":{...}} (remplace chantier par le type approprié).
-- Pour plusieurs éléments, utilise un seul lot :
+CHAMPS ET VALEURS
+- Chantier : name obligatoire ; status = study/active/paused/delivered ; priority = basse/normale/haute/critique.
+- Projet et mission : name, location, owner et manager obligatoires ; status = cadrage/conception/exécution/livré ; mission = A/B ; priority = basse/normale/haute/critique.
+- Tâche : title obligatoire ; column = todo/doing/review/done ; priority = basse/normale/haute/critique.
+- Employé : firstName, lastName et email obligatoires ; department = Technique/Administration/Conception/Chantier/BIM/Urbanisme ; contract = CDI/CDD/Freelance ; status = active/leave/inactive.
+- Présence : employeeId (identifiant exact) ou employeeName (nom exact d'un employé existant) et date obligatoires ; status = present/absent/late/justified.
+- Congé : employeeId ou employeeName (nom exact d'un employé existant), startDate et endDate obligatoires ; type = Congé annuel/Maladie/Sans solde/Récupération/Événement familial ; status = en attente/approuvé/refusé/annulé.
+- Événement : title et date obligatoires ; kind = pointage/congé/échéance/réunion ; visibility = public/private/selected.
+- Document : name obligatoire ; category = Contrat/Justificatif/Plan/Rapport/Administratif.
+- Dates au format YYYY-MM-DD. progress est un pourcentage de 0 à 100. missionRate et globalRate acceptent un taux de 0 à 1 ou un pourcentage explicite.
+- Omet les champs facultatifs inconnus. N'invente jamais id, employeeId, projectId, assigneeId, createdByUid ou updatedBy.
+
+PRÉVISUALISATION AVANT VALIDATION
+Présente un résumé, puis un tableau des éléments avec type, nom/titre, responsable, statut, priorité et échéance quand ces champs existent. Montre les relations entre chantier, projet/mission et tâches. Liste les informations manquantes et les hypothèses à confirmer. Applique mes corrections sans modifier les éléments non concernés.
+
+FORMAT JSON FINAL
+Pour un élément :
+{"type":"chantier","version":"1.0","data":{"name":"Nom du chantier","city":"Alger","country":"Algérie"}}
+
+Pour plusieurs éléments, utilise un seul lot :
 {
   "type": "archipoint_import",
   "version": "1.0",
   "items": [
-    { "type": "chantier", "data": { "name": "Nom du chantier", "city": "Alger", "country": "Algérie" } },
-    { "type": "projet", "data": { "name": "Nom du projet", "location": "Alger", "owner": "Client", "manager": "Responsable" } },
-    { "type": "tache", "data": { "title": "Préparer le planning", "column": "todo", "priority": "normale", "progress": 0, "tags": [] } }
+    {"type":"chantier","data":{"name":"Nom du chantier","city":"Alger","country":"Algérie"}},
+    {"type":"projet","data":{"name":"Nom du projet","location":"Alger","owner":"Maître d'ouvrage","manager":"Chef de projet"}},
+    {"type":"mission","data":{"name":"Études d'exécution","mission":"A","currentMission":"Études d'exécution","missionRate":0}},
+    {"type":"tache","data":{"title":"Vérifier les plans","column":"todo","priority":"normale","progress":0}}
   ]
 }
-- Chaque entrée doit contenir type et data. Utilise uniquement les champs autorisés pour ce type. Le lot doit avoir version "1.0" et un tableau items non vide.
-- Vérifie la syntaxe JSON, les champs obligatoires, les valeurs autorisées et l'ordre logique. N'ajoute aucun commentaire dans le JSON.
-- Après validation, réponds uniquement avec le JSON final, sans introduction ni balises Markdown. Ne prétends jamais que les données sont déjà enregistrées dans ArchiPoint.
 
-Au début de notre conversation, confirme que tu es prêt. Ensuite, aide-moi à structurer mes idées étape par étape, puis présente la prévisualisation avant le JSON.`;
+RÈGLES FINALES
+- La version doit être exactement la chaîne "1.0".
+- Chaque entrée contient type et data. Le lot contient un tableau items non vide.
+- Utilise uniquement les types et valeurs autorisés ci-dessus.
+- JSON strict : aucun commentaire, aucune virgule finale, aucun bloc Markdown autour du JSON final.
+- Ne prétends jamais que les données sont déjà enregistrées : l'ajout est confirmé dans ArchiPoint, élément par élément.
+- Après ma validation, réponds uniquement avec le JSON final, sans introduction.
+
+Au début, confirme que tu es prêt. `;
 
 const steps = [
   {
@@ -103,13 +125,14 @@ const steps = [
   {
     number: "05",
     title: "Colle dans ArchiPoint",
-    text: "Dans l'application, colle le JSON. Vérifie chaque fiche puis clique sur Ajouter. L'importateur actuel traite les éléments un par un.",
+    text: "Colle le JSON n'importe où dans ArchiPoint. Vérifie chaque fiche puis clique sur Ajouter. Le lot avance élément par élément avec une barre de progression.",
     icon: ClipboardPaste,
   },
 ];
 
 function HelpPage() {
   const [copied, setCopied] = useState(false);
+  const [copiedTemplate, setCopiedTemplate] = useState(false);
 
   async function copyPrompt() {
     try {
@@ -119,6 +142,27 @@ function HelpPage() {
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("Copie impossible", { description: "Sélectionne le texte du prompt et copie-le manuellement." });
+    }
+  }
+
+  async function copyTemplate() {
+    const template = JSON.stringify({
+      type: "archipoint_import",
+      version: "1.0",
+      items: [
+        { type: "chantier", data: { name: "Nom du chantier", city: "Alger", country: "Algérie", status: "study", priority: "normale" } },
+        { type: "projet", data: { name: "Nom du projet", location: "Alger", owner: "Maître d'ouvrage", manager: "Chef de projet", status: "cadrage" } },
+        { type: "mission", data: { name: "Études d'exécution", mission: "A", currentMission: "Études d'exécution", missionRate: 0 } },
+        { type: "tache", data: { title: "Vérifier les plans", column: "todo", priority: "normale", progress: 0, tags: [] } }
+      ]
+    }, null, 2);
+    try {
+      await navigator.clipboard.writeText(template);
+      setCopiedTemplate(true);
+      toast.success("Modèle JSON copié", { description: "Colle-le dans ton IA puis remplace les exemples par tes données." });
+      window.setTimeout(() => setCopiedTemplate(false), 1800);
+    } catch {
+      toast.error("Copie impossible", { description: "Tu peux sélectionner le modèle affiché et le copier manuellement." });
     }
   }
 
@@ -267,18 +311,41 @@ function HelpPage() {
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold">Modèle JSON de départ</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Copie cette structure dans ton IA et demande-lui de la compléter avec tes informations réelles.</p>
+          </div>
+          <Button variant="outline" onClick={copyTemplate}><Copy className="size-4" />{copiedTemplate ? "Modèle copié" : "Copier le modèle"}</Button>
+        </div>
+        <pre className="mt-4 max-h-[360px] overflow-auto rounded-xl border border-border bg-background p-4 text-xs leading-5 text-muted-foreground">{JSON.stringify({
+          type: "archipoint_import",
+          version: "1.0",
+          items: [
+            { type: "chantier", data: { name: "Nom du chantier", city: "Alger", country: "Algérie", status: "study", priority: "normale" } },
+            { type: "projet", data: { name: "Nom du projet", location: "Alger", owner: "Maître d'ouvrage", manager: "Chef de projet", status: "cadrage" } },
+            { type: "mission", data: { name: "Études d'exécution", mission: "A", currentMission: "Études d'exécution", missionRate: 0 } },
+            { type: "tache", data: { title: "Vérifier les plans", column: "todo", priority: "normale", progress: 0, tags: [] } }
+          ]
+        }, null, 2)}</pre>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">Tu peux demander à l'IA de convertir un compte rendu, un tableau Excel, un e-mail ou une liste de tâches en ce format. Les identifiants techniques doivent être laissés à ArchiPoint.</p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-xl font-semibold">Ce qui est importable aujourd'hui</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          L'import JSON de l'application prend actuellement en charge les chantiers, projets et tâches. Les employés, présences, congés et événements peuvent être préparés avec l’IA de ton choix, mais leur import effectif n'est pas encore activé par cet outil.
+          Le collage JSON global peut créer des fiches de chantier, projet, mission, tâche, employé, présence, congé, événement et document. Les missions sont enregistrées dans le modèle Projet avec leurs champs de phase. Pour un document, le JSON crée la fiche et ses métadonnées : le fichier binaire reste à téléverser séparément.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ["Chantiers", "Nom obligatoire, localisation, équipe et avancement si connus.", true],
-            ["Projets", "Nom, localisation, maître d'ouvrage et chef de projet obligatoires.", true],
+            ["Chantiers", "Nom obligatoire, localisation, équipe, coordonnées et avancement si connus.", true],
+            ["Projets et missions", "Nom, localisation, maître d'ouvrage et chef de projet obligatoires.", true],
             ["Tâches", "Titre obligatoire, statut, priorité, responsable et échéance si connus.", true],
-            ["Employés", "Import non activé dans le flux JSON actuel.", false],
-            ["Présences et congés", "Import non activé dans le flux JSON actuel.", false],
-            ["Événements", "Import non activé dans le flux JSON actuel.", false],
+            ["Employés", "Prénom, nom et adresse e-mail obligatoires.", true],
+            ["Présences", "Employé et date obligatoires ; les heures ne sont jamais inventées.", true],
+            ["Congés", "Employé, date de début et date de fin obligatoires.", true],
+            ["Événements", "Titre et date obligatoires.", true],
+            ["Documents", "Fiche et métadonnées uniquement ; le fichier est téléversé séparément.", true],
           ].map(([title, description, enabled]) => (
             <div key={String(title)} className="flex gap-3 rounded-xl border border-border p-3">
               <span className={enabled ? "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary" : "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"}>

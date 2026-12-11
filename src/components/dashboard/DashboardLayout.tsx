@@ -23,9 +23,11 @@ const DEFAULT_MODULES = [
   { id: "overview", label: "En-tête et actions", visible: true },
   { id: "presence-kpis", label: "KPIs présence", visible: true },
   { id: "operations-kpis", label: "KPIs opérationnels", visible: true },
-  { id: "charts", label: "Graphiques", visible: true },
-  { id: "tasks", label: "Tâches et synthèse", visible: true },
-  { id: "attendance", label: "Pointages et alertes", visible: true },
+  { id: "hours-kpis", label: "KPIs heures et taux", visible: true },
+  { id: "project-analytics", label: "Analyse des projets et présences", visible: true },
+  { id: "hours-charts", label: "Graphiques heures et statuts", visible: true },
+  { id: "tasks-summary", label: "Tâches et synthèse", visible: true },
+  { id: "attendance-feed", label: "Dernières présences et alertes", visible: true },
   { id: "team", label: "Équipe et projets", visible: true },
   { id: "quick-links", label: "Accès rapides", visible: true },
 ] as const;
@@ -144,7 +146,7 @@ export function DashboardLayout({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
           <LayoutDashboard className="size-4" />
@@ -199,9 +201,9 @@ export function DashboardLayout({
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={available.map((module) => module.id)} strategy={verticalListSortingStrategy}>
-          <div className="space-y-8">
+          <div className="space-y-10 xl:space-y-12">
             {available.map((module, index) => {
-              const child = childArray[index];
+              const child = childById.get(module.id);
               if (!module.visible || !child) return null;
               return (
                 <SortableModule key={module.id} id={module.id} editing={editing}>

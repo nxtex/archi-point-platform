@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -28,17 +29,21 @@ import {
   FolderKanban,
   ListChecks,
   CalendarDays,
+  MapPin,
+  Activity,
+  ClipboardList,
 } from "lucide-react";
 
 import { EmptyState, KpiCard, Panel, PriorityTag, Progress, QuickLink, StatusBadge, TableSkeleton } from "@/components/kit";
-import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ARCHI_IMAGES, initials } from "@/data/demo";
-import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects, useTasks } from "@/data/hooks";
+import { ARCHI_IMAGES, initials, todayKey as getTodayKey } from "@/data/demo";
+import { useAlerts, useAttendance, useDashboard, useEmployees, useProjects, useSites, useTasks, useLeaves } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { greetingFor } from "@/lib/greeting";
+
+const PointsMap = lazy(() => import("@/components/map/PointsMap"));
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -81,13 +86,45 @@ function Dashboard() {
   const { data: alerts } = useAlerts();
   const { data: projects } = useProjects();
   const { data: tasks } = useTasks();
+  const { data: sites } = useSites();
+  const { data: leaves } = useLeaves();
+  const [mapReady, setMapReady] = useState(false);
+  useEffect(() => setMapReady(true), []);
   const { user, scope, canSee } = useAuth();
   const personal = scope === "self";
   const firstName = (user?.name ?? "").split(" ")[0] || "";
   const greeting = useMemo(() => greetingFor(), []);
 
   const latest = (attendance ?? []).slice(0, 6);
-  const top = [...(employees ?? [])].sort((a, b) => b.attendanceRate - a.attendanceRate).slice(0, 5);
+  const todayKey = getTodayKey();
+  const gpsToday = (attendance ?? []).filter((row) => row.date === todayKey && typeof row.latitude === "number" && typeof row.longitude === "number");
+  const projectStatus = [
+    { name: "Cadrage", value: (projects ?? []).filter((p) => p.status === "cadrage").length },
+    { name: "Conception", value: (projects ?? []).filter((p) => p.status === "conception").length },
+    { name: "Exécution", value: (projects ?? []).filter((p) => p.status === "exécution").length },
+    { name: "Livré", value: (projects ?? []).filter((p) => p.status === "livré").length },
+  ].filter((item) => item.value > 0);
+  const projectProgress = (projects ?? []).slice(0, 8).map((p) => ({ name: p.name, avancement: p.progress }));
+  const globalProjectProgress = projects?.length ? Math.round(projects.reduce((sum, p) => sum + p.progress, 0) / projects.length) : 0;
+  const openTasks = (tasks ?? []).filter((task) => task.column !== "done");
+  const overdueTasks = openTasks.filter((task) => task.dueAt && task.dueAt < todayKey);
+  const pendingLeaves = (leaves ?? []).filter((leave) => leave.status === "en attente");
+  const mapPoints = gpsToday.length
+    ? gpsToday.map((row) => {
+        const employee = employees?.find((item) => item.id === row.employeeId);
+        return { id: row.id, label: employee ? employee.firstName + " " + employee.lastName : "Pointage", sublabel: row.site + " · " + (row.checkIn ?? "Pointage GPS"), lat: row.latitude!, lng: row.longitude!, accent: true };
+      })
+    : (sites ?? []).filter((site) => Number.isFinite(site.lat) && Number.isFinite(site.lng) && (site.lat !== 0 || site.lng !== 0)).map((site) => ({ id: site.id, label: site.name, sublabel: site.city + ", " + site.country + " · localisation du chantier", lat: site.lat, lng: site.lng, radius: site.radius, accent: true }));
+  // Ne pas afficher les taux préremplis des fiches employés : le classement
+  // repose uniquement sur les pointages réellement observés sur la période.
+  const top = (metrics?.employeeRates ?? [])
+    .filter((entry) => entry.rate !== null)
+    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))
+    .slice(0, 5)
+    .flatMap((entry) => {
+      const employee = (employees ?? []).find((item) => item.id === entry.employeeId);
+      return employee ? [{ ...employee, attendanceRate: entry.rate ?? 0, presentDays: entry.presentDays, observedDays: entry.observedDays }] : [];
+    });
 
   return (
     <DashboardLayout>
@@ -134,26 +171,99 @@ function Dashboard() {
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 sm:gap-5 xl:grid-cols-4">
         <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
         <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
         <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
-        <KpiCard label={personal ? "Mes absences justifiées" : "Présences justifiées"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
+        <KpiCard label={personal ? "Mes absences justifiées" : "Présents justifiés"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
         <KpiCard label="Employés actifs" value={metrics?.activeEmployees ?? 0} icon={Users} loading={isLoading} />
         <KpiCard label="Chantiers actifs" value={metrics?.activeSites ?? 0} icon={Building2} loading={isLoading} />
         <KpiCard label="Projets en cours" value={metrics?.activeProjects ?? 0} icon={FolderKanban} loading={isLoading} />
         <KpiCard label="Tâches ouvertes" value={metrics?.openTasks ?? 0} icon={ListChecks} loading={isLoading} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5">
         <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
         <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} />
       </section>
 
+
+      {!personal && (
+        <div className="space-y-10 xl:space-y-12">
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:max-w-2xl">
+            <KpiCard label="Chantiers en cours" value={(sites ?? []).filter((site) => site.status === "active").length} icon={MapPin} loading={!sites} />
+            <KpiCard label="Avancement global" value={globalProjectProgress + "%"} icon={Activity} loading={!projects} />
+          </section>
+          <section className="grid gap-5 lg:grid-cols-[1.4fr_1fr_1fr]">
+            <Panel title="Avancement des projets" description="Progression enregistrée sur les projets" actions={<Button asChild variant="ghost" size="sm"><Link to="/projets">Tous les projets ↗</Link></Button>} bodyClassName="p-3 pt-5">
+              {!projects ? <Skeleton className="h-[240px] w-full" /> : projectProgress.length === 0 ? <EmptyState icon={FolderKanban} title="Aucun projet" description="Les projets apparaîtront ici après leur création." /> : (
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={projectProgress}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                    <XAxis dataKey="name" stroke="var(--color-muted-foreground)" fontSize={10} tickLine={false} axisLine={false} interval={0} angle={-12} textAnchor="end" height={55} />
+                    <YAxis domain={[0, 100]} stroke="var(--color-muted-foreground)" fontSize={10} tickLine={false} axisLine={false} />
+                    {ChartTooltip()}
+                    <Bar dataKey="avancement" name="Avancement" fill="var(--color-chart-1)" radius={[5, 5, 0, 0]} maxBarSize={42} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </Panel>
+            <Panel title="Répartition des projets" description="Selon le statut actuel" bodyClassName="p-3 pt-5">
+              {!projects ? <Skeleton className="h-[240px] w-full" /> : projectStatus.length === 0 ? <EmptyState icon={FolderKanban} title="Aucun projet" description="Aucune répartition disponible." /> : (
+                <>
+                  <ResponsiveContainer width="100%" height={190}>
+                    <PieChart>
+                      <Pie data={projectStatus} dataKey="value" nameKey="name" innerRadius={55} outerRadius={82} paddingAngle={3} stroke="var(--color-card)">
+                        {projectStatus.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                      </Pie>
+                      {ChartTooltip()}
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="grid grid-cols-2 gap-2 px-2">
+                    {projectStatus.map((item, i) => <div key={item.name} className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />{item.name}</span><strong className="text-foreground">{item.value}</strong></div>)}
+                  </div>
+                </>
+              )}
+            </Panel>
+            <Panel title="Présences & activité" description="Synthèse des pointages du jour">
+              <div className="space-y-4">
+                <div><p className="text-3xl font-semibold tabular-nums">{metrics?.attendanceRate ?? 0}%</p><p className="text-xs text-muted-foreground">Taux de présence aujourd'hui</p></div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[var(--color-chart-1)]" style={{ width: Math.min(metrics?.attendanceRate ?? 0, 100) + "%" }} /></div>
+                {[
+                  { label: "Présents", value: metrics?.present ?? 0, color: "bg-[var(--color-success)]" },
+                  { label: "Absents", value: metrics?.absent ?? 0, color: "bg-[var(--color-destructive)]" },
+                  { label: "Retards", value: metrics?.late ?? 0, color: "bg-[var(--color-warning)]" },
+                  { label: "Justifiés", value: metrics?.justified ?? 0, color: "bg-muted-foreground" },
+                ].map((item) => <div key={item.label} className="flex items-center justify-between border-b border-border pb-2 text-sm"><span className="flex items-center gap-2 text-muted-foreground"><span className={"size-2 rounded-full " + item.color} />{item.label}</span><strong className="tabular-nums">{item.value}</strong></div>)}
+              </div>
+            </Panel>
+          </section>
+          <section className="grid gap-5 lg:grid-cols-[1.1fr_1.1fr_0.8fr]">
+            <Panel title="Sites suivis" description="Avancement et localisation" actions={<Button asChild variant="ghost" size="sm"><Link to="/chantiers">Voir les sites ↗</Link></Button>}>
+              {!sites ? <TableSkeleton rows={3} cols={2} /> : sites.length === 0 ? <EmptyState icon={Building2} title="Aucun site suivi" description="Les chantiers apparaîtront ici." /> : <ul className="space-y-4">{sites.slice(0, 5).map((site) => <li key={site.id} className="flex items-center gap-3"><div className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted"><img src={site.image} alt="" className="size-full object-cover" /></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{site.name}</p><p className="truncate text-xs text-muted-foreground">{site.city}, {site.country}</p><Progress value={site.progress} className="mt-2" /></div><span className="text-xs tabular-nums">{site.progress}%</span></li>)}</ul>}
+            </Panel>
+            <Panel title="Dernières présences" description="Historique des pointages" actions={<Button asChild variant="ghost" size="sm"><Link to="/presences">Tout voir ↗</Link></Button>}>
+              {!attendance ? <TableSkeleton rows={3} cols={2} /> : latest.length === 0 ? <EmptyState icon={Clock} title="Aucun pointage récent" description="Les pointages enregistrés apparaîtront ici." /> : <ul className="divide-y divide-border">{latest.slice(0, 5).map((row) => { const employee = employees?.find((e) => e.id === row.employeeId); return <li key={row.id} className="flex items-center justify-between gap-3 py-2.5"><div className="min-w-0"><p className="truncate text-sm font-medium">{employee ? employee.firstName + " " + employee.lastName : row.employeeId}</p><p className="truncate text-xs text-muted-foreground">{row.site} · {row.checkIn ?? "—"}</p></div><StatusBadge status={row.status} /></li>; })}</ul>}
+            </Panel>
+            <Panel title="À suivre" description="Tâches et alertes opérationnelles">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-border pb-3 text-sm"><span className="flex items-center gap-2 text-muted-foreground"><ClipboardList className="size-4" />Tâches ouvertes</span><strong>{openTasks.length}</strong></div>
+                <div className="flex items-center justify-between border-b border-border pb-3 text-sm"><span className="flex items-center gap-2 text-muted-foreground"><CalendarDays className="size-4" />Congés en attente</span><strong>{pendingLeaves.length}</strong></div>
+                <div className="flex items-center justify-between border-b border-border pb-3 text-sm"><span className="flex items-center gap-2 text-muted-foreground"><Clock className="size-4" />Tâches en retard</span><strong>{overdueTasks.length}</strong></div>
+                <div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-muted-foreground"><AlertTriangle className="size-4" />Alertes non lues</span><strong>{(alerts ?? []).filter((alert) => !alert.read).length}</strong></div>
+                <Button asChild variant="ghost" size="sm" className="px-0"><Link to="/taches">Ouvrir les tâches ↗</Link></Button>
+              </div>
+            </Panel>
+          </section>
+          <Panel title="Carte des présences" description={gpsToday.length ? "Positions GPS enregistrées lors des pointages d'aujourd'hui." : "Aucun pointage GPS aujourd'hui : affichage des localisations de chantiers à titre de repère."} actions={<Button asChild variant="ghost" size="sm"><Link to="/presences">Gérer les présences ↗</Link></Button>} bodyClassName="p-0 overflow-hidden rounded-b-xl">
+            {!mapReady || (!attendance && !sites) ? <Skeleton className="h-[360px] w-full" /> : mapPoints.length === 0 ? <div className="p-8"><EmptyState icon={MapPin} title="Aucune position disponible" description="Les positions GPS apparaîtront après les premiers pointages géolocalisés." /></div> : <Suspense fallback={<Skeleton className="h-[360px] w-full" />}><PointsMap points={mapPoints} height={360} /></Suspense>}
+          </Panel>
+        </div>
+      )}
 
       <section className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <Panel title="Heures et présences" description="8 dernières semaines" bodyClassName="p-3 pt-5">
@@ -321,8 +431,10 @@ function Dashboard() {
 
       {!personal && <section className="grid gap-5 lg:grid-cols-[1fr_1fr_1fr]">
         <Panel title="Top employés" description="Taux de présence">
-          {!employees ? (
+          {!employees || isLoading ? (
             <TableSkeleton rows={5} cols={2} />
+          ) : top.length === 0 ? (
+            <EmptyState icon={Users} title="Pas encore de données" description="Le classement apparaîtra après les premiers pointages réels." />
           ) : (
             <ol className="space-y-4">
               {top.map((e, i) => (
@@ -341,6 +453,7 @@ function Dashboard() {
                       {e.firstName} {e.lastName}
                     </Link>
                     <Progress value={e.attendanceRate} className="mt-1.5" />
+                    <p className="mt-0.5 text-[0.68rem] text-muted-foreground">{e.presentDays}/{e.observedDays} jours pointés</p>
                   </div>
                   <span className="shrink-0 text-xs tabular-nums">{e.attendanceRate} %</span>
                 </li>

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BellOff, CheckCheck, Clock, FileWarning, TriangleAlert, UploadCloud, UserRoundX } from "lucide-react";
+import { BellOff, CalendarDays, CheckCheck, Clock, FileWarning, TriangleAlert, UploadCloud, UserRoundX } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -7,7 +7,7 @@ import { EmptyState, PageHeader, Panel, TableSkeleton } from "@/components/kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAlerts } from "@/data/hooks";
+import { useAlerts, useMarkAlerts } from "@/data/hooks";
 import type { Alert } from "@/data/types";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +31,7 @@ const ICONS = {
   anomalie: TriangleAlert,
   import: UploadCloud,
   erreur: FileWarning,
+  conge: CalendarDays,
 } as const;
 
 const SEVERITY = {
@@ -42,6 +43,7 @@ const SEVERITY = {
 
 function Page() {
   const { data } = useAlerts();
+  const mark = useMarkAlerts();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [tab, setTab] = useState("all");
 
@@ -64,14 +66,15 @@ function Page() {
       <PageHeader
         eyebrow="Suivi RH"
         title="Notifications"
-        description="Alertes automatiques : retards répétés, absences non justifiées, anomalies de pointage et imports."
+        description="Alertes automatiques : demandes de congé, retards, absences, anomalies de pointage et imports."
         actions={
           <Button
             variant="outline"
             disabled={unread === 0}
             onClick={() => {
+              const ids = alerts.filter((a) => !a.read).map((a) => a.id);
               setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
-              toast.success("Toutes les alertes marquées comme lues");
+              mark.mutate({ ids, read: true }, { onSuccess: () => toast.success("Toutes les alertes marquées comme lues"), onError: () => toast.error("Impossible de mettre à jour les notifications.") });
             }}
           >
             <CheckCheck className="size-4" /> Tout marquer comme lu
@@ -91,6 +94,7 @@ function Page() {
               <TabsTrigger value="critical">Critiques</TabsTrigger>
               <TabsTrigger value="retard">Retards</TabsTrigger>
               <TabsTrigger value="absence">Absences</TabsTrigger>
+              <TabsTrigger value="conge">Congés</TabsTrigger>
             </TabsList>
           </Tabs>
         }
@@ -133,7 +137,10 @@ function Page() {
                     variant="ghost"
                     size="sm"
                     className="shrink-0"
-                    onClick={() => setAlerts((prev) => prev.map((x) => (x.id === a.id ? { ...x, read: !x.read } : x)))}
+                    onClick={() => {
+                      setAlerts((prev) => prev.map((x) => (x.id === a.id ? { ...x, read: !x.read } : x)));
+                      mark.mutate({ ids: [a.id], read: !a.read }, { onError: () => toast.error("Impossible de mettre à jour la notification.") });
+                    }}
                   >
                     {a.read ? "Marquer non lu" : "Marquer lu"}
                   </Button>

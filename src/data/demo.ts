@@ -98,7 +98,8 @@ function iso(daysAgo: number, hour = 9, minute = 0) {
 function dateKey(daysAgo: number) {
   const d = new Date();
   d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().slice(0, 10);
+  // Date locale (et non UTC) : doit correspondre à la date enregistrée par le pointage.
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function buildEmployees(): Employee[] {
