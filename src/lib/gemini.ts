@@ -74,7 +74,7 @@ export async function askGemini(prompt: string): Promise<string> {
         store: false,
         system_instruction: "Tu es Archi IA, l'assistant intégré à ArchiPoint, une plateforme de gestion de projets, chantiers, équipes, tâches et présences. Réponds en français, de façon claire et utile. Ne prétends jamais accéder aux données réelles de l'application si elles ne sont pas incluses dans le message. N'invente aucune donnée.",
         input: prompt,
-        generation_config: { max_output_tokens: 1200 },
+        generation_config: { max_output_tokens: 6000 },
       }),
     });
   } catch {
