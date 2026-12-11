@@ -5,7 +5,7 @@ import "./archi-ai.css";
 /* ───────────────────────────── copy ───────────────────────────── */
 const COPY = {
   placeholder: "Posez votre question…",
-  labels: ["Réflexion", "Recherche", "Analyse", "Préparation"],
+  labels: ["Analyse en cours"],
   done: "Terminé",
   answerTitle: "Réponse",
   answerBody: "La réponse apparaîtra ici.",
@@ -257,7 +257,7 @@ const COLORS: string[] = (() => {
   const out: string[] = [];
   for (let gi = 0; gi <= G_STEPS; gi++) {
     const g = gi / G_STEPS;
-    const r = Math.round(lerp(235, 142, g)), gg = Math.round(lerp(235, 46, g)), b = Math.round(lerp(235, 71, g));
+    const r = Math.round(lerp(255, 142, g)), gg = Math.round(lerp(233, 28, g)), b = Math.round(lerp(230, 34, g));
     for (let ai = 0; ai <= A_STEPS; ai++) out.push(`rgba(${r},${gg},${b},${(ai / A_STEPS).toFixed(3)})`);
   }
   return out;
@@ -313,6 +313,32 @@ function createOrb(canvas: HTMLCanvasElement, getSpeed: () => number, isReduced:
     const f2x = Math.cos(b2) * Math.cos(a2), f2y = Math.sin(b2), f2z = Math.cos(b2) * Math.sin(a2);
     const lat = Math.sin(time * 2.2);
     const swirlK = P.vortex * 1.5;
+
+    // Orb spatial ArchiPoint : coque rouge profonde, cœur blanc et disque orbital discret.
+    if (P.alpha > 0.001) {
+      const radius = ORB_R * P.pop;
+      ctx.save();
+      ctx.globalAlpha = P.alpha;
+      ctx.shadowColor = "rgba(224, 68, 68, .48)";
+      ctx.shadowBlur = 28;
+      ctx.beginPath();
+      ctx.ellipse(C0, C0 + 5, radius * 1.28, radius * 0.34, -0.24, 0, TAU);
+      ctx.strokeStyle = "rgba(224, 68, 68, .72)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      const shell = ctx.createRadialGradient(C0 - radius * 0.34, C0 - radius * 0.42, radius * 0.04, C0, C0, radius);
+      shell.addColorStop(0, "#FFFFFF");
+      shell.addColorStop(0.2, "#FFE9E6");
+      shell.addColorStop(0.52, "#E04444");
+      shell.addColorStop(0.82, "#9B2222");
+      shell.addColorStop(1, "#3A0C10");
+      ctx.beginPath();
+      ctx.arc(C0, C0, radius, 0, TAU);
+      ctx.fillStyle = shell;
+      ctx.fill();
+      ctx.restore();
+    }
 
     for (let n = 0; n < N; n++) {
       const dx = DX[n], dy = DY[n], dz = DZ[n], u = DU[n];
