@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import mark from "@/assets/archipoint-mark.png";
+import { LogoMark } from "@/components/brand/Logo";
 
 const SEEN_KEY = "archipoint.splash.seen";
 
@@ -46,13 +46,7 @@ export function SplashScreen() {
     >
       <div className="rule-grid absolute inset-0 opacity-40" />
       <div className="relative flex flex-col items-center">
-        <img
-          src={mark}
-          alt=""
-          width={88}
-          height={88}
-          className="size-20 animate-[splash-mark_900ms_cubic-bezier(0.22,1,0.36,1)_both] object-contain"
-        />
+        <LogoMark className="size-20 animate-[splash-mark_900ms_cubic-bezier(0.22,1,0.36,1)_both] text-foreground" />
         <p className="text-display mt-6 animate-[splash-rise_700ms_260ms_cubic-bezier(0.22,1,0.36,1)_both] text-2xl tracking-[0.08em]">
           ARCHIPOINT
         </p>
