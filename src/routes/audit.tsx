@@ -15,9 +15,9 @@ import type { ChangeScope } from "@/data/store";
 export const Route = createFileRoute("/audit")({
   head: () => ({
     meta: [
-      { title: "Journal d'audit — ArchiPoint." },
+      { title: "Journal d'audit — ArchiPoint" },
       { name: "description", content: "Traçabilité complète des modifications : utilisateur, champ, avant/après, IP." },
-      { property: "og:title", content: "Journal d'audit — ArchiPoint." },
+      { property: "og:title", content: "Journal d'audit — ArchiPoint" },
       { property: "og:description", content: "Traçabilité des modifications de présence et de configuration." },
       { property: "og:url", content: "/audit" },
     ],
