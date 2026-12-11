@@ -6,7 +6,7 @@ import { listAttendances, listEmployees, listEvents, listProjects, listSites, li
 
 type EntityKind = "site" | "project" | "task" | "event";
 type Operation = { action: "create" | "update"; entity: EntityKind; id?: string; ref?: string; data: Record<string, unknown> };
-type Plan = { answer: string; operations: Operation[] };
+type Plan = { answer: string; operations: Operation[]; visualization?: Record<string, unknown> };
 const MANAGERS = ["Direction", "RH", "Chef de projet", "Conducteur de travaux"];
 const WRITERS = [...MANAGERS, "Employé"];
 
@@ -27,7 +27,7 @@ function parsePlan(raw: string): Plan {
     }
     if (item.action === "update" && typeof item.id !== "string") throw new Error("Une modification doit cibler un identifiant existant.");
   }
-  return { answer: parsed.answer, operations: parsed.operations as Operation[] };
+  return { answer: parsed.answer, operations: parsed.operations as Operation[], visualization: isRecord(parsed.visualization) ? parsed.visualization : undefined };
 }
 async function readSnapshot() {
   if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré.");
@@ -46,14 +46,14 @@ async function readSnapshot() {
   return { sites, projects, tasks, events, employees, attendances };
 }
 const SYSTEM_PROMPT = [
-  "Tu es Archi IA, assistant opérationnel d'ArchiPoint. Réponds uniquement par un objet JSON valide, sans Markdown : {\"answer\":\"réponse française\",\"operations\":[]}.",
+  "Tu es Archi IA, assistant expert d'ArchiPoint, plateforme de pilotage de projets architecturaux et chantiers. Réponds uniquement par un objet JSON valide : {\"answer\":\"réponse française complète en Markdown\",\"operations\":[],\"visualization\":null}.",
   "Opération : {\"action\":\"create\"|\"update\",\"entity\":\"site\"|\"project\"|\"task\"|\"event\",\"id\":\"identifiant exact seulement pour update\",\"ref\":\"alias court facultatif pour une création\",\"data\":{...}}. Pour créer un projet et ses tâches dans le même plan, donne au projet un ref et utilise projectRef égal à ce ref dans chaque tâche. Ne crée pas d’ID Firestore.",
   "site obligatoire : name, city, country, image, manager, team tableau d'identifiants employés, progress nombre 0-100, status study|active|paused|delivered, priority basse|normale|haute|critique, lat, lng, startedAt, deliveryAt.",
   "project obligatoire : name, code nombre, mission A|B, lot, location, owner, odsDate, currentMission, missionRate, globalRate, nextDeposit, monthDone, nextMonth, observations, client, budget, spent, status cadrage|conception|exécution|livré, priority, manager, progress, taskIds tableau, dueAt, image.",
   "task obligatoire : title, column todo|doing|review|done, priority, progress, assignee, assigneeId null ou identifiant, project, projectId null ou identifiant, dueAt, tags tableau.",
   "event obligatoire : title, date AAAA-MM-JJ, kind pointage|congé|échéance|réunion, detail, visibility public|private|selected, participantIds tableau.",
-  "Ne fabrique jamais coordonnées GPS, dates, budget, responsable, assigné ou identifiant. Si un champ indispensable manque, operations doit être vide et answer pose une question précise.",
-  "Pour les lectures, réponds seulement depuis les données réelles du contexte, y compris employés et pointages. Pour update, utilise un ID exact présent dans le contexte. Ne propose aucune suppression."
+  "Ne fabrique jamais coordonnées GPS, dates, budget, responsable, assigné ou identifiant. Si une donnée indispensable manque, pose une question de clarification précise avant de préparer une action. Identifie les acteurs et demande les précisions nécessaires sur le maître d’ouvrage, maître d’œuvre, client, architecte, bureau d’études, entreprise, sous-traitants, conducteur de travaux, lot et intervenants. Ne confonds jamais maître d’ouvrage et maître d’œuvre.",
+  "Pour les lectures, réponds seulement depuis les données réelles du contexte, y compris employés et pointages. Pour update, utilise un ID exact présent dans le contexte. Ne propose aucune suppression. Réponds de manière complète et structurée, sans limite arbitraire de brièveté : contexte, chiffres disponibles, analyse, points d’attention, prochaines étapes. Quand cela apporte une vraie valeur, fournis visualization avec type bar|line|pie|metrics|flow|timeline|table|org, title, description, data, xKey, series, metrics, steps ou columns selon le type. N’invente jamais de valeurs : les visualisations doivent refléter les données du contexte. Utilise un diagramme de flux pour les processus, une chronologie pour les étapes, un organigramme pour les acteurs, des KPI pour les synthèses et des graphiques pour les séries chiffrées. Si aucune visualisation n’est utile, mets null."
 ].join("\n");
 
 export async function prepareArchiAI(prompt: string): Promise<{ text: string; plan: Plan | null }> {
@@ -66,7 +66,8 @@ export async function prepareArchiAI(prompt: string): Promise<{ text: string; pl
   });
   const raw = await askGemini(SYSTEM_PROMPT + "\n\nContexte réel :\n" + context + "\n\nDemande :\n" + prompt);
   const plan = parsePlan(raw);
-  if (!plan.operations.length) return { text: plan.answer, plan: null };
+  const visualSuffix = "\n\n<!--ARCHI_VIZ:" + JSON.stringify(plan.visualization) + "-->";
+  if (!plan.operations.length) return { text: plan.answer + (plan.visualization ? visualSuffix : ""), plan: null };
   if (!WRITERS.includes(session.role)) return { text: "Ton rôle ne permet pas ces opérations.\n\n" + plan.answer, plan: null };
   const summary = plan.operations.map((op, i) =>
     (i + 1) + ". " + (op.action === "create" ? "Créer " : "Modifier ") +
@@ -74,7 +75,7 @@ export async function prepareArchiAI(prompt: string): Promise<{ text: string; pl
     " : " + String(op.data.name ?? op.data.title ?? op.id ?? "")
   ).join("\n");
   return {
-    text: "**Préparation — aucune modification effectuée**\n\n" + plan.answer +
+    text: "**Préparation — aucune modification effectuée**\n\n" + plan.answer + (plan.visualization ? visualSuffix : "") +
       "\n\n" + summary + "\n\nPour exécuter ce plan, réponds exactement **CONFIRMER**. Toute autre demande annulera ce plan.",
     plan
   };
