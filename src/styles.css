@@ -289,3 +289,28 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* ArchiPoint map popup — compact white information card. */
+.leaflet-popup-content-wrapper {
+  border: 1px solid rgba(17,19,24,.08) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.22) !important;
+  padding: 5px 8px !important;
+}
+.leaflet-popup-content {
+  margin: 12px 16px !important;
+  min-width: 190px;
+  font-family: var(--ap-font);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.leaflet-popup-tip-container { filter: drop-shadow(0 2px 2px rgba(0,0,0,.08)); }
+.leaflet-popup-close-button {
+  color: #777 !important;
+  font-size: 20px !important;
+  padding: 7px 9px 0 0 !important;
+}
+.ap-pin-wrapper { background: transparent !important; border: 0 !important; }
+.ap-map-pin-selected { width: 68px; height: 80px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.35)); }
+.ap-map-pin-selected svg { display: block; overflow: visible; }
