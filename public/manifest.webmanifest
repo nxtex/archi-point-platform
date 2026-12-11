@@ -1,15 +1,25 @@
 {
-  "name": "ArchiPoint. by Archimed",
-  "short_name": "ArchiPoint.",
-  "description": "Plateforme premium de gestion des présences, des projets et des analyses RH.",
+  "name": "ArchiPoint — Architectural Intelligence",
+  "short_name": "ArchiPoint",
+  "description": "Plateforme centrale de pilotage des projets, chantiers, équipes et opérations.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F8F5F0",
-  "theme_color": "#6B1E2D",
+  "background_color": "#F3F4F6",
+  "theme_color": "#111318",
   "lang": "fr",
   "icons": [
-    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
