@@ -75,8 +75,8 @@ export async function prepareArchiAI(prompt: string): Promise<{ text: string; pl
     " : " + String(op.data.name ?? op.data.title ?? op.id ?? "")
   ).join("\n");
   return {
-    text: "**Préparation — aucune modification effectuée**\n\n" + plan.answer + (plan.visualization ? visualSuffix : "") +
-      "\n\n" + summary + "\n\nPour exécuter ce plan, réponds exactement **CONFIRMER**. Toute autre demande annulera ce plan.",
+    text: "**Préparation — aucune modification effectuée**\n\n" + plan.answer +
+      "\n\n" + summary + "\n\nPour exécuter ce plan, réponds exactement **CONFIRMER**. Toute autre demande annulera ce plan." + (plan.visualization ? visualSuffix : ""),
     plan
   };
 }
