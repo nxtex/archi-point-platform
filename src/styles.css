@@ -350,3 +350,12 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
 .ap-map-list-copy strong { overflow:hidden; color:var(--color-foreground); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .ap-map-list-copy small { overflow:hidden; color:var(--color-muted-foreground); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
 .ap-map-list-status,.ap-map-list-progress { color:var(--color-muted-foreground); font-size:10px; white-space:nowrap; }
+
+/* Popup header controls: reserve a dedicated close-button area. */
+.ap-site-card-head { position:relative; min-height:24px; padding-right:34px; }
+.ap-site-progress { margin-left:auto; padding-right:2px; white-space:nowrap; }
+.ap-site-close { position:absolute; top:-5px; right:-8px; display:grid; width:27px; height:27px; min-width:27px; min-height:27px; place-items:center; border:0; border-radius:6px; background:#F1F2F4; color:#4B505E; font-size:21px; line-height:1; cursor:pointer; }
+.ap-site-close:hover { background:#E4E6EA; color:#17191D; }
+.ap-site-metrics { grid-template-columns:1fr 1fr; }
+.ap-site-metrics div:last-child { grid-column:1 / -1; }
+.ap-site-metrics div:last-child strong { line-height:1.45; }

@@ -20,6 +20,7 @@ export interface MapPoint {
   progress?: number;
   overdueDays?: number;
   teamCount?: number;
+  teamMembers?: string[];
   kind?: string;
 }
 
@@ -57,16 +58,20 @@ function MapLayer({
 }) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
+  const [, setMapRevision] = useState(0);
+  useMapEvents({ zoomend: () => { setZoom(map.getZoom()); setMapRevision((n) => n + 1); }, moveend: () => setMapRevision((n) => n + 1) });
   const [openedId, setOpenedId] = useState<string | null>(null);
   const onZoom = (value: number) => setZoom(value);
 
   const groups = useMemo(() => {
-    const threshold = zoom >= 15 ? 0 : zoom >= 13 ? 35 : zoom >= 11 ? 120 : 450;
+    const threshold = 52;
     const result: MapPoint[][] = [];
     for (const point of points) {
-      const group = result.find((items) => items.some((item) =>
-        map.distance([item.lat, item.lng], [point.lat, point.lng]) <= threshold
-      ));
+      const pixel = map.latLngToContainerPoint([point.lat, point.lng]);
+      const group = result.find((items) => items.some((item) => {
+        const other = map.latLngToContainerPoint([item.lat, item.lng]);
+        return pixel.distanceTo(other) <= threshold;
+      }));
       if (group) group.push(point);
       else result.push([point]);
     }
@@ -124,7 +129,7 @@ function MapLayer({
               }}
             >
               <Popup
-                closeButton
+                closeButton={false}
                 autoPan
                 className="ap-site-popup"
                 eventHandlers={{ remove: () => setOpenedId((current) => current === p.id ? null : current) }}
@@ -134,18 +139,19 @@ function MapLayer({
                     <span className="ap-site-status" style={{ backgroundColor: STATUS_COLORS[status] }} />
                     <span>{STATUS_LABELS[status]}</span>
                     <span className="ap-site-progress">{p.progress ?? 0}%</span>
+                    <button type="button" className="ap-site-close" aria-label="Fermer la fiche" onClick={(event) => { event.stopPropagation(); map.closePopup(); }}>×</button>
                   </div>
                   <h3>{p.label}</h3>
                   <p className="ap-site-address">{p.address || p.sublabel || "Adresse non renseignée"}</p>
                   <div className="ap-site-metrics">
                     <div><small>Avancement</small><strong>{p.progress ?? 0}%</strong></div>
                     <div><small>Retard</small><strong>{lateText}</strong></div>
-                    <div><small>Équipe affectée</small><strong>{p.teamCount ?? "—"}</strong></div>
+                    <div><small>Équipe affectée ({p.teamMembers?.length ?? p.teamCount ?? 0})</small><strong>{p.teamMembers?.length ? p.teamMembers.join(", ") : "Aucun membre renseigné"}</strong></div>
                   </div>
                   <button
                     type="button"
                     className="ap-site-link"
-                    onClick={() => onSelect?.(p.id)}
+                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); map.closePopup(); onSelect?.(p.id); }}
                   >
                     Voir le chantier <span aria-hidden="true">→</span>
                   </button>

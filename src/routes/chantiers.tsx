@@ -134,7 +134,7 @@ function Page() {
                     ? Math.max(1, Math.floor((Date.now() - new Date(s.deliveryAt).getTime()) / 86400000))
                     : 0;
                   const mapStatus = s.status === "delivered" ? "delivered" : overdueDays > 0 ? "overdue" : s.status === "study" ? "planned" : s.priority === "critique" ? "at_risk" : "in_progress";
-                  return { id: s.id, label: s.name, sublabel: `${s.city}, ${s.country}`, address: `${s.city}, ${s.country}`, lat: s.lat, lng: s.lng, radius: s.radius, progress: s.progress, overdueDays, teamCount: s.team.length, status: mapStatus };
+                  return { id: s.id, label: s.name, sublabel: `${s.city}, ${s.country}`, address: `${s.city}, ${s.country}`, lat: s.lat, lng: s.lng, radius: s.radius, progress: s.progress, overdueDays, teamCount: s.team.length, teamMembers: s.team.map((id) => { const employee = (employees ?? []).find((item) => item.id === id); return employee ? `${employee.firstName} ${employee.lastName}` : id; }), status: mapStatus };
                 })}
                 onSelect={(id) => { const site = filtered.find((s) => s.id === id); if (site) openEdit(site); }}
               />
