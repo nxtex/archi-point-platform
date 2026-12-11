@@ -22,7 +22,7 @@ export function Logo({
       {!compact && (
         <span className="min-w-0 leading-none">
           <span className="block truncate text-display text-[1.05rem] font-extrabold tracking-[0.055em]">ARCHIPOINT</span>
-          <span className="mt-1 block truncate font-mono text-[0.58rem] uppercase tracking-[0.12em] text-muted-foreground">
+          <span className="mt-1 block truncate font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
             Architectural Intelligence
           </span>
         </span>
