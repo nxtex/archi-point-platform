@@ -138,7 +138,7 @@ function NavLinks({
       {groups.map((group) => (
         <div key={group.group}>
           {!collapsed && (
-            <p className="px-3 pb-2 text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">
+            <p className="px-3 pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
               {group.group}
             </p>
           )}
