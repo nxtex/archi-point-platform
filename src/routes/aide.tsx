@@ -34,7 +34,7 @@ export const Route = createFileRoute("/aide")({
 const JSON_PROMPT = `Tu es mon assistant de préparation des données pour ArchiPoint, l'outil de gestion interne d'Archimed.
 
 OBJECTIF
-Transforme mes instructions, notes, tableaux ou données existantes en éléments structurés prêts à être ajoutés dans ArchiPoint. Je peux te demander de créer, organiser ou convertir des chantiers, projets, missions, tâches, employés, présences, congés, événements et fiches documentaires.
+Transforme mes instructions, notes, tableaux ou données existantes en éléments structurés prêts à être ajoutés dans ArchiPoint Je peux te demander de créer, organiser ou convertir des chantiers, projets, missions, tâches, employés, présences, congés, événements et fiches documentaires.
 
 MÉTHODE
 1. Comprends ma demande en langage naturel. Je n'ai pas besoin de connaître les champs techniques.
@@ -125,7 +125,7 @@ const steps = [
   {
     number: "05",
     title: "Colle dans ArchiPoint",
-    text: "Colle le JSON n'importe où dans ArchiPoint. Vérifie chaque fiche puis clique sur Ajouter. Le lot avance élément par élément avec une barre de progression.",
+    text: "Colle le JSON n'importe où dans ArchiPoint Vérifie chaque fiche puis clique sur Ajouter. Le lot avance élément par élément avec une barre de progression.",
     icon: ClipboardPaste,
   },
 ];
@@ -181,9 +181,9 @@ function HelpPage() {
             </span>
             <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">Guide pratique</span>
           </div>
-          <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">De tes idées à ArchiPoint.</h1>
+          <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">De tes idées à ArchiPoint</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Prépare des chantiers, projets et tâches avec l’IA de ton choix. Organise tes idées, vérifie une prévisualisation, puis importe les données dans ArchiPoint.
+            Prépare des chantiers, projets et tâches avec l’IA de ton choix. Organise tes idées, vérifie une prévisualisation, puis importe les données dans ArchiPoint
           </p>
           <div className="mt-6 flex flex-wrap gap-3 print:hidden">
             <Button onClick={copyPrompt} className="min-h-11">
@@ -328,7 +328,7 @@ function HelpPage() {
             { type: "tache", data: { title: "Vérifier les plans", column: "todo", priority: "normale", progress: 0, tags: [] } }
           ]
         }, null, 2)}</pre>
-        <p className="mt-3 text-xs leading-5 text-muted-foreground">Tu peux demander à l'IA de convertir un compte rendu, un tableau Excel, un e-mail ou une liste de tâches en ce format. Les identifiants techniques doivent être laissés à ArchiPoint.</p>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">Tu peux demander à l'IA de convertir un compte rendu, un tableau Excel, un e-mail ou une liste de tâches en ce format. Les identifiants techniques doivent être laissés à ArchiPoint</p>
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
