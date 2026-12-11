@@ -227,7 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen w-full bg-background">
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-300 lg:flex",
           collapsed ? "w-[76px]" : "w-[264px]",
         )}
       >
@@ -267,7 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="left"
-                  className="m-2 flex w-[min(300px,calc(100vw-1rem))] flex-col rounded-2xl border border-sidebar-border bg-sidebar p-0 shadow-2xl [&>button]:hidden"
+                  className="m-2 flex w-[min(300px,calc(100vw-1rem))] flex-col rounded-2xl border border-sidebar-border bg-sidebar p-0 text-sidebar-foreground shadow-2xl [&>button]:hidden"
                 >
                   <SheetTitle className="sr-only">Navigation</SheetTitle>
                   <div className="flex min-h-[calc(4.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-sidebar-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
