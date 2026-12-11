@@ -56,7 +56,7 @@ export function SplashScreen() {
         <p className="text-display mt-6 animate-[splash-rise_700ms_260ms_cubic-bezier(0.22,1,0.36,1)_both] text-2xl tracking-[0.08em]">
           ARCHIPOINT
         </p>
-        <p className="mt-2 animate-[splash-rise_700ms_420ms_cubic-bezier(0.22,1,0.36,1)_both] font-mono text-[0.62rem] uppercase tracking-[0.16em] text-muted-foreground">
+        <p className="mt-2 animate-[splash-rise_700ms_420ms_cubic-bezier(0.22,1,0.36,1)_both] font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
           Architectural Intelligence
         </p>
         <span className="mt-8 block h-[2px] w-28 overflow-hidden rounded-full bg-border">
