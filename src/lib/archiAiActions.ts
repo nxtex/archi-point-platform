@@ -34,13 +34,16 @@ async function readSnapshot() {
   const session = readSession();
   if (!session?.organizationId) throw new Error("Connecte-toi à ton organisation ArchiPoint.");
   const { db } = requireFirebase();
-  const canManagePeople = MANAGERS.includes(session.role);\n  const [sites, projects, tasks, events, employees, attendances] = await Promise.all([
+  const canManagePeople = MANAGERS.includes(session.role);
+  const [sites, projects, tasks, events, employees, attendances] = await Promise.all([
     listSites(db, session.organizationId),
     listProjects(db, session.organizationId),
     listTasks(db, session.organizationId),
-    listEvents(db, session.organizationId, session.uid, MANAGERS.includes(session.role)),
+    listEvents(db, session.organizationId, session.uid, canManagePeople),
+    listEmployees(db, session.organizationId),
+    listAttendances(db, session.organizationId, session.uid, canManagePeople),
   ]);
-  return { sites, projects, tasks, events };
+  return { sites, projects, tasks, events, employees, attendances };
 }
 const SYSTEM_PROMPT = [
   "Tu es Archi IA, assistant opérationnel d'ArchiPoint. Réponds uniquement par un objet JSON valide, sans Markdown : {\"answer\":\"réponse française\",\"operations\":[]}.",
@@ -98,7 +101,8 @@ export async function executeArchiAI(plan: Plan): Promise<string> {
     const data: Record<string, unknown> = { ...operation.data, organizationId: session.organizationId };
     if (typeof data.projectRef === "string") {
       const linkedProjectId = createdRefs.get(data.projectRef);
-      if (!linkedProjectId) throw new Error("Projet lié introuvable dans le plan : " + data.projectRef);\n      data.projectId = linkedProjectId;
+      if (!linkedProjectId) throw new Error("Projet lié introuvable dans le plan : " + data.projectRef);
+      data.projectId = linkedProjectId;
       delete data.projectRef;
     }
     if ((operation.entity === "site" || operation.entity === "project") && !MANAGERS.includes(session.role)) {
@@ -134,7 +138,7 @@ export async function executeArchiAI(plan: Plan): Promise<string> {
     if (!saved.exists() || saved.data().organizationId !== session.organizationId) {
       throw new Error("La vérification de l'enregistrement a échoué pour " + id + ".");
     }
-    if (operation.action === "create" && operation.ref) createdRefs.set(operation.ref, id);\n    if (operation.action === "create" && operation.ref) createdRefs.set(operation.ref, id);
+    if (operation.action === "create" && operation.ref) createdRefs.set(operation.ref, id);
     results.push((operation.action === "create" ? "Créé" : "Modifié") + " : " +
       String(data.name ?? data.title ?? id) + " (ID " + id + ")");
   }
