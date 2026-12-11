@@ -20,12 +20,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/conges")({
   head: () => ({
     meta: [
-      { title: "Congés et absences — ArchiPoint." },
+      { title: "Congés et absences — ArchiPoint" },
       {
         name: "description",
         content: "Demandes de congés, validation par la Direction et soldes annuels par collaborateur.",
       },
-      { property: "og:title", content: "Congés et absences — ArchiPoint." },
+      { property: "og:title", content: "Congés et absences — ArchiPoint" },
       {
         property: "og:description",
         content: "Workflow de congés : dépôt, validation, décompte des jours ouvrables et soldes annuels.",
