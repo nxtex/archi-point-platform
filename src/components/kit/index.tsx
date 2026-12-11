@@ -134,7 +134,7 @@ export function KpiCard({
       <p className="mt-3 flex items-baseline gap-1.5 sm:mt-4">
         <span className="font-mono text-[1.8rem] font-semibold leading-none tabular-nums sm:text-[2.5rem]">{value}</span>
         {unit && (
-          <span className={cn("text-xs", accent ? "text-primary-foreground/70" : "text-muted-foreground")}>
+          <span className={cn("text-xs", "text-muted-foreground")}>
             {unit}
           </span>
         )}
