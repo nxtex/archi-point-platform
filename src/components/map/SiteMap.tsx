@@ -1,6 +1,7 @@
 import "leaflet/dist/leaflet.css";
 
-import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Popup } from "react-leaflet";
+import { PremiumTiles } from "@/components/map/style";
 
 export interface SiteMapPoint {
   id: string;
@@ -29,18 +30,15 @@ export default function SiteMap({
       style={{ height: 420, width: "100%" }}
       className="z-0"
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      <PremiumTiles />
       {points.map((p) => (
         <Circle
           key={p.id}
           center={[p.lat, p.lng]}
           radius={p.radius}
           pathOptions={{
-            color: p.id === active.id ? "#6B1E2D" : "#8a8a8a",
-            fillColor: p.id === active.id ? "#6B1E2D" : "#8a8a8a",
+            color: p.id === active.id ? "var(--ap-red-500)" : "var(--ap-neutral-400)",
+            fillColor: p.id === active.id ? "var(--ap-red-500)" : "var(--ap-neutral-400)",
             fillOpacity: p.id === active.id ? 0.18 : 0.06,
             weight: p.id === active.id ? 2 : 1,
           }}
