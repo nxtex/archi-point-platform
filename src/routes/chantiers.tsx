@@ -129,7 +129,13 @@ function Page() {
           {!sites || !mapReady ? <Skeleton className="h-[460px] w-full" /> : (
             <Suspense fallback={<Skeleton className="h-[460px] w-full" />}>
               <PointsMap
-                points={filtered.map((s) => ({ id: s.id, label: s.name, sublabel: `${s.city}, ${s.country} · rayon ${s.radius} m · ${s.progress} %`, lat: s.lat, lng: s.lng, radius: s.radius, accent: true }))}
+                points={filtered.map((s) => {
+                  const overdueDays = s.deliveryAt && new Date(s.deliveryAt).getTime() < Date.now() && s.progress < 100
+                    ? Math.max(1, Math.floor((Date.now() - new Date(s.deliveryAt).getTime()) / 86400000))
+                    : 0;
+                  const mapStatus = s.status === "delivered" ? "delivered" : overdueDays > 0 ? "overdue" : s.status === "study" ? "planned" : s.priority === "critique" ? "at_risk" : "in_progress";
+                  return { id: s.id, label: s.name, sublabel: `${s.city}, ${s.country}`, address: `${s.city}, ${s.country}`, lat: s.lat, lng: s.lng, radius: s.radius, progress: s.progress, overdueDays, teamCount: s.team.length, status: mapStatus };
+                })}
                 onSelect={(id) => { const site = filtered.find((s) => s.id === id); if (site) openEdit(site); }}
               />
             </Suspense>
