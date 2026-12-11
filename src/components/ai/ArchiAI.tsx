@@ -407,8 +407,8 @@ function createOrb(canvas: HTMLCanvasElement, getSpeed: () => number, isReduced:
  const u1=(k:string,v:number)=>{const u=uniforms[k];if(u)gl.uniform1f(u,v);};
  const u3=(k:string,v:[number,number,number])=>{const u=uniforms[k];if(u)gl.uniform3fv(u,v);};
  const frame=(now:number)=>{raf=0;if(dead)return;const reduced=isReduced(),dt=reduced?0:Math.min(.05,Math.max(0,(now-last)/1000))*getSpeed();last=now;if(!reduced)simTime+=dt*(.55+Math.max(0,P.spin));if(reduced){mx=0;my=0;tx=0;ty=0;}else{mx+=(tx-mx)*.06;my+=(ty-my)*.06;}
- const targetVisual=ORB_VISUAL_STATES[visualState],blend=reduced?1:1-Math.pow(.02,Math.max(dt,.001));for(const key of ["i","w","sp","a","c","p","g","r"] as const)visual[key]+=(targetVisual[key]-visual[key])*blend;
- const cfg=ACTIVE_ORB_SETTINGS,target:[number,number,number]=cfg.form==="particles"?[1,0,0]:cfg.form==="planetary"?[0,1,0]:[0,0,1],blend=reduced?1:.06;for(let i=0;i<3;i++)form[i]+=(target[i]-form[i])*blend;
+ const targetVisual=ORB_VISUAL_STATES[visualState],visualBlend=reduced?1:1-Math.pow(.02,Math.max(dt,.001));for(const key of ["i","w","sp","a","c","p","g","r"] as const)visual[key]+=(targetVisual[key]-visual[key])*visualBlend;
+ const cfg=ACTIVE_ORB_SETTINGS,target:[number,number,number]=cfg.form==="particles"?[1,0,0]:cfg.form==="planetary"?[0,1,0]:[0,0,1],formBlend=reduced?1:.06;for(let i=0;i<3;i++)form[i]+=(target[i]-form[i])*formBlend;
  const pal=ORB_PALETTES[cfg.palette],r=canvas.getBoundingClientRect(),size=Math.max(1,Math.min(1000,Math.round(Math.max(r.width,220)*Math.min(window.devicePixelRatio||1,1.5))));if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size;}
  gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
  const ur=uniforms.res,um=uniforms.m;if(ur)gl.uniform2f(ur,size,size);if(um)gl.uniform2f(um,mx,my);
