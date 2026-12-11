@@ -29,10 +29,9 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import ArchiAI from "@/components/ai/ArchiAI";
-import { ArchiSiteResults } from "@/components/ai/ArchiSiteResults";
 import { Logo } from "@/components/brand/Logo";
 import { GuideButton, InteractiveGuide } from "@/components/layout/InteractiveGuide";
 import { GlobalJsonImport } from "@/components/import/GlobalJsonImport";
@@ -60,7 +59,7 @@ import { useAuth } from "@/lib/auth";
 import { useAlerts } from "@/data/hooks";
 import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
-import { askGemini } from "@/lib/gemini";
+import { prepareArchiAI, executeArchiAI } from "@/lib/archiAiActions";
 
 type NavItem = { to: string; label: string; icon: typeof Gauge; module: ModuleKey; permission?: string; construction?: boolean };
 
@@ -182,6 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [archiAiOpen, setArchiAiOpen] = useState(false);
   const [constructionModule, setConstructionModule] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const pendingArchiPlan = useRef<Awaited<ReturnType<typeof prepareArchiAI>>["plan"]>(null);
   const { theme, toggle } = useTheme();
   const { user, setRole, signOut, can, canSee } = useAuth();
   const { data: alerts } = useAlerts();
@@ -434,13 +434,22 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ArchiAI
           minThinkMs={2200}
           onClose={() => setArchiAiOpen(false)}
-          onSubmit={askGemini}
-          renderAnswer={(question) => <ArchiSiteResults question={question} />}
+          onSubmit={async (prompt) => {
+            if (/^\s*confirmer\s*$/i.test(prompt) && pendingArchiPlan.current) {
+              const plan = pendingArchiPlan.current;
+              pendingArchiPlan.current = null;
+              return executeArchiAI(plan);
+            }
+            pendingArchiPlan.current = null;
+            const prepared = await prepareArchiAI(prompt);
+            pendingArchiPlan.current = prepared.plan;
+            return prepared.text;
+          }}
           demoQuestions={[
-            "DEMO: Qui est présent au chantier d’Oran ?",
-            "DEMO: Quelles tâches sont en retard à Oran ?",
-            "DEMO: Quelles tâches restent à terminer à Oran ?",
-            "DEMO: Compare la présence et les tâches ouvertes à Alger.",
+            "Quels sont les chantiers et projets actifs ?",
+            "Quelles tâches restent à terminer ?",
+            "Résume les événements du calendrier.",
+            "Crée une tâche pour un projet existant.",
           ]}
         />
       )}

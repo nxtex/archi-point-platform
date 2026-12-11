@@ -649,7 +649,7 @@ function createRuntime(env: Env): Runtime {
       const t0 = performance.now();
       const pending = Promise.resolve()
         .then(() => cfg.onSubmit(text))
-        .then((b) => (typeof b === "string" && b.trim() ? b : COPY.answerBody), () => COPY.answerBody);
+        .then((b) => (typeof b === "string" && b.trim() ? b : COPY.answerBody), (error: unknown) => error instanceof Error ? error.message : "Une erreur inattendue est survenue.");
       const got = await abortable(pending, sig);
       if (sig.aborted) throw ABORT;
       const body = got ?? COPY.answerBody;
