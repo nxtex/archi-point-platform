@@ -151,7 +151,12 @@ function MapLayer({
                   <button
                     type="button"
                     className="ap-site-link"
-                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); onSelect?.(p.id); map.closePopup(); }}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      // Let Leaflet finish its popup event before opening the React dialog.
+                      window.setTimeout(() => onSelect?.(p.id), 0);
+                    }}
                   >
                     Voir le chantier <span aria-hidden="true">→</span>
                   </button>

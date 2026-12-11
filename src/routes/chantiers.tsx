@@ -136,7 +136,15 @@ function Page() {
                   const mapStatus = s.status === "delivered" ? "delivered" : overdueDays > 0 ? "overdue" : s.status === "study" ? "planned" : s.priority === "critique" ? "at_risk" : "in_progress";
                   return { id: s.id, label: s.name, sublabel: `${s.city}, ${s.country}`, address: `${s.city}, ${s.country}`, lat: s.lat, lng: s.lng, radius: s.radius, progress: s.progress, overdueDays, teamCount: s.team.length, teamMembers: s.teamMembers ?? [], status: mapStatus };
                 })}
-                onSelect={(id) => { const site = filtered.find((s) => s.id === id); if (site) openEdit(site); }}
+                onSelect={(id) => {
+                  const site = (sites ?? []).find((item) => item.id === id);
+                  if (!site) {
+                    toast.error("Chantier introuvable", { description: "Actualisez la page puis réessayez." });
+                    return;
+                  }
+                  setEditing(site);
+                  setFormOpen(true);
+                }}
               />
             </Suspense>
           )}

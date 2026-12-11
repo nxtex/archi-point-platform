@@ -237,7 +237,13 @@ export async function listSites(db: Firestore, organizationId: string): Promise<
         : managerData
           ? `${String(managerData.firstName ?? "")} ${String(managerData.lastName ?? "")}`.trim()
           : "";
-    const team = Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [];
+    const explicitTeamIds = Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [];
+    // Backward compatibility: older employee assignments were stored on employees.site.
+    const siteName = String(data.name ?? "");
+    const legacyTeamIds = employeeSnap.docs
+      .filter((employeeDoc) => String((employeeDoc.data() as Record<string, unknown>).site ?? "").trim().toLowerCase() === siteName.trim().toLowerCase())
+      .map((employeeDoc) => employeeDoc.id);
+    const team = Array.from(new Set([...explicitTeamIds, ...legacyTeamIds]));
     const teamMembers = team.map((employeeId) => {
       const employee = employees.get(employeeId);
       if (!employee) return "";
