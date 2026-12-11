@@ -12,6 +12,7 @@ export interface MapPoint {
   lng: number;
   radius?: number;
   accent?: boolean;
+  selected?: boolean;
   status?: MapPinStatus;
 }
 
@@ -68,7 +69,7 @@ export default function PointsMap({
           ) : null}
           <Marker
             position={[p.lat, p.lng]}
-            icon={pinIcon({ status: p.status, selected: p.accent })}
+            icon={pinIcon({ status: p.status, selected: p.selected })}
             eventHandlers={{ click: () => onSelect?.(p.id) }}
           >
             <Popup>

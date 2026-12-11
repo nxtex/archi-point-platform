@@ -83,21 +83,21 @@ export function pinIcon(options?: { status?: MapPinStatus; selected?: boolean; l
   const pulse = options?.pulse ?? false;
   const selectedMarkup = `
     <div class="ap-map-pin ap-map-pin-selected${pulse ? " ap-map-pin-pulse" : ""}">
-      <svg viewBox="0 0 64 76" width="64" height="76" aria-hidden="true">
-        <path d="M32 73C32 73 59 43 59 29A27 27 0 1 0 5 29C5 43 32 73 32 73Z"
-          fill="#E04444" stroke="#FFFFFF" stroke-width="5"/>
-        <circle cx="32" cy="29" r="16" fill="#FFFFFF"/>
-        <path d="M32 43S43 31 43 24A11 11 0 1 0 21 24C21 31 32 43 32 43Z"
+      <svg viewBox="0 0 40 48" width="40" height="48" aria-hidden="true">
+        <path d="M20 46S37 27 37 18A17 17 0 1 0 3 18C3 27 20 46 20 46Z"
+          fill="#E04444" stroke="#FFFFFF" stroke-width="3.5"/>
+        <circle cx="20" cy="18" r="10" fill="#FFFFFF"/>
+        <path d="M20 27S27 20 27 16A7 7 0 1 0 13 16C13 20 20 27 20 27Z"
           fill="#E04444"/>
-        <circle cx="32" cy="24" r="3.5" fill="#FFFFFF"/>
+        <circle cx="20" cy="16" r="2.2" fill="#FFFFFF"/>
       </svg>
     </div>`;
   if (options?.selected) {
     return L.divIcon({
       className: "ap-pin-wrapper",
-      iconSize: [68, 80],
-      iconAnchor: [34, 76],
-      popupAnchor: [0, -72],
+      iconSize: [44, 52],
+      iconAnchor: [22, 49],
+      popupAnchor: [0, -46],
       html: selectedMarkup,
     });
   }
