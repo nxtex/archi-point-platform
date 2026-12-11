@@ -589,3 +589,65 @@
 }
 
 .ai-orb { pointer-events:auto; }
+
+/* Orb-only rendering: keep the WebGL canvas truly floating, without the
+   rectangular actor/surface layers showing through during its 3D states. */
+.ai-orb {
+  display: block;
+  width: 220px;
+  height: 220px;
+  max-width: none;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible;
+}
+.ai-root[data-phase="assemble"] .ai-actor,
+.ai-root[data-phase="think"] .ai-actor,
+.ai-root[data-phase="resolve"] .ai-actor,
+.ai-root[data-phase="condense"] .ai-actor {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.ai-root[data-phase="assemble"] .ai-surface,
+.ai-root[data-phase="assemble"] .ai-ball,
+.ai-root[data-phase="assemble"] .ai-core,
+.ai-root[data-phase="assemble"] .ai-card,
+.ai-root[data-phase="assemble"] .ai-ring,
+.ai-root[data-phase="think"] .ai-surface,
+.ai-root[data-phase="think"] .ai-ball,
+.ai-root[data-phase="think"] .ai-core,
+.ai-root[data-phase="think"] .ai-card,
+.ai-root[data-phase="think"] .ai-ring,
+.ai-root[data-phase="resolve"] .ai-surface,
+.ai-root[data-phase="resolve"] .ai-ball,
+.ai-root[data-phase="resolve"] .ai-core,
+.ai-root[data-phase="resolve"] .ai-card,
+.ai-root[data-phase="resolve"] .ai-ring,
+.ai-root[data-phase="condense"] .ai-surface,
+.ai-root[data-phase="condense"] .ai-ball,
+.ai-root[data-phase="condense"] .ai-core,
+.ai-root[data-phase="condense"] .ai-card,
+.ai-root[data-phase="condense"] .ai-ring {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ai-root[data-phase="assemble"] .ai-surface,
+.ai-root[data-phase="think"] .ai-surface,
+.ai-root[data-phase="resolve"] .ai-surface,
+.ai-root[data-phase="condense"] .ai-surface {
+  overflow: visible;
+}
+@media (max-width: 640px) {
+  .ai-orb {
+    width: min(220px, 68vw);
+    height: min(220px, 68vw);
+  }
+}
+
