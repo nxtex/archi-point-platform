@@ -411,7 +411,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           { to: "/projets", label: "Projets", icon: FolderKanban, module: "projets" as ModuleKey },
           { to: "/presences", label: "Présence", icon: ClipboardList, module: "presences" as ModuleKey },
           { to: "/taches", label: "Tâches", icon: KanbanSquare, module: "taches" as ModuleKey },
-          { to: "/parametres", label: "Plus", icon: Menu, module: "parametres" as ModuleKey },
         ].filter((item) => canSee(item.module)).map((item) => {
           const active = pathname.startsWith(item.to);
           return (
@@ -421,6 +420,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
+        <button type="button" onClick={() => setMobileOpen(true)} className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground" aria-label="Ouvrir les autres modules">
+          <Menu className="size-5" strokeWidth={1.75} />
+          <span>Plus</span>
+        </button>
       </nav>
 
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
