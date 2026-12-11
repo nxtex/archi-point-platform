@@ -53,11 +53,11 @@ export function SplashScreen() {
           height={88}
           className="size-20 animate-[splash-mark_900ms_cubic-bezier(0.22,1,0.36,1)_both] object-contain"
         />
-        <p className="text-display mt-6 animate-[splash-rise_700ms_260ms_cubic-bezier(0.22,1,0.36,1)_both] text-2xl">
-          ArchiPoint.
+        <p className="text-display mt-6 animate-[splash-rise_700ms_260ms_cubic-bezier(0.22,1,0.36,1)_both] text-2xl tracking-[0.08em]">
+          ARCHIPOINT
         </p>
-        <p className="mt-2 animate-[splash-rise_700ms_420ms_cubic-bezier(0.22,1,0.36,1)_both] text-[0.66rem] uppercase tracking-[0.32em] text-muted-foreground">
-          by Archimed
+        <p className="mt-2 animate-[splash-rise_700ms_420ms_cubic-bezier(0.22,1,0.36,1)_both] font-mono text-[0.62rem] uppercase tracking-[0.16em] text-muted-foreground">
+          Architectural Intelligence
         </p>
         <span className="mt-8 block h-[2px] w-28 overflow-hidden rounded-full bg-border">
           <span className="block h-full w-full origin-left animate-[splash-bar_1200ms_ease-out_both] bg-primary" />
