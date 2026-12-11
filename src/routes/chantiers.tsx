@@ -134,16 +134,17 @@ function Page() {
                     ? Math.max(1, Math.floor((Date.now() - new Date(s.deliveryAt).getTime()) / 86400000))
                     : 0;
                   const mapStatus = s.status === "delivered" ? "delivered" : overdueDays > 0 ? "overdue" : s.status === "study" ? "planned" : s.priority === "critique" ? "at_risk" : "in_progress";
-                  return { id: s.id, label: s.name, sublabel: `${s.city}, ${s.country}`, address: `${s.city}, ${s.country}`, lat: s.lat, lng: s.lng, radius: s.radius, progress: s.progress, overdueDays, teamCount: s.team.length, teamMembers: s.teamMembers ?? [], status: mapStatus };
+                  return { id: s.id, label: s.name, sublabel: `${s.city}, ${s.country}`, address: `${s.city}, ${s.country}`, lat: s.lat, lng: s.lng, radius: s.radius, progress: s.progress, overdueDays, teamCount: new Set([...(s.team ?? []), ...(employees ?? []).filter((e) => e.site?.trim().toLowerCase() === s.name.trim().toLowerCase()).map((e) => e.id)]).size, teamMembers: Array.from(new Map([...(s.team ?? []).map((id) => { const employee = (employees ?? []).find((e) => e.id === id); return employee ? [employee.id, `${employee.firstName} ${employee.lastName}`.trim()] as const : null; }).filter((entry): entry is readonly [string, string] => entry !== null), ...(employees ?? []).filter((e) => e.site?.trim().toLowerCase() === s.name.trim().toLowerCase()).map((e) => [e.id, `${e.firstName} ${e.lastName}`.trim()] as const)]).values()), status: mapStatus };
                 })}
                 onSelect={(id) => {
-                  const site = (sites ?? []).find((item) => item.id === id);
-                  if (!site) {
+                  const selectedSite = (sites ?? []).find((item) => item.id === id);
+                  if (!selectedSite) {
                     toast.error("Chantier introuvable", { description: "Actualisez la page puis réessayez." });
                     return;
                   }
-                  setEditing(site);
-                  setFormOpen(true);
+                  setEditing({ ...selectedSite });
+                  setFormOpen(false);
+                  window.requestAnimationFrame(() => setFormOpen(true));
                 }}
               />
             </Suspense>

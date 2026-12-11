@@ -155,7 +155,7 @@ function MapLayer({
                       event.preventDefault();
                       event.stopPropagation();
                       // Let Leaflet finish its popup event before opening the React dialog.
-                      window.setTimeout(() => onSelect?.(p.id), 0);
+                      window.requestAnimationFrame(() => onSelect?.(p.id));
                     }}
                   >
                     Voir le chantier <span aria-hidden="true">→</span>
