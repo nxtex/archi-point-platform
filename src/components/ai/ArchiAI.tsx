@@ -1,6 +1,7 @@
 // ArchiAI.tsx
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./archi-ai.css";
+import { useSettings } from "@/lib/settings";
 
 /* ───────────────────────────── copy ───────────────────────────── */
 const COPY = {
@@ -790,9 +791,9 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [answer, setAnswer] = useState("");
   const [dbgSpeed, setDbgSpeed] = useState(1);
   const [debug] = useState(() => typeof window !== "undefined" && /[?&]debug(?:[=&]|$)/.test(window.location.search));
-  const [orbSettings, setOrbSettings] = useState<OrbSettings>({ form: "spatial", palette: "archi-red", ring: false });
-  const [orbSettingsOpen, setOrbSettingsOpen] = useState(false);
-  useEffect(() => { ACTIVE_ORB_SETTINGS = orbSettings; }, [orbSettings]);
+  const { settings: appSettings } = useSettings();
+  const orbSettings: OrbSettings = { form: appSettings.orbForm ?? "spatial", palette: appSettings.orbPalette ?? "archi-red", ring: appSettings.orbRing ?? false };
+  useEffect(() => { ACTIVE_ORB_SETTINGS = orbSettings; }, [orbSettings.form, orbSettings.palette, orbSettings.ring]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const moverRef = useRef<HTMLDivElement>(null);
@@ -1019,14 +1020,6 @@ export default function ArchiAI(props: ArchiAIProps) {
           </form>
 
           <canvas className="ai-orb" ref={canvasRef} aria-hidden="true" />
-          <div className="ai-orb-settings">
-            <button type="button" className="ai-orb-settings-trigger" aria-expanded={orbSettingsOpen} onClick={() => setOrbSettingsOpen(v => !v)}>Réglages Orb</button>
-            {orbSettingsOpen && <div className="ai-orb-settings-panel" role="group" aria-label="Personnalisation de l’Orb">
-              <label>Forme<select value={orbSettings.form} onChange={e => setOrbSettings(v => ({...v,form:e.target.value as OrbForm}))}><option value="particles">Particules</option><option value="planetary">Planétaire</option><option value="spatial">Spatial</option></select></label>
-              <label>Palette<select value={orbSettings.palette} onChange={e => setOrbSettings(v => ({...v,palette:e.target.value as OrbPalette}))}><option value="archi-red">Archi Red</option><option value="nebula">Nébuleuse</option><option value="cosmic-blue">Bleu cosmique</option><option value="solar-gold">Or solaire</option><option value="emerald">Émeraude</option><option value="polar-white">Blanc polaire</option></select></label>
-              <label className="ai-orb-ring-option"><input type="checkbox" checked={orbSettings.ring} onChange={e => setOrbSettings(v => ({...v,ring:e.target.checked}))}/> Anneau</label>
-            </div>}
-          </div>
           <div className="ai-pulse" ref={pulseRef} aria-hidden="true" />
 
           <div className="ai-answer" ref={answerRef} tabIndex={-1} role="group" aria-label={COPY.answerTitle}>

@@ -191,6 +191,9 @@ export interface AppSettings {
   emailAlerts: boolean;
   weeklyReport: boolean;
   annualLeaveDays: number;
+  orbForm?: "particles" | "planetary" | "spatial";
+  orbPalette?: "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white";
+  orbRing?: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -206,6 +209,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   emailAlerts: true,
   weeklyReport: false,
   annualLeaveDays: 30,
+  orbForm: "spatial",
+  orbPalette: "archi-red",
+  orbRing: false,
 };
 
 export const LEAVE_TYPES = [
