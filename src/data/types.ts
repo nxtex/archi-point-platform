@@ -59,6 +59,8 @@ export interface Site {
   image: string;
   manager: string;
   team: string[];
+  /** Noms résolus depuis les documents collaborateurs de l’organisation. */
+  teamMembers?: string[];
   progress: number;
   status: "study" | "active" | "paused" | "delivered";
   priority: "basse" | "normale" | "haute" | "critique";

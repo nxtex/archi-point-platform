@@ -237,12 +237,19 @@ export async function listSites(db: Firestore, organizationId: string): Promise<
         : managerData
           ? `${String(managerData.firstName ?? "")} ${String(managerData.lastName ?? "")}`.trim()
           : "";
+    const team = Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [];
+    const teamMembers = team.map((employeeId) => {
+      const employee = employees.get(employeeId);
+      if (!employee) return "";
+      return `${String(employee.firstName ?? "")} ${String(employee.lastName ?? "")}`.trim();
+    }).filter(Boolean);
     return {
       id: item.id,
-      ...(data as Omit<Site, "id" | "manager" | "team">),
+      ...(data as Omit<Site, "id" | "manager" | "team" | "teamMembers">),
       radius: PUNCH_RADIUS_METERS,
       manager,
-      team: Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [],
+      team,
+      teamMembers,
     };
   });
 }

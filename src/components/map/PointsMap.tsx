@@ -146,12 +146,12 @@ function MapLayer({
                   <div className="ap-site-metrics">
                     <div><small>Avancement</small><strong>{p.progress ?? 0}%</strong></div>
                     <div><small>Retard</small><strong>{lateText}</strong></div>
-                    <div><small>Équipe affectée ({p.teamMembers?.length ?? p.teamCount ?? 0})</small><strong>{p.teamMembers?.length ? p.teamMembers.join(", ") : "Aucun membre renseigné"}</strong></div>
+                    <div><small>Équipe affectée ({p.teamMembers?.length ?? p.teamCount ?? 0})</small><strong>{p.teamMembers?.length ? p.teamMembers.join(", ") : p.teamCount ? `${p.teamCount} collaborateur(s) affecté(s)` : "Aucun membre renseigné"}</strong></div>
                   </div>
                   <button
                     type="button"
                     className="ap-site-link"
-                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); map.closePopup(); onSelect?.(p.id); }}
+                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); onSelect?.(p.id); map.closePopup(); }}
                   >
                     Voir le chantier <span aria-hidden="true">→</span>
                   </button>
