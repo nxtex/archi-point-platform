@@ -1,12 +1,9 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import L from "leaflet";
-import maplibreWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
-import { setWorkerUrl } from "maplibre-gl";
 import { useEffect, useState } from "react";
 import { useMap } from "react-leaflet";
 
-setWorkerUrl(maplibreWorker);
 
 function useIsDark() {
   const [dark, setDark] = useState(
