@@ -269,173 +269,135 @@ interface OrbParams {
 }
 const ORB_KEYS = ["k", "alpha", "spin", "sweep", "pop", "vortex", "gain", "floor", "rad"] as const;
 
+type OrbForm = "particles" | "planetary" | "spatial";
+type OrbPalette = "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white";
+interface OrbSettings { form: OrbForm; palette: OrbPalette; ring: boolean }
+let ACTIVE_ORB_SETTINGS: OrbSettings = { form: "spatial", palette: "archi-red", ring: false };
+const ORB_PALETTES: Record<OrbPalette, { a: [number,number,number]; b: [number,number,number]; d: [number,number,number] }> = {
+  "archi-red": { a: [.88,.2,.2], b: [1,.45,.36], d: [.45,.06,.08] },
+  nebula: { a: [.55,.2,.95], b: [.95,.5,1], d: [.18,.04,.35] },
+  "cosmic-blue": { a: [.15,.45,1], b: [.45,.85,1], d: [.03,.1,.35] },
+  "solar-gold": { a: [1,.6,.15], b: [1,.85,.45], d: [.4,.15,.02] },
+  emerald: { a: [.1,.85,.55], b: [.5,1,.8], d: [.02,.25,.15] },
+  "polar-white": { a: [.7,.76,.9], b: [1,1,1], d: [.18,.2,.3] },
+};
+const ORB_FRAGMENT_SHADER = String.raw`
+precision highp float;
+uniform vec2 ures,um;uniform float uT,uI,uW,uG,uS,uP,ush,uwv,urg,upg,udk,uO;uniform vec3 uA,uB,uD,uF;
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+1.7;a*=.5;}return s;}
+mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+vec3 WH=vec3(1.,.95,.92);
+vec3 env(vec3 d){vec3 c=vec3(.01,.011,.014)+vec3(.02)*max(d.y,0.);
+c+=vec3(1.)*smoothstep(.72,.95,d.y)*smoothstep(.55,.2,abs(d.x))*1.8;
+c+=vec3(.9,.93,1.)*smoothstep(.8,.97,d.x)*smoothstep(.5,.1,abs(d.y))*1.1;
+c+=vec3(.9,.93,1.)*smoothstep(.85,.98,-d.x)*smoothstep(.3,.05,abs(d.y-.2))*.6;
+c+=uA*smoothstep(0.,-.7,d.y)*.2*uI;return c;}
+vec2 sph(vec3 ro,vec3 rd,vec3 c,float r){vec3 o=ro-c;float b=dot(o,rd),k=dot(o,o)-r*r,q=b*b-k;if(q<0.)return vec2(-1.);q=sqrt(q);return vec2(-b-q,-b+q);}
+vec3 plasma(vec3 ro,vec3 rd,vec3 c,float r){vec2 t=sph(ro,rd,c,r);if(t.y<0.)return vec3(0);t.x=max(t.x,0.);
+float st=(t.y-t.x)/12.,T=1.;vec3 a=vec3(0);
+for(int i=0;i<12;i++){vec3 p=(ro+rd*(t.x+st*(float(i)+.5))-c)/r;float rr=length(p);vec3 q=p;
+q.xz*=r2(uT*.5+(1.-rr)*2.6+um.x*1.5);q.yz*=r2(.45+um.y);
+float v=fbm(q*1.8+vec3(0,uT*.35,0));
+float arm=.5+.5*sin(atan(q.z,q.x)*2.+rr*9.-uT*1.4);
+float de=smoothstep(.32,.85,v)*(.45+arm)*smoothstep(.75,.0,abs(q.y)*(1.2-rr*.4));
+float fl=pow(1.-abs(n(q*2.7+vec3(uT*.8))*2.-1.),14.);
+float core=exp(-dot(p,p)*(11.-8.*uW));
+vec3 sc=q*10.;float hs=h(floor(sc));float star=step(.93,hs)*smoothstep(.16,0.,length(fract(sc)-.5))*(.6+.4*sin(uT*5.+hs*60.));
+vec3 e=mix(uD,uA,v)*de*2.2+uB*fl*(.7+2.2*uI)+WH*core*(1.4+3.5*uW)+WH*star*2.5;
+a+=T*e*st/r*1.6;T*=exp(-de*st/r*2.);}
+return a*uI;}
+float dots(vec3 p,float sp,float rows){vec3 q=p;q.xz*=r2(uT*sp);q.yz*=r2(um.y*.6);
+float la=acos(clamp(q.y,-1.,1.)),r=floor(la/3.1416*rows+.5);float lr=r/rows*3.1416;
+float cols=max(1.,floor(rows*2.*sin(lr)+.5)),c=floor((atan(q.z,q.x)/6.2832+.5)*cols+.5);
+vec3 id=vec3(r,c,rows);float hs=h(id);
+float l2=lr+(hs-.5)*1.5/rows,o2=(c+(h(id+1.)-.5)*.5)/cols*6.2832-3.1416;
+vec3 cp=vec3(sin(l2)*cos(o2),cos(l2),sin(l2)*sin(o2));
+return smoothstep(.03,.0,length(q-cp))*(.45+.55*sin(uT*7.+hs*40.))*step(.2,hs);}
+void main(){
+vec2 uv=(gl_FragCoord.xy-.5*ures)/ures.y;uv.x-=ush*.012;
+vec3 ro=vec3(um.x*.35,-um.y*.25+.25,3.4),C=vec3(0,.015*sin(uT*.8),0);float R=.36*uS;
+vec3 ww=normalize(-ro),uu=normalize(cross(ww,vec3(0,1,0))),vv=cross(uu,ww);
+vec3 rd=normalize(uv.x*uu+uv.y*vv+1.9*ww);
+vec3 col=vec3(0);float al=0.;
+float t0=dot(C-ro,rd),dc=length(ro+rd*t0-C),dm=max(dc-R,0.);
+vec2 ts=sph(ro,rd,C,R);
+if(uF.x>.01){vec3 cP=vec3(0);
+for(int k=0;k<3;k++){float fk=float(k);float rs=R*(.6+.2*fk)*(1.+uwv*1.8+sin(uT*3.+fk*2.)*.04);
+vec2 t=sph(ro,rd,C,rs);if(t.x>0.){float sp=(.25+fk*.2)*(k==1?-1.:1.),rows=22.+fk*9.;
+float a=dots(normalize(ro+rd*t.x-C),sp,rows)+dots(normalize(ro+rd*t.y-C),sp,rows)*.4;
+cP+=(mix(uA,uB,fk*.5)*2.2+WH*.5)*a*(1.-uwv)*(.5+uI);}}
+cP+=mix(uA,WH,.4+.4*uW)*exp(-dc*dc/(R*R)*14.)*(.5+1.2*uW)*uI;
+col+=cP*uF.x;}
+if(uF.y>.01&&ts.x>0.){vec3 p=ro+rd*ts.x,nn=normalize(p-C),q=nn;q.xz*=r2(uT*.22+um.x);
+float b=fbm(vec3(q.x*1.3,q.y*8.,q.z*1.3)+vec3(uT*.04,0,0)),s=fbm(q*4.+b*2.5);
+vec3 base=mix(uD,uA,smoothstep(.3,.75,b));base=mix(base,uB,smoothstep(.6,.8,s)*.55);base=mix(base,WH*.85,smoothstep(.7,.85,b)*.35);
+vec3 L=normalize(vec3(-.7,.55,.6));float df=max(dot(nn,L),0.),cs=max(dot(nn,-rd),0.);
+vec3 cL=base*(.06+1.3*df)*(.5+.6*uI)+uA*.07*uI+uB*pow(1.-cs,3.)*1.5*(.4+uI)*(.25+df)+WH*pow(max(dot(reflect(rd,nn),L),0.),30.)*.12;
+col+=cL*uF.y;al+=uF.y;}
+if(uF.z>.01&&ts.x>0.){vec3 p=ro+rd*ts.x;vec3 nn=normalize(p-C);
+nn=normalize(nn+(vec3(n(p*16.),n(p*16.+3.1),n(p*16.+7.3))-.5)*.03);
+float cs=max(dot(nn,-rd),0.),fr=.045+.955*pow(1.-cs,5.);
+vec3 tr=vec3(plasma(p,refract(rd,nn,1./1.40),C,R*.9).r,plasma(p,refract(rd,nn,1./1.45),C,R*.9).g,plasma(p,refract(rd,nn,1./1.51),C,R*.9).b);
+vec3 ir=.5+.5*cos(6.2832*(vec3(0,.33,.67)+(1.-cs)*1.7+.2));
+vec3 rf=env(reflect(rd,nn))*fr*2.2*mix(vec3(1),ir,.4*pow(1.-cs,1.5));
+col+=(tr*(1.-fr)+rf+uB*pow(1.-cs,1.6)*.45*uI+uD*.25*uI+vec3(.008))*uF.z;al+=uF.z;}
+if(ts.x>0.)col+=(h(vec3(gl_FragCoord.xy,uT*60.))-.5)*.015*al;
+col+=uA*(exp(-dm*14.)*.45+exp(-dm*4.)*.14)*(.25+.7*uI)*(1.-uF.x*.4)+WH*exp(-dm*30.)*.12*uW;
+if(uO>.5){vec3 N=normalize(vec3(.12,1,.18));float tp=dot(C-ro,N)/dot(rd,N);
+if(tp>0.&&!(ts.x>0.&&tp>ts.x&&uF.x<.5)){vec3 q=ro+rd*tp-C;float d=length(q)/R,ang=atan(q.x,q.z),rn=d-1.25;
+if(rn>0.&&rn<1.){float rot=ang+uT*1.6/(d*d);
+float dn=fbm(vec3(cos(rot)*2.5,sin(rot)*2.5,d*5.))*(.7+.6*n(vec3(rot*6.,d*22.,uT*.2)));
+dn=mix(dn,.3+.6*n(vec3(d*26.,1.,2.)),uF.y);
+float band=smoothstep(0.,.12,rn)*smoothstep(1.,.35,rn),dop=mix(.55+.55*dot(normalize(q),uu),1.,uF.y);
+col+=(mix(uA,uB,dn)*pow(dn,2.)*2.4+WH*smoothstep(.2,0.,rn)*.8*uF.z)*band*dop*(.35+.8*uI);}
+float ln=smoothstep(.03,0.,abs(d-2.35));
+if(urg>1.5)col+=WH*ln*step(.5,fract(ang*3.82-uT*.4));
+else if(urg>.5){float a01=(ang<0.?ang+6.2832:ang)/6.2832;col+=WH*ln*(.15+.85*step(a01,upg));}
+if(uwv>0.&&uwv<1.)col+=WH*smoothstep(.08,0.,abs(d-(1.1+uwv*3.)))*(1.-uwv)*1.6;}}
+for(int i=0;i<28;i++){float fi=float(i);if(fi>=uP*28.)break;
+float a=fi*2.399+uT*(.4+fract(fi*.37))*1.4,rad=R*(1.18+.6*fract(fi*.73));
+vec3 sp=C+vec3(cos(a)*rad,sin(fi*1.7+uT*.6)*R*.45,sin(a)*rad);
+vec3 w=sp-ro;float tt=dot(w,rd);if(ts.x>0.&&tt>ts.x+R*.4&&uF.x<.5)continue;
+float d=length(w-rd*tt);col+=uB*.00016/(d*d+.00003)*min(uP*2.,1.);}
+float lum=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(lum)*vec3(.52,.55,.6)*1.4,uG);
+col=1.-exp(-col*1.5);
+al=max(clamp(al,0.,1.),clamp(max(col.r,max(col.g,col.b))*1.25,0.,1.));
+gl_FragColor=vec4(min(col,vec3(al)),al);}
+`;
+const ORB_VERTEX_SHADER = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+interface OrbParams { k:number; alpha:number; spin:number; rot:number; sweep:number; pop:number; vortex:number; gain:number; floor:number; rad:number; prog:number; }
 function createOrb(canvas: HTMLCanvasElement, getSpeed: () => number, isReduced: () => boolean) {
-  const P: OrbParams = { k: 0, alpha: 0, spin: 0, rot: 0, sweep: 0, pop: 1, vortex: 0, gain: 1, floor: 0, rad: 0, prog: 0 };
-  const ctx = canvas.getContext("2d");
-  const lit = new Float32Array(N);
-  const SX = new Float32Array(N), SY = new Float32Array(N), SR = new Float32Array(N), SD = new Float32Array(N);
-  const SC = new Int16Array(N);
-  const pw = [1, 0, 0, 0];
-  let time = 0, raf = 0, last = 0, dead = false;
-
-  const reset = () => {
-    P.k = 0; P.alpha = 0; P.spin = 0; P.rot = 0; P.sweep = 0; P.pop = 1; P.vortex = 0; P.gain = 1; P.floor = 0; P.rad = 0; P.prog = 0;
-    lit.fill(0);
-    pw[0] = 1; pw[1] = 0; pw[2] = 0; pw[3] = 0;
-    time = isReduced() ? 1.2 : 0;
-  };
-  reset();
-
-  if (!ctx) return { P, ensure() {}, reset, destroy() {} };
-
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(CANVAS * dpr);
-  canvas.height = Math.round(CANVAS * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const S = 0.6, CP = Math.cos(0.35), SP = Math.sin(0.35), C0 = CANVAS / 2;
-
-  const draw = (dt: number) => {
-    ctx.clearRect(0, 0, CANVAS, CANVAS);
-    time += dt;
-    P.rot += P.spin * dt;
-    const yaw = P.rot + P.vortex, cyw = Math.cos(yaw), syw = Math.sin(yaw);
-    const stepW = dt / 0.35;
-    for (let q = 0; q < 4; q++) {
-      const d = (q === P.prog ? 1 : 0) - pw[q];
-      pw[q] += Math.abs(d) <= stepW ? d : d > 0 ? stepW : -stepW;
-    }
-    const decay = Math.exp(-dt / 0.5);
-    const h0 = (time * 300) % N, h3 = (time * 480) % N;
-    const a1 = time * 0.8, b1 = Math.sin(time * 0.5) * 0.9;
-    const f1x = Math.cos(b1) * Math.cos(a1), f1y = Math.sin(b1), f1z = Math.cos(b1) * Math.sin(a1);
-    const a2 = time * 0.55 + 2.1, b2 = Math.cos(time * 0.42) * 0.9;
-    const f2x = Math.cos(b2) * Math.cos(a2), f2y = Math.sin(b2), f2z = Math.cos(b2) * Math.sin(a2);
-    const lat = Math.sin(time * 2.2);
-    const swirlK = P.vortex * 1.5;
-
-    // Orb spatial ArchiPoint : coque rouge profonde, cœur blanc et disque orbital discret.
-    if (P.alpha > 0.001) {
-      const radius = ORB_R * P.pop;
-      ctx.save();
-      ctx.globalAlpha = P.alpha;
-      ctx.shadowColor = "rgba(224, 68, 68, .48)";
-      ctx.shadowBlur = 28;
-      ctx.beginPath();
-      ctx.ellipse(C0, C0 + 5, radius * 1.28, radius * 0.34, -0.24, 0, TAU);
-      ctx.strokeStyle = "rgba(224, 68, 68, .72)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      const shell = ctx.createRadialGradient(C0 - radius * 0.34, C0 - radius * 0.42, radius * 0.04, C0, C0, radius);
-      shell.addColorStop(0, "#FFFFFF");
-      shell.addColorStop(0.2, "#FFE9E6");
-      shell.addColorStop(0.52, "#E04444");
-      shell.addColorStop(0.82, "#9B2222");
-      shell.addColorStop(1, "#3A0C10");
-      ctx.beginPath();
-      ctx.arc(C0, C0, radius, 0, TAU);
-      ctx.fillStyle = shell;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    for (let n = 0; n < N; n++) {
-      const dx = DX[n], dy = DY[n], dz = DZ[n], u = DU[n];
-
-      /* light programs: dots are lit in turn */
-      let pulse = 0;
-      if (pw[0] > 0.001) {
-        let dd = Math.abs(n - h0); if (dd > N - dd) dd = N - dd;
-        const v = Math.max(0, 1 - dd / 16);
-        pulse = Math.max(pulse, v * v * pw[0]);
-      }
-      if (pw[1] > 0.001) {
-        const v1 = Math.max(0, (dx * f1x + dy * f1y + dz * f1z - 0.72) / 0.28);
-        const v2 = Math.max(0, (dx * f2x + dy * f2y + dz * f2z - 0.72) / 0.28);
-        const v = Math.max(v1, v2);
-        pulse = Math.max(pulse, v * v * pw[1]);
-      }
-      if (pw[2] > 0.001) {
-        const e = dy - lat;
-        const v = Math.max(0, 1 - (e * e) / 0.02);
-        pulse = Math.max(pulse, v * v * pw[2]);
-      }
-      if (pw[3] > 0.001) {
-        let dd = Math.abs(n - h3); if (dd > N - dd) dd = N - dd;
-        const v = Math.max(0, 1 - dd / 22);
-        pulse = Math.max(pulse, v * v * pw[3]);
-      }
-      const l = Math.max(lit[n] * decay, pulse * P.gain);
-      lit[n] = l;
-
-      /* per-dot appearance: top dots first, bottom collapse first */
-      const ki = clamp01(P.k * (1 + S) - S * u);
-      if (ki <= 0.001) { SC[n] = -1; continue; }
-      const eo = E.out(ki), kk = eo * P.pop;
-
-      const x1 = dx * cyw + dz * syw, z1 = -dx * syw + dz * cyw;
-      const y2 = dy * CP - z1 * SP, z2 = dy * SP + z1 * CP;
-      const f = 2.8 / (2.8 - z2), depth = (z2 + 1) / 2;
-      let ox = x1 * ORB_R * kk * f, oy = -y2 * ORB_R * kk * f;
-      if (swirlK > 0.001) {
-        const sw = (1 - ki) * swirlK, cc = Math.cos(sw), ss = Math.sin(sw);
-        const tx = ox * cc - oy * ss;
-        oy = ox * ss + oy * cc;
-        ox = tx;
-      }
-
-      const g = clamp01((P.sweep * 1.4 - u) / 0.4);
-      let a = 0.1 + 0.035 * Math.sin(DS[n] + time * 1.6) * (1 - g) + 0.32 * depth * depth + 0.75 * l * (1 - g) + g * (0.55 + 0.4 * depth) + 2 * g * (1 - g);
-      a = Math.max(a, P.floor * (0.7 + 0.3 * depth));
-      if (a > 1) a = 1;
-      a *= eo * P.alpha;
-
-      SX[n] = C0 + ox;
-      SY[n] = C0 + oy;
-      SD[n] = depth;
-      SR[n] = (1.15 * (0.45 + 0.75 * depth) * f + 0.9 * l + g * 0.25) * (1 + P.rad) * (0.4 + 0.6 * eo);
-      const ai = Math.round(a * A_STEPS), gi = Math.round(g * G_STEPS);
-      SC[n] = ai <= 0 ? -1 : gi * (A_STEPS + 1) + ai;
-    }
-
-    /* two passes: back half first, then front half */
-    for (let pass = 0; pass < 2; pass++) {
-      for (let n = 0; n < N; n++) {
-        const c = SC[n];
-        if (c < 0) continue;
-        if ((SD[n] >= 0.5) !== (pass === 1)) continue;
-        ctx.fillStyle = COLORS[c];
-        ctx.beginPath();
-        ctx.arc(SX[n], SY[n], SR[n], 0, TAU);
-        ctx.fill();
-      }
-    }
-  };
-
-  const frame = (now: number) => {
-    raf = 0;
-    if (dead) return;
-    const dt = isReduced() ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)) * getSpeed();
-    last = now;
-    draw(dt);
-    if (P.alpha > 0.002) raf = requestAnimationFrame(frame);
-    else ctx.clearRect(0, 0, CANVAS, CANVAS);
-  };
-
-  const ensure = () => {
-    if (raf || dead || P.alpha <= 0.002) return;
-    last = performance.now();
-    raf = requestAnimationFrame(frame);
-  };
-
-  const destroy = () => {
-    dead = true;
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-  };
-
-  return { P, ensure, reset, destroy };
+ const P:OrbParams={k:0,alpha:0,spin:0,rot:0,sweep:0,pop:1,vortex:0,gain:1,floor:0,rad:0,prog:0};
+ const gl=canvas.getContext("webgl",{alpha:true,premultipliedAlpha:true,antialias:false});
+ let raf=0,last=0,dead=false,simTime=0,mx=0,my=0,tx=0,ty=0,program:WebGLProgram|null=null;
+ let uniforms:Record<string,WebGLUniformLocation|null>={},form:[number,number,number]=[0,0,1];
+ const move=(e:PointerEvent)=>{const r=canvas.getBoundingClientRect();tx=((e.clientX-r.left)/Math.max(1,r.width)-.5)*1.6;ty=((e.clientY-r.top)/Math.max(1,r.height)-.5)*1.6;};
+ const leave=()=>{tx=0;ty=0;};canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerleave",leave);
+ const reset=()=>{P.k=0;P.alpha=0;P.spin=0;P.rot=0;P.sweep=0;P.pop=1;P.vortex=0;P.gain=1;P.floor=0;P.rad=0;P.prog=0;simTime=isReduced()?1.2:0;};
+ const dispose=()=>{dead=true;if(raf)cancelAnimationFrame(raf);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerleave",leave);};
+ reset();if(!gl)return{P,ensure(){},reset,destroy:dispose};
+ const compile=(kind:number,source:string)=>{const s=gl.createShader(kind);if(!s)return null;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.error("Archi Orb shader",gl.getShaderInfoLog(s));gl.deleteShader(s);return null;}return s;};
+ const vs=compile(gl.VERTEX_SHADER,ORB_VERTEX_SHADER),fs=compile(gl.FRAGMENT_SHADER,ORB_FRAGMENT_SHADER);
+ if(vs&&fs){program=gl.createProgram();if(program){gl.attachShader(program,vs);gl.attachShader(program,fs);gl.bindAttribLocation(program,0,"p");gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(program));gl.deleteProgram(program);program=null;}}gl.deleteShader(vs);gl.deleteShader(fs);}
+ if(!program)return{P,ensure(){},reset,destroy:dispose};
+ gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ ["res","m","T","I","W","G","S","P","sh","wv","rg","pg","dk","A","B","D","F","O"].forEach(k=>uniforms[k]=gl.getUniformLocation(program!,"u"+k));
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const u1=(k:string,v:number)=>{const u=uniforms[k];if(u)gl.uniform1f(u,v);};
+ const u3=(k:string,v:[number,number,number])=>{const u=uniforms[k];if(u)gl.uniform3fv(u,v);};
+ const frame=(now:number)=>{raf=0;if(dead)return;const reduced=isReduced(),dt=reduced?0:Math.min(.05,Math.max(0,(now-last)/1000))*getSpeed();last=now;if(!reduced)simTime+=dt*(.55+Math.max(0,P.spin));mx+=(tx-mx)*.06;my+=(ty-my)*.06;
+ const cfg=ACTIVE_ORB_SETTINGS,target:[number,number,number]=cfg.form==="particles"?[1,0,0]:cfg.form==="planetary"?[0,1,0]:[0,0,1],blend=reduced?1:.06;for(let i=0;i<3;i++)form[i]+=(target[i]-form[i])*blend;
+ const pal=ORB_PALETTES[cfg.palette],r=canvas.getBoundingClientRect(),size=Math.max(1,Math.min(1000,Math.round(Math.max(r.width,220)*Math.min(window.devicePixelRatio||1,1.5))));if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size;}
+ gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
+ const ur=uniforms.res,um=uniforms.m;if(ur)gl.uniform2f(ur,size,size);if(um)gl.uniform2f(um,mx,my);
+ u1("T",simTime);u1("I",Math.min(1.6,Math.max(.25,.42+P.gain*.22+P.k*.42)));u1("W",Math.min(1,Math.max(0,.35+P.floor*.4)));u1("G",0);u1("S",Math.max(.72,Math.min(1.35,P.pop)));u1("P",Math.max(.15,Math.min(1,.2+P.gain*.18+P.k*.35)));u1("sh",P.vortex*.12);u1("wv",Math.max(0,Math.min(.95,P.sweep)));u1("rg",P.prog===1?2:P.prog===2?1:0);u1("pg",Math.max(0,Math.min(1,P.prog)));u1("dk",1);u3("A",pal.a);u3("B",pal.b);u3("D",pal.d);u3("F",form);u1("O",cfg.ring?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
+ if(P.alpha>.002)raf=requestAnimationFrame(frame);else gl.clear(gl.COLOR_BUFFER_BIT);};
+ const ensure=()=>{if(raf||dead)return;last=performance.now();raf=requestAnimationFrame(frame);};
+ const destroy=()=>{dispose();if(buffer)gl.deleteBuffer(buffer);gl.deleteProgram(program!);};
+ return{P,ensure,reset,destroy};
 }
 
 /* ───────────────────────────── runtime ───────────────────────────── */
@@ -828,6 +790,9 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [answer, setAnswer] = useState("");
   const [dbgSpeed, setDbgSpeed] = useState(1);
   const [debug] = useState(() => typeof window !== "undefined" && /[?&]debug(?:[=&]|$)/.test(window.location.search));
+  const [orbSettings, setOrbSettings] = useState<OrbSettings>({ form: "spatial", palette: "archi-red", ring: false });
+  const [orbSettingsOpen, setOrbSettingsOpen] = useState(false);
+  useEffect(() => { ACTIVE_ORB_SETTINGS = orbSettings; }, [orbSettings]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const moverRef = useRef<HTMLDivElement>(null);
@@ -1054,6 +1019,14 @@ export default function ArchiAI(props: ArchiAIProps) {
           </form>
 
           <canvas className="ai-orb" ref={canvasRef} aria-hidden="true" />
+          <div className="ai-orb-settings">
+            <button type="button" className="ai-orb-settings-trigger" aria-expanded={orbSettingsOpen} onClick={() => setOrbSettingsOpen(v => !v)}>Réglages Orb</button>
+            {orbSettingsOpen && <div className="ai-orb-settings-panel" role="group" aria-label="Personnalisation de l’Orb">
+              <label>Forme<select value={orbSettings.form} onChange={e => setOrbSettings(v => ({...v,form:e.target.value as OrbForm}))}><option value="particles">Particules</option><option value="planetary">Planétaire</option><option value="spatial">Spatial</option></select></label>
+              <label>Palette<select value={orbSettings.palette} onChange={e => setOrbSettings(v => ({...v,palette:e.target.value as OrbPalette}))}><option value="archi-red">Archi Red</option><option value="nebula">Nébuleuse</option><option value="cosmic-blue">Bleu cosmique</option><option value="solar-gold">Or solaire</option><option value="emerald">Émeraude</option><option value="polar-white">Blanc polaire</option></select></label>
+              <label className="ai-orb-ring-option"><input type="checkbox" checked={orbSettings.ring} onChange={e => setOrbSettings(v => ({...v,ring:e.target.checked}))}/> Anneau</label>
+            </div>}
+          </div>
           <div className="ai-pulse" ref={pulseRef} aria-hidden="true" />
 
           <div className="ai-answer" ref={answerRef} tabIndex={-1} role="group" aria-label={COPY.answerTitle}>
