@@ -27,8 +27,8 @@ export function SplashScreen() {
       /* stockage indisponible */
     }
     setVisible(true);
-    const out = window.setTimeout(() => setLeaving(true), 2200);
-    const done = window.setTimeout(() => setVisible(false), 3000);
+    const out = window.setTimeout(() => setLeaving(true), 850);
+    const done = window.setTimeout(() => setVisible(false), 1200);
     return () => {
       window.clearTimeout(out);
       window.clearTimeout(done);
@@ -40,7 +40,7 @@ export function SplashScreen() {
   return (
     <div
       aria-hidden
-      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background transition-[opacity,transform] duration-[600ms] ease-out ${
+      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background transition-[opacity,transform] duration-[240ms] ease-out ${
         leaving ? "pointer-events-none scale-[1.04] opacity-0" : "opacity-100"
       }`}
     >
