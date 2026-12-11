@@ -53,8 +53,8 @@ export default function SiteMap({
           center={[position.lat, position.lng]}
           radius={9}
           pathOptions={{
-            color: "#ffffff",
-            fillColor: "#2563eb",
+            color: "#FFFFFF",
+            fillColor: "var(--ap-info)",
             fillOpacity: 1,
             weight: 3,
           }}
