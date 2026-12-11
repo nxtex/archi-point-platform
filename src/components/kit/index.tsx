@@ -166,7 +166,7 @@ const STATUS_STYLES: Record<string, string> = {
   paused: "bg-warning/18 text-warning-foreground border-warning/35 dark:text-warning",
   delivered: "bg-success/10 text-success border-success/25",
   cadrage: "bg-info/12 text-info border-info/25",
-  conception: "bg-primary/10 text-primary border-primary/25",
+  conception: "bg-info/10 text-info border-info/25",
   "exécution": "bg-warning/18 text-warning-foreground border-warning/35 dark:text-warning",
   "livré": "bg-success/12 text-success border-success/25",
 };
