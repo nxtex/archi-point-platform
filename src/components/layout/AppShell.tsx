@@ -60,6 +60,7 @@ import { useAlerts } from "@/data/hooks";
 import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import { prepareArchiAI, executeArchiAI } from "@/lib/archiAiActions";
+import ArchiAIResults from "@/components/ai/ArchiAIResults";
 
 type NavItem = { to: string; label: string; icon: typeof Gauge; module: ModuleKey; permission?: string; construction?: boolean };
 
@@ -433,6 +434,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {archiAiOpen && (
         <ArchiAI
           minThinkMs={2200}
+          renderAnswer={(answer) => answer ? <ArchiAIResults text={answer} /> : null}
           onClose={() => setArchiAiOpen(false)}
           onSubmit={async (prompt) => {
             if (/^\s*confirmer\s*$/i.test(prompt) && pendingArchiPlan.current) {
