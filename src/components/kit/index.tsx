@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, CircleAlert, CircleX, Clock3, PauseCircle, CircleDot } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -110,14 +110,14 @@ export function KpiCard({
     <div
       className={cn(
         "surface-panel group relative overflow-hidden p-4 transition-shadow sm:p-5 duration-300 hover:shadow-[var(--shadow-lift)]",
-        accent && "bg-primary text-primary-foreground",
+        accent && "border-l-2 border-l-primary",
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <p
           className={cn(
             "text-[0.68rem] uppercase tracking-[0.18em]",
-            accent ? "text-primary-foreground/70" : "text-muted-foreground",
+            "text-muted-foreground",
           )}
         >
           {label}
@@ -126,13 +126,13 @@ export function KpiCard({
           <Icon
             className={cn(
               "size-4 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5",
-              accent ? "text-primary-foreground/80" : "text-primary",
+              "text-primary",
             )}
           />
         )}
       </div>
       <p className="mt-3 flex items-baseline gap-1.5 sm:mt-4">
-        <span className="text-display text-[1.65rem] font-normal tabular-nums sm:text-3xl">{value}</span>
+        <span className="font-mono text-[1.8rem] font-semibold leading-none tabular-nums sm:text-[2.5rem]">{value}</span>
         {unit && (
           <span className={cn("text-xs", accent ? "text-primary-foreground/70" : "text-muted-foreground")}>
             {unit}
@@ -143,7 +143,7 @@ export function KpiCard({
         <p
           className={cn(
             "mt-2 inline-flex items-center gap-1 text-xs",
-            accent ? "text-primary-foreground/80" : delta >= 0 ? "text-success" : "text-destructive",
+            delta >= 0 ? "text-success" : "text-destructive",
           )}
         >
           {delta >= 0 ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
@@ -157,14 +157,14 @@ export function KpiCard({
 const STATUS_STYLES: Record<string, string> = {
   present: "bg-success/12 text-success border-success/25",
   absent: "bg-destructive/12 text-destructive border-destructive/25",
-  late: "bg-warning/18 text-warning-foreground border-warning/35 dark:text-warning",
+  late: "bg-destructive/10 text-destructive border-destructive/25",
   justified: "bg-info/12 text-info border-info/25",
-  active: "bg-success/12 text-success border-success/25",
+  active: "bg-info/10 text-info border-info/25",
   leave: "bg-warning/18 text-warning-foreground border-warning/35 dark:text-warning",
   inactive: "bg-muted text-muted-foreground border-border",
   study: "bg-info/12 text-info border-info/25",
   paused: "bg-warning/18 text-warning-foreground border-warning/35 dark:text-warning",
-  delivered: "bg-primary/10 text-primary border-primary/25",
+  delivered: "bg-success/10 text-success border-success/25",
   cadrage: "bg-info/12 text-info border-info/25",
   conception: "bg-primary/10 text-primary border-primary/25",
   "exécution": "bg-warning/18 text-warning-foreground border-warning/35 dark:text-warning",
@@ -174,9 +174,9 @@ const STATUS_STYLES: Record<string, string> = {
 export const STATUS_LABELS: Record<string, string> = {
   present: "Présent",
   absent: "Absent",
-  late: "Retard",
+  late: "En retard",
   justified: "Justifié",
-  active: "Actif",
+  active: "En cours",
   leave: "En congé",
   inactive: "Inactif",
   study: "Étude",
@@ -184,17 +184,18 @@ export const STATUS_LABELS: Record<string, string> = {
   delivered: "Livré",
 };
 
+const STATUS_ICONS: Record<string, typeof CheckCircle2> = {
+  present: CheckCircle2, absent: CircleX, late: CircleAlert, justified: CheckCircle2,
+  active: CircleDot, leave: Clock3, inactive: CircleDot, study: Clock3, paused: PauseCircle,
+  delivered: CheckCircle2, cadrage: Clock3, conception: CircleDot, "exécution": CircleDot, "livré": CheckCircle2,
+};
+
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const Icon = STATUS_ICONS[status] ?? CircleDot;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[0.7rem] font-medium capitalize",
-        STATUS_STYLES[status] ?? "bg-muted text-muted-foreground border-border",
-        className,
-      )}
-    >
-      <span className="size-1.5 rounded-full bg-current" />
-      {STATUS_LABELS[status] ?? status}
+    <span className={cn("inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-semibold leading-5", STATUS_STYLES[status] ?? "bg-muted text-muted-foreground border-border", className)}>
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span>{STATUS_LABELS[status] ?? status}</span>
     </span>
   );
 }
