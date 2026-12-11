@@ -820,6 +820,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [inputFocused, setInputFocused] = useState(false);
   const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
   const [answer, setAnswer] = useState("");
+  const [followUp, setFollowUp] = useState("");
   const [dbgSpeed, setDbgSpeed] = useState(1);
   const [debug] = useState(() => typeof window !== "undefined" && /[?&]debug(?:[=&]|$)/.test(window.location.search));
   const { settings: appSettings } = useSettings();
@@ -959,7 +960,18 @@ export default function ArchiAI(props: ArchiAIProps) {
   };
 
   const onReset = () => {
-    if (phaseRef.current === "answered") rtRef.current?.reset();
+    if (phaseRef.current === "answered") { setFollowUp(""); rtRef.current?.reset(); }
+  };
+  const onFollowUpSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const addition = followUp.trim();
+    const rt = rtRef.current;
+    if (!addition || !rt || phaseRef.current !== "answered" || rt.busy()) return;
+    const combined = [lastTextRef.current, "Précision / suite de la demande :", addition].filter(Boolean).join("\n\n");
+    lastTextRef.current = combined;
+    setValue(""); setAnswer(""); setFollowUp("");
+    rt.hard();
+    window.requestAnimationFrame(() => rt.start(combined, makeCfg()));
   };
 
   const runDemoQuestion = (text: string) => {
@@ -1073,6 +1085,16 @@ export default function ArchiAI(props: ArchiAIProps) {
         <section className="ai-rich-results" aria-label="Résultats Archi IA">
           {richAnswer}
         </section>
+      )}
+
+      {phase === "answered" && (
+        <form className="ai-followup" onSubmit={onFollowUpSubmit}>
+          <span className="ai-followup-mark" aria-hidden="true">↳</span>
+          <textarea value={followUp} onChange={(e) => setFollowUp(e.target.value)} rows={1} maxLength={2000} placeholder="Ajouter une précision, répondre ou continuer…" aria-label="Continuer la demande" />
+          <button type="submit" disabled={!followUp.trim()} aria-label="Envoyer la suite">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+          </button>
+        </form>
       )}
 
       {phase === "idle" && props.demoQuestions && props.demoQuestions.length > 0 && (
