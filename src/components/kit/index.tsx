@@ -21,11 +21,11 @@ export function PageHeader({
     <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:pb-6">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-1.5 text-[0.62rem] uppercase tracking-[0.2em] text-muted-foreground sm:mb-2 sm:text-[0.68rem] sm:tracking-[0.24em]">
+          <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-primary sm:mb-2 sm:text-[0.68rem] sm:tracking-[0.24em]">
             {eyebrow}
           </p>
         )}
-        <h1 className="text-display text-[1.75rem] leading-tight sm:text-4xl">{title}</h1>
+        <h1 className="text-display text-[26px] leading-tight sm:text-[32px]">{title}</h1>
         {description && (
           <p className="mt-2 max-w-2xl text-[0.82rem] leading-relaxed text-muted-foreground sm:text-sm">
             {description}
