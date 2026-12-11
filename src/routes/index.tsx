@@ -48,13 +48,13 @@ const PointsMap = lazy(() => import("@/components/map/PointsMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — ArchiPoint. by Archimed" },
+      { title: "Dashboard — ArchiPoint by Archimed" },
       {
         name: "description",
         content:
           "Pilotage des présences, heures, alertes RH et performance des équipes du bureau d'études Archimed.",
       },
-      { property: "og:title", content: "Dashboard — ArchiPoint." },
+      { property: "og:title", content: "Dashboard — ArchiPoint" },
       { property: "og:description", content: "KPIs de présence, heures mensuelles et alertes RH en un coup d'œil." },
       { property: "og:url", content: "/" },
     ],
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
-const CHART_COLORS = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)"];
+const CHART_COLORS = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)", "var(--color-chart-5)"];
 
 function ChartTooltip() {
   return (
