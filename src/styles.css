@@ -278,6 +278,7 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
   h1 { font-size: 26px; }
   .text-xs { font-size: 12px; }
   input,select,textarea { font-size: 16px; }
+  button { min-height: 44px; min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
