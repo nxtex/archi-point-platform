@@ -218,6 +218,7 @@
 }
 
 @layer base {
+  .lucide { stroke-width: 1.75; }
   * { border-color: var(--color-border); }
   html { font-family: var(--ap-font); font-size: 14px; scroll-behavior: smooth; }
   body {
@@ -240,6 +241,11 @@
   ::selection { color: #FFFFFF; background: var(--ap-red-700); }
   code,kbd,pre,.font-mono,[data-mono="true"] { font-family: var(--ap-font-mono); font-variant-numeric: tabular-nums; }
   :disabled,[aria-disabled="true"] { cursor: not-allowed; }
+}
+
+@layer utilities {
+  .duration-300 { transition-duration: var(--ap-duration-base); }
+  .duration-700 { transition-duration: var(--ap-duration-base); }
 }
 
 @utility text-display { font-family: var(--ap-font); letter-spacing: -.03em; font-weight: 800; }
