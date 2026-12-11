@@ -370,35 +370,47 @@ gl_FragColor=vec4(min(col,vec3(al)),al);}
 `;
 const ORB_VERTEX_SHADER = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 interface OrbParams { k:number; alpha:number; spin:number; rot:number; sweep:number; pop:number; vortex:number; gain:number; floor:number; rad:number; prog:number; }
+type OrbVisualState = "idle" | "listening" | "thinking" | "confirm" | "executing" | "success" | "error" | "offline";
+interface OrbVisualProfile { i:number; w:number; sp:number; a:number; c:number; p:number; g:number; r:number }
+const ORB_VISUAL_STATES: Record<OrbVisualState, OrbVisualProfile> = {
+ idle:{i:.6,w:.2,sp:.25,a:.02,c:4,p:0,g:0,r:0},
+ listening:{i:.75,w:.3,sp:.6,a:.05,c:.45,p:0,g:0,r:0},
+ thinking:{i:.82,w:.35,sp:1.3,a:.03,c:1.6,p:30,g:0,r:0},
+ confirm:{i:.7,w:.25,sp:.3,a:.04,c:2,p:0,g:0,r:2},
+ executing:{i:.97,w:.45,sp:2.4,a:.04,c:.9,p:70,g:0,r:1},
+ success:{i:1,w:.7,sp:.5,a:0,c:4,p:0,g:0,r:0},
+ error:{i:.45,w:.08,sp:.2,a:0,c:4,p:0,g:0,r:0},
+ offline:{i:.3,w:.05,sp:0,a:0,c:4,p:0,g:1,r:0},
+};
 function createOrb(canvas: HTMLCanvasElement, getSpeed: () => number, isReduced: () => boolean) {
  const P:OrbParams={k:0,alpha:0,spin:0,rot:0,sweep:0,pop:1,vortex:0,gain:1,floor:0,rad:0,prog:0};
  const gl=canvas.getContext("webgl",{alpha:true,premultipliedAlpha:true,antialias:false});
- let raf=0,last=0,dead=false,simTime=0,mx=0,my=0,tx=0,ty=0,program:WebGLProgram|null=null;
+ let raf=0,last=0,dead=false,simTime=0,mx=0,my=0,tx=0,ty=0,program:WebGLProgram|null=null;\n let visualState:OrbVisualState="idle",visual={...ORB_VISUAL_STATES.idle},successAt=0,onlineBeforeOffline:OrbVisualState="idle";\n const setVisualState=(next:OrbVisualState)=>{visualState=next;successAt=next==="success"?performance.now():0;P.alpha=Math.max(.3,ORB_VISUAL_STATES[next].i);ensure();};\n const onOffline=()=>{onlineBeforeOffline=visualState;setVisualState("offline");};\n const onOnline=()=>{if(visualState==="offline")setVisualState(onlineBeforeOffline==="offline"?"idle":onlineBeforeOffline);};\n window.addEventListener("offline",onOffline);window.addEventListener("online",onOnline);
  let uniforms:Record<string,WebGLUniformLocation|null>={},form:[number,number,number]=[0,0,1];
  const move=(e:PointerEvent)=>{const r=canvas.getBoundingClientRect();tx=((e.clientX-r.left)/Math.max(1,r.width)-.5)*1.6;ty=((e.clientY-r.top)/Math.max(1,r.height)-.5)*1.6;};
  const leave=()=>{tx=0;ty=0;};canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerleave",leave);
  const reset=()=>{P.k=0;P.alpha=0;P.spin=0;P.rot=0;P.sweep=0;P.pop=1;P.vortex=0;P.gain=1;P.floor=0;P.rad=0;P.prog=0;simTime=isReduced()?1.2:0;};
- const dispose=()=>{dead=true;if(raf)cancelAnimationFrame(raf);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerleave",leave);};
- reset();if(!gl)return{P,ensure(){},reset,destroy:dispose};
+ const dispose=()=>{dead=true;if(raf)cancelAnimationFrame(raf);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerleave",leave);window.removeEventListener("offline",onOffline);window.removeEventListener("online",onOnline);};
+ reset();if(!gl)return{P,ensure(){},setState:setVisualState,reset,destroy:dispose};
  const compile=(kind:number,source:string)=>{const s=gl.createShader(kind);if(!s)return null;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.error("Archi Orb shader",gl.getShaderInfoLog(s));gl.deleteShader(s);return null;}return s;};
  const vs=compile(gl.VERTEX_SHADER,ORB_VERTEX_SHADER),fs=compile(gl.FRAGMENT_SHADER,ORB_FRAGMENT_SHADER);
  if(vs&&fs){program=gl.createProgram();if(program){gl.attachShader(program,vs);gl.attachShader(program,fs);gl.bindAttribLocation(program,0,"p");gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(program));gl.deleteProgram(program);program=null;}}gl.deleteShader(vs);gl.deleteShader(fs);}
- if(!program)return{P,ensure(){},reset,destroy:dispose};
+ if(!program)return{P,ensure(){},setState:setVisualState,reset,destroy:dispose};
  gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
  ["res","m","T","I","W","G","S","P","sh","wv","rg","pg","dk","A","B","D","F","O"].forEach(k=>uniforms[k]=gl.getUniformLocation(program!,"u"+k));
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  const u1=(k:string,v:number)=>{const u=uniforms[k];if(u)gl.uniform1f(u,v);};
  const u3=(k:string,v:[number,number,number])=>{const u=uniforms[k];if(u)gl.uniform3fv(u,v);};
- const frame=(now:number)=>{raf=0;if(dead)return;const reduced=isReduced(),dt=reduced?0:Math.min(.05,Math.max(0,(now-last)/1000))*getSpeed();last=now;if(!reduced)simTime+=dt*(.55+Math.max(0,P.spin));mx+=(tx-mx)*.06;my+=(ty-my)*.06;
+ const frame=(now:number)=>{raf=0;if(dead)return;const reduced=isReduced(),dt=reduced?0:Math.min(.05,Math.max(0,(now-last)/1000))*getSpeed();last=now;if(!reduced)simTime+=dt*(.55+Math.max(0,P.spin));if(reduced){mx=0;my=0;tx=0;ty=0;}else{mx+=(tx-mx)*.06;my+=(ty-my)*.06;}\n const targetVisual=ORB_VISUAL_STATES[visualState],blend=reduced?1:1-Math.pow(.02,Math.max(dt,.001));for(const key of ["i","w","sp","a","c","p","g","r"] as const)visual[key]+=(targetVisual[key]-visual[key])*blend;
  const cfg=ACTIVE_ORB_SETTINGS,target:[number,number,number]=cfg.form==="particles"?[1,0,0]:cfg.form==="planetary"?[0,1,0]:[0,0,1],blend=reduced?1:.06;for(let i=0;i<3;i++)form[i]+=(target[i]-form[i])*blend;
  const pal=ORB_PALETTES[cfg.palette],r=canvas.getBoundingClientRect(),size=Math.max(1,Math.min(1000,Math.round(Math.max(r.width,220)*Math.min(window.devicePixelRatio||1,1.5))));if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size;}
  gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
  const ur=uniforms.res,um=uniforms.m;if(ur)gl.uniform2f(ur,size,size);if(um)gl.uniform2f(um,mx,my);
- u1("T",simTime);u1("I",Math.min(1.6,Math.max(.25,.42+P.gain*.22+P.k*.42)));u1("W",Math.min(1,Math.max(0,.35+P.floor*.4)));u1("G",0);u1("S",Math.max(.72,Math.min(1.35,P.pop)));u1("P",Math.max(.15,Math.min(1,.2+P.gain*.18+P.k*.35)));u1("sh",P.vortex*.12);u1("wv",Math.max(0,Math.min(.95,P.sweep)));u1("rg",P.prog===1?2:P.prog===2?1:0);u1("pg",Math.max(0,Math.min(1,P.prog)));u1("dk",1);u3("A",pal.a);u3("B",pal.b);u3("D",pal.d);u3("F",form);u1("O",cfg.ring?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
+ const successPulse=visualState==="success"&&!reduced?Math.max(0,1-(now-successAt)/600):0;const breathe=reduced?0:visual.a*Math.sin(simTime*6.28318/Math.max(.1,visual.c));\n u1("T",simTime*visual.sp);u1("I",Math.min(1.6,Math.max(.05,visual.i+successPulse*.35)));u1("W",Math.min(1,Math.max(0,visual.w+successPulse*.3)));u1("G",visual.g);u1("S",Math.max(.72,Math.min(1.35,P.pop*(1+breathe+successPulse*.1))));u1("P",Math.max(0,Math.min(1,visual.p/70)));u1("sh",P.vortex*.12);u1("wv",successPulse>0?successPulse:Math.max(0,Math.min(.95,P.sweep)));u1("rg",visual.r>0?visual.r:(P.prog===1?2:P.prog===2?1:0));u1("pg",Math.max(0,Math.min(1,P.prog)));u1("dk",1);u3("A",pal.a);u3("B",pal.b);u3("D",pal.d);u3("F",form);u1("O",cfg.ring?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
  if(P.alpha>.002)raf=requestAnimationFrame(frame);else gl.clear(gl.COLOR_BUFFER_BIT);};
  const ensure=()=>{if(raf||dead)return;last=performance.now();raf=requestAnimationFrame(frame);};
  const destroy=()=>{dispose();if(buffer)gl.deleteBuffer(buffer);gl.deleteProgram(program!);};
- return{P,ensure,reset,destroy};
+ return{P,ensure,setState:setVisualState,reset,destroy};
 }
 
 /* ───────────────────────────── runtime ───────────────────────────── */
@@ -604,22 +616,26 @@ function createRuntime(env: Env): Runtime {
     };
     try {
       env.ui.setPhase("launch");
+      orb.setState("listening");
       hist.length = 0;
       if (!reduced) {
         await go(launchTracks(geo));
         setNow("r", ORB_D / 2);
         env.ui.setPhase("assemble");
+        orb.setState("thinking");
         await go(ASSEMBLE);
       } else {
         await go(R_OUT);
         setNow("u", 1); setNow("w", ORB_D); setNow("h", ORB_D); setNow("r", ORB_D / 2);
         setNow("sTy", 0); setNow("orb.k", 1); setNow("orb.spin", 0);
         env.ui.setPhase("assemble");
+        orb.setState("thinking");
         await go(R_IN);
       }
 
       /* think — until the answer settled AND the minimum time elapsed */
       env.ui.setPhase("think");
+      orb.setState("thinking");
       env.ui.live(COPY.labels[0]);
       const ctl = { stop: false };
       void labelLoop(sig, ctl);
@@ -639,6 +655,7 @@ function createRuntime(env: Env): Runtime {
 
       if (!reduced) {
         env.ui.setPhase("resolve");
+        orb.setState("success");
         env.ui.swapLabel(COPY.done);
         await go(RESOLVE);
 
@@ -671,11 +688,12 @@ function createRuntime(env: Env): Runtime {
       }
 
       env.ui.setPhase("answered");
+      orb.setState("idle");
       env.ui.live("Answer ready: " + body);
       env.ui.focusAnswer();
     } catch (e) {
       if (e === ABORT) return;
-      hard();
+      hard(true);
     }
   };
 
@@ -705,6 +723,7 @@ function createRuntime(env: Env): Runtime {
     env.ui.resetLabel();
     env.ui.clearInput();
     orb.reset();
+    orb.setState("idle");
     hist.length = 0;
     geo.pw = pillW(); geo.cw = cardW(); geo.H = homeDy();
     resetChannels();
@@ -723,11 +742,13 @@ function createRuntime(env: Env): Runtime {
     env.ui.idleReady();
   };
 
-  function hard() {
+  function hard(failed = false) {
+    const failureState: OrbVisualState = navigator.onLine ? "error" : "offline";
     epoch++;
     current?.abort(); current = null;
     idleCtl?.abort(); idleCtl = null;
     orb.reset();
+    if (failed) { orb.setState(failureState); if (failureState === "error") window.setTimeout(() => { if (!busy && navigator.onLine) orb.setState("idle"); }, 1400); }
     hist.length = 0;
     env.ui.setAnswer("");
     env.ui.resetLabel();
