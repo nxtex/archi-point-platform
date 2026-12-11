@@ -13,9 +13,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/calendrier")({
   head: () => ({
     meta: [
-      { title: "Calendrier — ArchiPoint." },
+      { title: "Calendrier — ArchiPoint" },
       { name: "description", content: "Vue mensuelle des pointages, congés, échéances de projets et réunions." },
-      { property: "og:title", content: "Calendrier — ArchiPoint." },
+      { property: "og:title", content: "Calendrier — ArchiPoint" },
       { property: "og:description", content: "Planning d'équipe : pointages, congés, échéances et réunions." },
       { property: "og:url", content: "/calendrier" },
     ],
