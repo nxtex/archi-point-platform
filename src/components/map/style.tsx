@@ -55,7 +55,7 @@ export function InvalidateOnMount() {
   return null;
 }
 
-const WINE = "#6B1E2D";
+const WINE = "var(--ap-red-500)";
 
 /** Repère sur mesure : goutte pleine, halo et ombre portée (aucune image externe). */
 export function pinIcon(options?: { color?: string; label?: string; pulse?: boolean }) {
