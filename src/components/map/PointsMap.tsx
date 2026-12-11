@@ -1,7 +1,7 @@
 import "leaflet/dist/leaflet.css";
 
 import { Circle, MapContainer, Marker, Popup, useMap } from "react-leaflet";
-import { PremiumTiles } from "@/components/map/style";
+import { pinIcon, PremiumTiles, type MapPinStatus } from "@/components/map/style";
 import { Fragment, useEffect } from "react";
 
 export interface MapPoint {
@@ -12,6 +12,7 @@ export interface MapPoint {
   lng: number;
   radius?: number;
   accent?: boolean;
+  status?: MapPinStatus;
 }
 
 function FitBounds({ points }: { points: MapPoint[] }) {
@@ -58,15 +59,16 @@ export default function PointsMap({
               center={[p.lat, p.lng]}
               radius={p.radius}
               pathOptions={{
-                color: "var(--ap-red-500)",
-                fillColor: "var(--ap-red-500)",
-                fillOpacity: p.accent ? 0.22 : 0.12,
+                color: p.accent ? "#E04444" : "#7C8490",
+                fillColor: p.accent ? "#E04444" : "#7C8490",
+                fillOpacity: p.accent ? 0.18 : 0.07,
                 weight: p.accent ? 2 : 1,
               }}
             />
           ) : null}
           <Marker
             position={[p.lat, p.lng]}
+            icon={pinIcon({ status: p.status, selected: p.accent })}
             eventHandlers={{ click: () => onSelect?.(p.id) }}
           >
             <Popup>

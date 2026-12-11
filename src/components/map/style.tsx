@@ -4,7 +4,6 @@ import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import { useEffect, useState } from "react";
 import { useMap } from "react-leaflet";
 
-
 function useIsDark() {
   const [dark, setDark] = useState(
     () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
@@ -56,37 +55,56 @@ export function InvalidateOnMount() {
   return null;
 }
 
-const WINE = "var(--ap-red-500)";
+export type MapPinStatus = "in_progress" | "planned" | "at_risk" | "overdue" | "delivered" | "selection";
 
-/** Repère sur mesure : goutte pleine, halo et ombre portée (aucune image externe). */
-export function pinIcon(options?: { color?: string; label?: string; pulse?: boolean }) {
-  const color = options?.color ?? WINE;
+const PIN_COLORS: Record<MapPinStatus, string> = {
+  in_progress: "#17191D",
+  planned: "#626873",
+  at_risk: "#A87512",
+  overdue: "#B42318",
+  delivered: "#12805C",
+  selection: "#E04444",
+};
+
+const PIN_GLYPHS: Record<MapPinStatus, string> = {
+  in_progress: '<path d="M7 3h10v14H7z M4 17h16 M10 6h4 M10 9h4 M10 12h4" />',
+  planned: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4 M16 3v4 M4 10h16"/>',
+  at_risk: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6 M12 16h.01"/>',
+  overdue: '<path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5 M12 17h.01"/>',
+  delivered: '<path d="m5 12 4 4L19 6"/>',
+  selection: '<path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.2"/>',
+};
+
+/** Marqueur vectoriel ArchiPoint : aucune image distante, donc aucun pictogramme cassé. */
+export function pinIcon(options?: { status?: MapPinStatus; selected?: boolean; label?: string; pulse?: boolean }) {
+  const status = options?.selected ? "selection" : options?.status ?? "in_progress";
+  const color = PIN_COLORS[status];
   const label = options?.label ?? "";
   const pulse = options?.pulse ?? false;
   return L.divIcon({
     className: "ap-pin-wrapper",
-    iconSize: [34, 44],
-    iconAnchor: [17, 42],
-    popupAnchor: [0, -38],
+    iconSize: [38, 48],
+    iconAnchor: [19, 46],
+    popupAnchor: [0, -42],
     html: `
-      <div class="ap-pin${pulse ? " ap-pin-pulse" : ""}" style="--pin:${color}">
-        <svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true">
-          <path d="M17 43C17 43 32 26.5 32 16.2C32 7.7 25.3 1 17 1S2 7.7 2 16.2C2 26.5 17 43 17 43Z"
-            fill="var(--pin)" stroke="rgba(255,255,255,.92)" stroke-width="2"/>
-          <circle cx="17" cy="16" r="5.6" fill="rgba(255,255,255,.95)"/>
+      <div class="ap-map-pin${pulse ? " ap-map-pin-pulse" : ""}" style="--pin-color:${color}">
+        <svg viewBox="0 0 24 28" width="38" height="44" aria-hidden="true">
+          <path d="M12 27S22 16.8 22 10.8A10 10 0 1 0 2 10.8C2 16.8 12 27 12 27Z"
+            fill="${color}" stroke="rgba(255,255,255,.94)" stroke-width="1.5"/>
+          <g transform="translate(4 3.8)" fill="none" stroke="#fff" stroke-width="1.7"
+            stroke-linecap="round" stroke-linejoin="round">${PIN_GLYPHS[status]}</g>
         </svg>
         ${label ? `<span class="ap-pin-label">${label}</span>` : ""}
       </div>`,
   });
 }
 
-/** Repère de position de l'utilisateur (point bleu façon GPS). */
+/** Repère GPS utilisateur distinct des chantiers. */
 export function userIcon() {
   return L.divIcon({
     className: "ap-pin-wrapper",
     iconSize: [22, 22],
     iconAnchor: [11, 11],
-    popupAnchor: [0, -12],
     html: '<div class="ap-user-dot"></div>',
   });
 }

@@ -2,7 +2,7 @@ import "leaflet/dist/leaflet.css";
 
 import { useEffect } from "react";
 import { Circle, MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
-import { PremiumTiles } from "@/components/map/style";
+import { pinIcon, PremiumTiles } from "@/components/map/style";
 
 function Recenter({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
@@ -51,6 +51,7 @@ export default function LocationPicker({
       />
       <Marker
         position={[lat, lng]}
+        icon={pinIcon({ selected: true })}
         draggable
         eventHandlers={{
           dragend: (e) => {
