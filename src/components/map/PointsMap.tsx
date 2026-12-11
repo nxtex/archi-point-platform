@@ -1,6 +1,7 @@
 import "leaflet/dist/leaflet.css";
 
-import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { Circle, MapContainer, Marker, Popup, useMap } from "react-leaflet";
+import { PremiumTiles } from "@/components/map/style";
 import { Fragment, useEffect } from "react";
 
 export interface MapPoint {
@@ -48,10 +49,7 @@ export default function PointsMap({
       style={{ height, width: "100%" }}
       className="z-0"
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      <PremiumTiles />
       <FitBounds points={points} />
       {points.map((p) => (
         <Fragment key={p.id}>
@@ -60,8 +58,8 @@ export default function PointsMap({
               center={[p.lat, p.lng]}
               radius={p.radius}
               pathOptions={{
-                color: "#6B1E2D",
-                fillColor: "#6B1E2D",
+                color: "var(--ap-red-500)",
+                fillColor: "var(--ap-red-500)",
                 fillOpacity: p.accent ? 0.22 : 0.12,
                 weight: p.accent ? 2 : 1,
               }}
