@@ -60,6 +60,7 @@ import { useAuth } from "@/lib/auth";
 import { useAlerts } from "@/data/hooks";
 import type { ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
+import { askGemini } from "@/lib/gemini";
 
 type NavItem = { to: string; label: string; icon: typeof Gauge; module: ModuleKey; permission?: string; construction?: boolean };
 
@@ -433,9 +434,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ArchiAI
           minThinkMs={2200}
           onClose={() => setArchiAiOpen(false)}
-          onSubmit={(question) =>
-            "Recherche ArchiPoint : " + question.trim() + ". Résultats préparés à partir des données disponibles."
-          }
+          onSubmit={askGemini}
           renderAnswer={(question) => <ArchiSiteResults question={question} />}
           demoQuestions={[
             "DEMO: Qui est présent au chantier d’Oran ?",

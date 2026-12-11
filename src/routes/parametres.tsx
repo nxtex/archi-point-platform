@@ -17,6 +17,8 @@ import { useLogSettings, useSites } from "@/data/hooks";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
+import { readGeminiConfig, saveGeminiConfig } from "@/lib/gemini";
+import { KeyRound, LockKeyhole, UserRound } from "lucide-react";
 
 export const Route = createFileRoute("/parametres")({
   head: () => ({ meta: [
@@ -42,6 +44,10 @@ function Page() {
   const [hourlyRate, setHourlyRate] = useState(String(settings.hourlyRate));
   const [overtime, setOvertime] = useState(String(settings.overtimeMultiplier));
   const [radius, setRadius] = useState(String(settings.defaultRadius));
+  const [geminiKey, setGeminiKey] = useState(() => readGeminiConfig().apiKey);
+  const [geminiModel, setGeminiModel] = useState(() => readGeminiConfig().model);
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [testingGemini, setTestingGemini] = useState(false);
 
   useEffect(() => {
     setStartAt(settings.startAt); setEndAt(settings.endAt); setTolerance(String(settings.toleranceMinutes));
@@ -70,6 +76,20 @@ function Page() {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Administration" title="Paramètres" description="Profil, apparence, règles d'horaires et zones de pointage GPS." actions={<Button variant="outline" onClick={() => { void signOut(); }}><LogOut className="size-4" /> Se déconnecter</Button>} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Informations personnelles" description="Informations du compte actuellement connecté" actions={<UserRound className="size-4 text-muted-foreground" />}>
+          <div className="grid gap-3 sm:grid-cols-2"><div><Label>Nom complet</Label><p className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">{user?.name ?? "—"}</p></div><div><Label>Adresse e-mail</Label><p className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">{user?.email ?? "—"}</p></div><div><Label>Rôle</Label><p className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">{user?.role ?? "—"}</p></div></div>
+        </Panel>
+        <Panel title="API & IA — Google Gemini" description="Connecte Archi IA à ton compte Google AI Studio. Modèle gratuit par défaut : Gemini 2.5 Flash-Lite." actions={<KeyRound className="size-4 text-muted-foreground" />}>
+          <div className="space-y-4"><div className="space-y-2"><Label htmlFor="gemini-key">Clé API Gemini</Label><div className="flex gap-2"><Input id="gemini-key" type={showGeminiKey ? "text" : "password"} autoComplete="off" value={geminiKey} onChange={(e) => setGeminiKey(e.target.value)} placeholder="Colle ta clé API Google AI Studio" /><Button type="button" variant="outline" onClick={() => setShowGeminiKey((v) => !v)}>{showGeminiKey ? "Masquer" : "Afficher"}</Button></div></div><div className="space-y-2"><Label htmlFor="gemini-model">Modèle</Label><select id="gemini-model" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)}><option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite — gratuit</option><option value="gemini-2.5-flash">Gemini 2.5 Flash — gratuit selon quota</option></select></div><div className="flex flex-wrap gap-2"><Button onClick={() => { saveGeminiConfig({ apiKey: geminiKey.trim(), model: geminiModel }); toast.success("Configuration Gemini enregistrée sur cet appareil."); }}>Enregistrer la configuration</Button><Button variant="outline" disabled={testingGemini || !geminiKey.trim()} onClick={async () => { setTestingGemini(true); try { saveGeminiConfig({ apiKey: geminiKey.trim(), model: geminiModel }); const { askGemini } = await import("@/lib/gemini"); const answer = await askGemini("Réponds uniquement : Connexion Gemini réussie."); toast.success(answer); } catch (error) { toast.error("Test Gemini échoué", { description: error instanceof Error ? error.message : "Erreur inconnue" }); } finally { setTestingGemini(false); } }}>{testingGemini ? "Test en cours…" : "Tester la connexion"}</Button></div><p className="text-xs text-muted-foreground">La clé est stockée uniquement dans le stockage local de ce navigateur. Ne la partage pas. L'offre gratuite a des quotas et des conditions d'utilisation propres à Google.</p><a className="text-xs text-primary underline underline-offset-4" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Créer une clé API dans Google AI Studio ↗</a></div>
+        </Panel>
+        <Panel title="Sécurité & confidentialité" description="État des protections locales" actions={<LockKeyhole className="size-4 text-muted-foreground" />}>
+          <div className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><span>Clé API Gemini</span><Badge variant="outline">{geminiKey ? "Configurée sur cet appareil" : "Non configurée"}</Badge></div><Separator /><p className="text-xs leading-5 text-muted-foreground">La clé API est conservée dans le navigateur et n'est pas synchronisée avec Firestore. Les demandes envoyées à Gemini sont traitées par Google selon les conditions de l'offre utilisée. Évite d'envoyer des données personnelles ou confidentielles dans les prompts.</p><Button type="button" variant="outline" size="sm" onClick={() => { saveGeminiConfig({ apiKey: "", model: geminiModel }); setGeminiKey(""); toast.success("Clé locale effacée."); }}>Effacer la clé de cet appareil</Button></div>
+        </Panel>
+        <Panel title="Design & interface" description="Préférences d'apparence de l'application" actions={<Palette className="size-4 text-muted-foreground" />}>
+          <div className="grid grid-cols-2 gap-3"><Button variant={theme === "light" ? "default" : "outline"} onClick={() => theme !== "light" && toggle()}><Sun className="size-4" /> Clair</Button><Button variant={theme === "dark" ? "default" : "outline"} onClick={() => theme !== "dark" && toggle()}><Moon className="size-4" /> Sombre</Button></div>
+        </Panel>
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Profil" description="Session en cours" actions={<UserCog className="size-4 text-muted-foreground" />}>
           <div className="space-y-5">

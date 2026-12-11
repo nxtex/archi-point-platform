@@ -10,15 +10,12 @@ import { searchAddress, type GeoResult } from "@/lib/geo";
 import { Field, FormWizard, type WizardStep } from "@/components/forms/FormWizard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ARCHI_IMAGES, initials } from "@/data/demo";
+import { ARCHI_IMAGES } from "@/data/demo";
 import { useEmployees, useSaveEmployee, useSaveSite } from "@/data/hooks";
 import { newId } from "@/data/store";
 import type { Site } from "@/data/types";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
-import { cn } from "@/lib/utils";
 
 const LocationPicker = lazy(() => import("@/components/map/LocationPicker"));
 
@@ -153,12 +150,6 @@ export function SiteDialog({
     );
   }
 
-  function toggleMember(id: string) {
-    setForm((prev) => ({
-      ...prev,
-      team: prev.team.includes(id) ? prev.team.filter((x) => x !== id) : [...prev.team, id],
-    }));
-  }
 
   const steps: WizardStep[] = [
     {
@@ -353,47 +344,7 @@ export function SiteDialog({
       ),
     },
 
-    {
-      key: "equipe",
-      label: "Équipe affectée",
-      hint: "Les collaborateurs cochés sont rattachés automatiquement à ce chantier.",
-      content: (
-        <div className="sm:col-span-2">
-          <p className="mb-2 text-sm font-medium">{form.team.length} collaborateur(s) sélectionné(s)</p>
-          <div className="max-h-[46vh] space-y-1 overflow-y-auto rounded-xl border border-border p-2">
-            {(employees ?? []).map((e) => {
-              const checked = form.team.includes(e.id);
-              return (
-                <button
-                  type="button"
-                  key={e.id}
-                  onClick={() => toggleMember(e.id)}
-                  aria-pressed={checked}
-                  className={cn(
-                    "flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface",
-                    checked && "bg-primary-soft",
-                  )}
-                >
-                  <Checkbox checked={checked} className="pointer-events-none" />
-                  <Avatar className="size-8">
-                    <AvatarImage src={e.photo} alt="" />
-                    <AvatarFallback>{initials(e.firstName, e.lastName)}</AvatarFallback>
-                  </Avatar>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">
-                      {e.firstName} {e.lastName}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {e.role} · {e.site || "non affecté"}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ),
-    },
+
   ];
 
   return (
@@ -402,7 +353,7 @@ export function SiteDialog({
       onOpenChange={onOpenChange}
       eyebrow="Terrain"
       title={site ? "Modifier le chantier" : "Nouveau chantier"}
-      description="Identité, planning, zone de géorepérage et équipe affectée au chantier."
+      description="Identité, planning et zone de géorepérage du chantier."
       steps={steps}
       submitLabel={site ? "Enregistrer les modifications" : "Créer le chantier"}
       pending={save.isPending}
@@ -411,7 +362,7 @@ export function SiteDialog({
         <div className="rounded-xl border border-border bg-card p-3">
           <p className="text-xs font-medium">{form.name || "Chantier sans nom"}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {form.city || "Ville —"} · {form.team.length} collaborateur(s)
+            {form.city || "Ville —"}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">Rayon {form.radius} m</p>
         </div>
