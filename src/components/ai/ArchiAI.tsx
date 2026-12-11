@@ -21,7 +21,7 @@ export interface ArchiAIProps {
   minThinkMs?: number;
   speed?: number;
   onClose?: () => void;
-  renderAnswer?: (question: string) => React.ReactNode;
+  renderAnswer?: (answer: string, question: string) => React.ReactNode;
   demoQuestions?: string[];
 }
 
@@ -30,7 +30,7 @@ const PILL_H = 60, BALL_SMALL = 60, ORB_D = 132, ORB_R = 66, CANVAS = 220;
 const CARD_H = 108;
 const FLY_D = 138;
 const pillW = () => Math.min(560, window.innerWidth - 32);
-const cardW = () => Math.min(320, window.innerWidth - 32);
+const cardW = () => Math.min(940, window.innerWidth - 32);
 const homeDy = () => window.innerHeight * 0.54 - 96; // pill centre is 96px above the viewport bottom; stage centre is at top:46%
 
 /* ───────────────────────── math + easing ───────────────────────── */
@@ -158,7 +158,7 @@ const unfoldTracks = (g: Geo, tw: number): Track[] => [
   T("w", ORB_D, 124, 0, 90, E.in),
   T("h", ORB_D, 124, 0, 90, E.in),
   T("w", 124, g.cw, 90, 700, E.card),
-  T("h", 124, CARD_H, 90, 700, E.out),
+  T("h", 124, Math.min(window.innerHeight * 0.68, 720), 90, 700, E.out),
   T("r", ORB_D / 2, 20, 90, 700, E.io),
   T("oCore", 1, 0, 200, 560, E.out),
   T("oCard", 0, 1, 200, 560, E.out),
@@ -657,7 +657,10 @@ function createRuntime(env: Env): Runtime {
       ctl.stop = true;
       if (sig.aborted) throw ABORT;
 
-      const words = body.split(/\s+/).filter(Boolean);
+      const marker = "\n\n<!--ARCHI_VIZ:";
+      const markerAt = body.indexOf(marker);
+      const answerText = markerAt >= 0 ? body.slice(0, markerAt).trim() : body;
+      const words = answerText.split(/\s+/).filter(Boolean);
       const n = Math.max(1, words.length);
 
       if (!reduced) {
@@ -979,7 +982,7 @@ export default function ArchiAI(props: ArchiAIProps) {
 
   const ready = value.trim().length > 0;
   const words = answer.split(/\s+/).filter(Boolean);
-  const richAnswer = props.renderAnswer?.(lastTextRef.current);
+  const richAnswer = props.renderAnswer?.(answer, lastTextRef.current);
   const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
 
   const labelInner = (name: string) =>
@@ -1030,7 +1033,7 @@ export default function ArchiAI(props: ArchiAIProps) {
               className="ai-field"
               type="text"
               value={value}
-              maxLength={200}
+              maxLength={2000}
               placeholder={COPY.placeholder}
               aria-label="Posez votre question"
               spellCheck={false}
