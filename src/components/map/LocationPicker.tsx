@@ -1,7 +1,8 @@
 import "leaflet/dist/leaflet.css";
 
 import { useEffect } from "react";
-import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, MapContainer, Marker, useMap, useMapEvents } from "react-leaflet";
+import { PremiumTiles } from "@/components/map/style";
 
 function Recenter({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
@@ -40,16 +41,13 @@ export default function LocationPicker({
       style={{ height, width: "100%" }}
       className="z-0"
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      <PremiumTiles />
       <Recenter lat={lat} lng={lng} />
       <ClickCapture onPick={onPick} />
       <Circle
         center={[lat, lng]}
         radius={radius}
-        pathOptions={{ color: "#6B1E2D", fillColor: "#6B1E2D", fillOpacity: 0.18, weight: 2 }}
+        pathOptions={{ color: "#E04444", fillColor: "#E04444", fillOpacity: 0.18, weight: 2 }}
       />
       <Marker
         position={[lat, lng]}

@@ -1,15 +1,12 @@
+import "maplibre-gl/dist/maplibre-gl.css";
 import L from "leaflet";
+import maplibreWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
+import { setWorkerUrl } from "maplibre-gl";
 import { useEffect, useState } from "react";
-import { TileLayer, useMap } from "react-leaflet";
+import { useMap } from "react-leaflet";
 
-const CARTO_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
-
-/** Fonds de carte vectorisés premium (dessin, jamais satellite). */
-const TILES = {
-  light: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-  dark: "https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png",
-} as const;
+setWorkerUrl(maplibreWorker);
 
 function useIsDark() {
   const [dark, setDark] = useState(
@@ -24,18 +21,25 @@ function useIsDark() {
   return dark;
 }
 
-/** Couche de tuiles élégante qui suit le thème clair / sombre de l'application. */
+/** Fond vectoriel MapLibre GL alimenté par les tuiles OpenFreeMap. */
 export function PremiumTiles() {
+  const map = useMap();
   const dark = useIsDark();
-  return (
-    <TileLayer
-      key={dark ? "dark" : "light"}
-      attribution={CARTO_ATTRIBUTION}
-      url={dark ? TILES.dark : TILES.light}
-      maxZoom={20}
-      detectRetina
-    />
-  );
+
+  useEffect(() => {
+    const layer = maplibreGL({
+      style: dark ? "/maps/archipoint-dark.json" : "/maps/archipoint-light.json",
+      interactive: false,
+      attributionControl: false,
+      maxPitch: 0,
+    });
+    layer.addTo(map);
+    return () => {
+      if (map.hasLayer(layer)) map.removeLayer(layer);
+    };
+  }, [map, dark]);
+
+  return null;
 }
 
 /** Corrige la taille de la carte lorsqu'elle est révélée dans un onglet ou une modale. */
