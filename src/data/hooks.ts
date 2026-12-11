@@ -564,14 +564,14 @@ export function useDashboard() {
       for (const raw of rawAttendance) {
         const employeeId = String(raw.employeeId ?? "");
         const date = String(raw.date ?? "");
-        if (!employeeId || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) continue;
+        if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
         const checkIn = typeof raw.checkIn === "string" && raw.checkIn ? raw.checkIn : null;
         const checkOut = typeof raw.checkOut === "string" && raw.checkOut ? raw.checkOut : null;
         const state = String(raw.state ?? raw.status ?? "present").toLowerCase();
         const key = `${employeeId}:${date}`;
         const previous = attendanceByDay.get(key);
         const startMinutes = Number(activeSettings.startAt?.slice(0, 2)) * 60 + Number(activeSettings.startAt?.slice(3, 5));
-        const inMinutes = checkIn && /^\\d{2}:\\d{2}$/.test(checkIn)
+        const inMinutes = checkIn && /^\d{2}:\d{2}$/.test(checkIn)
           ? Number(checkIn.slice(0, 2)) * 60 + Number(checkIn.slice(3, 5))
           : null;
         const late = !!checkIn && inMinutes !== null && inMinutes - startMinutes > activeSettings.toleranceMinutes;
@@ -585,7 +585,7 @@ export function useDashboard() {
       const approvedLeaves = (leaves as LeaveRequest[]).filter((leave) => leave.status === "approuvé");
       const isApprovedLeave = (employeeId: string, date: string) =>
         approvedLeaves.some((leave) => leave.employeeId === employeeId && leave.startDate <= date && date <= leave.endDate);
-      const isPresent = (row: typeof attendanceByDay extends Map<string, infer T> ? T : never) =>
+      const isPresent = (row: { checkIn: string | null; state: string }) =>
         !!row.checkIn && !["absent", "refused", "leave", "justified"].includes(row.state);
       const isJustified = (row: { employeeId: string; date: string; state: string }) =>
         ["leave", "justified"].includes(row.state) || isApprovedLeave(row.employeeId, row.date);
@@ -642,7 +642,6 @@ export function useDashboard() {
         };
       });
 
-      const recentRows = [...attendanceByDay.values()].filter((row) => observedDates.includes(row.date));
       const departments = [...new Set(scopedEmployees.map((employee) => employee.department))];
       const byDepartment = departments.map((name) => {
         const members = activeEmployees.filter((employee) => employee.department === name);
