@@ -302,8 +302,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Sheet>
 
               <div className="min-w-0">
-                <p className="text-[0.62rem] uppercase tracking-[0.22em] text-muted-foreground">Archimed</p>
-                <p className="truncate text-sm font-medium">{current?.label ?? "ArchiPoint."}</p>
+                <p className="font-mono text-[0.62rem] uppercase tracking-[0.12em] text-muted-foreground">Architectural Intelligence</p>
+                <p className="truncate text-sm font-semibold">{current?.label ?? "ArchiPoint"}</p>
               </div>
 
               <button
@@ -392,10 +392,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-6 lg:pb-8">{children}</main>
 
         <footer className="border-t border-border px-4 py-6 text-center text-xs text-muted-foreground sm:px-6">
-          <div>ArchiPoint. — plateforme de gestion des présences et des projets · by Archimed</div>
+          <div>ArchiPoint — plateforme centrale des projets, des équipes et des opérations · by Archimed</div>
           <nav className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1" aria-label="Informations légales">
             <Link to="/mentions-legales" className="underline-offset-4 hover:text-foreground hover:underline">Mentions légales</Link>
             <Link to="/confidentialite" className="underline-offset-4 hover:text-foreground hover:underline">Données personnelles</Link>
@@ -405,6 +405,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </footer>
       </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/95 px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden" aria-label="Navigation principale">
+        {[
+          { to: "/projets", label: "Projets", icon: FolderKanban, module: "projets" as ModuleKey },
+          { to: "/presences", label: "Présence", icon: ClipboardList, module: "presences" as ModuleKey },
+          { to: "/taches", label: "Tâches", icon: KanbanSquare, module: "taches" as ModuleKey },
+          { to: "/parametres", label: "Plus", icon: Menu, module: "parametres" as ModuleKey },
+        ].filter((item) => canSee(item.module)).map((item) => {
+          const active = pathname.startsWith(item.to);
+          return (
+            <Link key={item.to} to={item.to} className={cn("flex min-h-11 flex-col items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium transition-colors", active ? "text-primary" : "text-muted-foreground hover:text-foreground")} aria-current={active ? "page" : undefined}>
+              <item.icon className="size-5" strokeWidth={active ? 2.2 : 1.75} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
       <GlobalJsonImport />
