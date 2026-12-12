@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./archi-ai.css";
 import { useSettings } from "@/lib/settings";
 import { readGeminiConfig } from "@/lib/gemini";
-import { GeminiLiveSession, type GeminiLiveStatus } from "@/lib/geminiLive";
+import { GeminiLiveSession, GeminiTranscriptionSession, type GeminiLiveStatus } from "@/lib/geminiLive";
 
 /* ───────────────────────────── copy ───────────────────────────── */
 const COPY = {
@@ -17,21 +17,6 @@ const COPY = {
 };
 
 type Phase = "idle" | "launch" | "assemble" | "think" | "resolve" | "condense" | "unfold" | "answered" | "reset";
-
-type SpeechAlternativeLike = { transcript: string };
-type SpeechResultLike = { isFinal: boolean; 0: SpeechAlternativeLike };
-type SpeechEventLike = { resultIndex: number; results: ArrayLike<SpeechResultLike> };
-type SpeechRecognitionLike = {
-  lang: string; interimResults: boolean; continuous: boolean;
-  onresult: ((event: SpeechEventLike) => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void; stop: () => void; abort: () => void;
-};
-type SpeechWindow = Window & {
-  SpeechRecognition?: new () => SpeechRecognitionLike;
-  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-};
 
 export interface ArchiAIProps {
   onSubmit?: (text: string) => Promise<string> | string;
@@ -845,9 +830,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   const liveSessionRef = useRef<GeminiLiveSession | null>(null);
   const liveOutputRef = useRef("");
   const [liveStatus, setLiveStatus] = useState<GeminiLiveStatus>("closed");
-  const [voiceSupported, setVoiceSupported] = useState(false);
   const [voiceError, setVoiceError] = useState("");
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const transcriptionRef = useRef<GeminiTranscriptionSession | null>(null);
   const voiceFinalRef = useRef("");
   const voiceRequestRef = useRef(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -879,10 +863,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   const ghostRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
-    const speechWindow = window as SpeechWindow;
-    setVoiceSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
     setSpeechSupported("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
-    return () => { recognitionRef.current?.abort(); recognitionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
+    return () => { transcriptionRef.current?.disconnect(); transcriptionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, []);
 
   const speakAnswer = (text: string) => {
@@ -1058,95 +1040,71 @@ export default function ArchiAI(props: ArchiAIProps) {
     setValue("");
   }
 
-  function startVoiceRecognition() {
-    if (recognitionRef.current || isListening) return;
-    const speechWindow = window as SpeechWindow;
-    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceError("La saisie vocale n’est pas prise en charge par ce navigateur. Essayez un navigateur à jour.");
-      setHandsFree(false);
-      handsFreeRef.current = false;
-      return;
-    }
-    setVoiceError("");
-    voiceFinalRef.current = "";
-    const recognition = new Recognition();
-    recognition.lang = "fr-FR";
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.onresult = (event) => {
-      let interim = "";
-      let finalText = voiceFinalRef.current;
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        const transcript = result?.[0]?.transcript ?? "";
-        if (result?.isFinal) finalText += transcript;
-        else interim += transcript;
-      }
-      voiceFinalRef.current = finalText;
-      setValue([finalText, interim].filter(Boolean).join(" ").trim());
-      if (window.speechSynthesis?.speaking) {
-        window.speechSynthesis.cancel();
-        setIsSpeaking(false);
-      }
-    };
-    recognition.onerror = (event) => {
-      setIsListening(false);
-      recognitionRef.current = null;
-      const errorCode = event.error || "unknown";
-      const errorMessages: Record<string, string> = {
-        "not-allowed": "L’accès au microphone est bloqué. Autorisez-le dans les réglages du navigateur.",
-        "service-not-allowed": "Le service de reconnaissance vocale est bloqué par le navigateur ou ses paramètres.",
-        "audio-capture": "Aucun microphone utilisable n’a été détecté. Vérifiez le périphérique d’entrée.",
-        "network": "Le service de reconnaissance vocale est inaccessible. Vérifiez la connexion Internet ou utilisez le mode conversation Live.",
-        "language-not-supported": "La reconnaissance vocale en français n’est pas prise en charge par ce navigateur.",
-        "no-speech": "Aucune voix n’a été détectée. Parlez après avoir activé le microphone.",
-        "aborted": "",
-        "bad-grammar": "Le service de reconnaissance vocale a rejeté sa configuration.",
-        "unknown": "Le navigateur n’a pas précisé la cause de l’échec.",
-      };
-      const message = errorMessages[errorCode] ?? `Erreur de reconnaissance vocale : ${errorCode}.`;
-      if (message) setVoiceError(message);
-      if (errorCode === "not-allowed" || errorCode === "service-not-allowed" || errorCode === "audio-capture") {
-        setHandsFree(false);
-        handsFreeRef.current = false;
-      }
-      if (!voiceFinalRef.current.trim()) voiceRequestRef.current = false;
-    };
-    recognition.onend = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-      const transcript = voiceFinalRef.current.trim();
-      if (!transcript) {
-        voiceRequestRef.current = false;
-        return;
-      }
-      setValue(transcript);
-      submitVoiceTranscript(transcript);
-    };
-    recognitionRef.current = recognition;
-    setIsListening(true);
-    try { recognition.start(); }
-    catch {
-      recognitionRef.current = null;
-      setIsListening(false);
-      voiceRequestRef.current = false;
-      setVoiceError("Impossible de démarrer le microphone. Réessayez.");
-    }
-  }
-
-  const toggleVoiceInput = () => {
+  const toggleVoiceInput = async () => {
     if (isSpeaking && window.speechSynthesis) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
     }
+
     if (isListening) {
-      recognitionRef.current?.stop();
+      const session = transcriptionRef.current;
+      transcriptionRef.current = null;
+      session?.disconnect();
       setIsListening(false);
+      const transcript = voiceFinalRef.current.trim();
+      if (transcript) {
+        setValue(transcript);
+        submitVoiceTranscript(transcript);
+      } else {
+        voiceRequestRef.current = false;
+        setVoiceError("Je n'ai pas reçu de phrase complète. Réessaie en parlant un peu plus longtemps.");
+      }
       return;
     }
+
+    const config = readGeminiConfig();
+    if (!config.apiKey.trim()) {
+      setVoiceError("Ajoute ta clé Gemini dans Paramètres → API & IA pour utiliser la dictée vocale.");
+      return;
+    }
+    if (handsFreeRef.current) {
+      liveSessionRef.current?.disconnect();
+      liveSessionRef.current = null;
+      handsFreeRef.current = false;
+      setHandsFree(false);
+    }
+
+    setVoiceError("");
+    setValue("");
+    voiceFinalRef.current = "";
     voiceRequestRef.current = true;
-    startVoiceRecognition();
+    const session = new GeminiTranscriptionSession({
+      onTranscript: (text, final) => {
+        if (final) {
+          voiceFinalRef.current = [voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+          setValue(voiceFinalRef.current);
+        } else {
+          setValue([voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim());
+        }
+      },
+      onError: (message) => {
+        setVoiceError(message);
+        setIsListening(false);
+        voiceRequestRef.current = false;
+        if (transcriptionRef.current === session) transcriptionRef.current = null;
+      },
+    });
+    transcriptionRef.current = session;
+    setIsListening(true);
+    try {
+      await session.connect(config.apiKey);
+    } catch (error) {
+      session.disconnect();
+      if (transcriptionRef.current === session) transcriptionRef.current = null;
+      setIsListening(false);
+      voiceRequestRef.current = false;
+      setVoiceError(error instanceof Error ? error.message : "Impossible de démarrer la dictée vocale Gemini.");
+    }
   };
 
   const toggleHandsFree = async () => {
@@ -1356,7 +1314,7 @@ export default function ArchiAI(props: ArchiAIProps) {
               onChange={onChange}
               onKeyDown={onKeyDown}
             />
-            <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Parler à Archi IA"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Parler") : "Reconnaissance vocale non prise en charge"}>
+            <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Terminer la dictée vocale" : "Dicter une demande à Archi IA"} aria-pressed={isListening} title={isListening ? "Terminer la dictée Gemini" : "Dicter une demande à Archi IA"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
             </button>
             <button type="button" className={`ai-handsfree ${handsFree ? "is-active" : ""}`} onClick={toggleHandsFree} aria-label={handsFree ? "Arrêter la conversation temps réel" : "Démarrer la conversation temps réel"} aria-pressed={handsFree} title={handsFree ? "Conversation Live active" : "Conversation vocale temps réel"}>
