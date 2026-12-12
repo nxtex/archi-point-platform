@@ -936,9 +936,9 @@ export default function ArchiAI(props: ArchiAIProps) {
   const makeCfg = (): RunCfg => ({
     onSubmit: (rawText) => {
       const text = rawText.trim();
-      const textOnly = /^\\/t(?:\\s|$)/i.test(text);
+      const textOnly = /^\/t(?:\s|$)/i.test(text);
       const prompt = textOnly
-        ? "MODE TEXTE UNIQUEMENT : réponds en texte Markdown clair, sans widget, sans graphique et sans marqueur de visualisation.\n\n" + text.replace(/^\\/t\\s*/i, "")
+        ? "MODE TEXTE UNIQUEMENT : réponds en texte Markdown clair, sans widget, sans graphique et sans marqueur de visualisation.\n\n" + text.replace(/^\/t\s*/i, "")
         : text;
       return (propsRef.current.onSubmit ?? defaultSubmit)(prompt);
     },
