@@ -21,20 +21,151 @@ export class GeminiLiveSession {
   constructor(private callbacks: Callbacks = {}) {}
   async connect(apiKey: string): Promise<void> {
     if (!apiKey.trim()) throw new Error("Ajoute ta clé Gemini dans Paramètres → API & IA.");
-    this.stopped = false; this.callbacks.onStatus?.("connecting");
+    if (this.socket || this.stream) this.disconnect();
+    this.stopped = false;
+    this.callbacks.onStatus?.("connecting");
+
     const now = Date.now();
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() }, body: JSON.stringify({ uses: 1, expireTime: new Date(now + 30 * 60 * 1000).toISOString(), newSessionExpireTime: new Date(now + 60 * 1000).toISOString(), liveConnectConstraints: { model: MODEL, config: { responseModalities: ["AUDIO"], inputAudioTranscription: {}, outputAudioTranscription: {}, speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }, realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_LOW", endOfSpeechSensitivity: "END_SENSITIVITY_LOW", prefixPaddingMs: 180, silenceDurationMs: 650 } }, systemInstruction: { parts: [{ text: INSTRUCTIONS }] } } } }) });
-    const token = await response.json() as TokenResponse;
-    if (!response.ok || !token.name) throw new Error(token.error?.message ?? "Impossible d'obtenir un jeton temporaire Gemini Live. Vérifie la clé et l'accès au modèle.");
+    const tokenResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey.trim(),
+      },
+      body: JSON.stringify({
+        uses: 1,
+        expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+        liveConnectConstraints: {
+          model: MODEL,
+          config: {
+            responseModalities: ["AUDIO"],
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+            realtimeInputConfig: {
+              automaticActivityDetection: {
+                startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+                endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+                prefixPaddingMs: 180,
+                silenceDurationMs: 650,
+              },
+            },
+            systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+          },
+        },
+      }),
+    }).catch(() => {
+      throw new Error("Impossible de joindre Google pour créer le jeton Gemini Live. Vérifie ta connexion Internet.");
+    });
+
+    const tokenPayload = await tokenResponse.json().catch(() => ({})) as TokenResponse;
+    if (!tokenResponse.ok || !tokenPayload.name) {
+      const detail = tokenPayload.error?.message;
+      if (tokenResponse.status === 401 || tokenResponse.status === 403) {
+        throw new Error(`Clé Gemini refusée (HTTP ${tokenResponse.status}). Vérifie la clé dans Google AI Studio et l'accès à Gemini Live.${detail ? ` Détail : ${detail}` : ""}`);
+      }
+      if (tokenResponse.status === 404) {
+        throw new Error(`Service de jetons Gemini introuvable (HTTP 404). Vérifie l'activation de l'API Gemini.${detail ? ` Détail : ${detail}` : ""}`);
+      }
+      throw new Error(detail ?? `Création du jeton Gemini Live impossible (HTTP ${tokenResponse.status || "inconnu"}).`);
+    }
+
     await new Promise<void>((resolve, reject) => {
-      const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token.name ?? "");
-      const socket = new WebSocket(url); this.socket = socket;
-      socket.onopen = () => socket.send(JSON.stringify({ setup: { model: MODEL, generationConfig: { responseModalities: ["AUDIO"] }, inputAudioTranscription: {}, outputAudioTranscription: {}, speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }, realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_LOW", endOfSpeechSensitivity: "END_SENSITIVITY_LOW", prefixPaddingMs: 180, silenceDurationMs: 650 } }, systemInstruction: { parts: [{ text: INSTRUCTIONS }] } } }));
-      socket.onmessage = (event) => { try { const message = JSON.parse(String(event.data)) as LiveMessage; if (message.setupComplete) { void this.startMicrophone().then(resolve).catch(reject); return; } if (message.error?.message) { this.callbacks.onError?.(message.error.message); return; } const content = message.serverContent; if (!content) return; if (content.interrupted) this.stopPlayback(); if (content.inputTranscription?.text) this.callbacks.onInputTranscript?.(content.inputTranscription.text); if (content.outputTranscription?.text) this.callbacks.onOutputTranscript?.(content.outputTranscription.text); const parts = content.modelTurn?.parts ?? []; for (const part of parts) if (part.inlineData?.data) this.playAudio(part.inlineData.data); if (parts.some((part) => part.inlineData?.data)) this.callbacks.onStatus?.("speaking"); if (content.turnComplete) { this.callbacks.onStatus?.("listening"); this.callbacks.onTurnComplete?.(); } } catch { this.callbacks.onError?.("Réponse audio Gemini Live illisible."); } };
-      socket.onerror = () => reject(new Error("Connexion Gemini Live impossible. Vérifie le réseau et l'accès au modèle."));
-      socket.onclose = (event) => { if (!this.stopped) { this.callbacks.onStatus?.("closed"); if (event.code !== 1000) this.callbacks.onError?.(event.reason || "La session vocale s'est interrompue (code " + event.code + ")."); } };
+      let settled = false;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(setupTimeout);
+        if (error) reject(error);
+        else resolve();
+      };
+      const setupTimeout = window.setTimeout(() => {
+        this.socket?.close(4000, "Gemini Live setup timeout");
+        finish(new Error("Gemini Live ne confirme pas l'initialisation. Vérifie le modèle, la clé API et les autorisations du projet."));
+      }, 20000);
+
+      const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(tokenPayload.name!);
+      const socket = new WebSocket(url);
+      this.socket = socket;
+
+      socket.onopen = () => {
+        const setup = {
+          setup: {
+            model: MODEL,
+            generationConfig: { responseModalities: ["AUDIO"] },
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+            realtimeInputConfig: {
+              automaticActivityDetection: {
+                startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+                endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+                prefixPaddingMs: 180,
+                silenceDurationMs: 650,
+              },
+            },
+            systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+          },
+        };
+        try {
+          socket.send(JSON.stringify(setup));
+        } catch {
+          finish(new Error("Impossible d'envoyer la configuration à Gemini Live."));
+        }
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(String(event.data)) as LiveMessage;
+          if (message.error?.message) {
+            const error = new Error("Gemini Live : " + message.error.message);
+            this.callbacks.onError?.(error.message);
+            if (!settled) finish(error);
+            return;
+          }
+          if (message.setupComplete) {
+            void this.startMicrophone()
+              .then(() => finish())
+              .catch((error: unknown) => {
+                const message = error instanceof Error ? error.message : "Accès au microphone impossible.";
+                this.disconnect();
+                finish(new Error(message));
+              });
+            return;
+          }
+
+          const content = message.serverContent;
+          if (!content) return;
+          if (content.interrupted) this.stopPlayback();
+          if (content.inputTranscription?.text) this.callbacks.onInputTranscript?.(content.inputTranscription.text);
+          if (content.outputTranscription?.text) this.callbacks.onOutputTranscript?.(content.outputTranscription.text);
+          const parts = content.modelTurn?.parts ?? [];
+          for (const part of parts) if (part.inlineData?.data) this.playAudio(part.inlineData.data);
+          if (parts.some((part) => part.inlineData?.data)) this.callbacks.onStatus?.("speaking");
+          if (content.turnComplete) {
+            this.callbacks.onStatus?.("listening");
+            this.callbacks.onTurnComplete?.();
+          }
+        } catch {
+          this.callbacks.onError?.("Réponse Gemini Live illisible. La session peut être interrompue.");
+        }
+      };
+
+      socket.onerror = () => {
+        finish(new Error("Connexion WebSocket Gemini Live impossible. Vérifie le réseau, la clé API et l'accès au modèle."));
+      };
+      socket.onclose = (event) => {
+        if (!this.stopped) {
+          this.callbacks.onStatus?.("closed");
+          const detail = event.reason || `code ${event.code}`;
+          if (!settled) finish(new Error("Gemini Live a fermé la connexion avant la fin de l'initialisation (" + detail + ")."));
+          else if (event.code !== 1000) this.callbacks.onError?.("La session Gemini Live s'est interrompue (" + detail + ").");
+        }
+      };
     });
   }
+
   sendText(text: string): void {
     const clean = text.trim();
     if (!clean || this.socket?.readyState !== WebSocket.OPEN) return;
