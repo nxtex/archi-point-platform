@@ -829,6 +829,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const handsFreeRef = useRef(false);
   const liveSessionRef = useRef<GeminiLiveSession | null>(null);
   const liveOutputRef = useRef("");
+  const liveRequestRef = useRef(0);
   const [liveStatus, setLiveStatus] = useState<GeminiLiveStatus>("closed");
   const [voiceError, setVoiceError] = useState("");
   const transcriptionRef = useRef<GeminiTranscriptionSession | null>(null);
@@ -1128,12 +1129,33 @@ export default function ArchiAI(props: ArchiAIProps) {
     const session = new GeminiLiveSession({
       onStatus: (status) => setLiveStatus(status),
       onInputTranscript: (text) => {
-        lastTextRef.current = text;
-        activeQuestionRef.current = text;
+        const question = text.trim();
+        if (!question || !handsFreeRef.current) return;
+        const requestId = ++liveRequestRef.current;
+        lastTextRef.current = question;
+        activeQuestionRef.current = question;
         liveOutputRef.current = "";
         savedAnswerRef.current = "";
         setAnswer("");
-        setValue(text);
+        setValue(question);
+        void (async () => {
+          try {
+            const handler = propsRef.current.onSubmit;
+            if (!handler) throw new Error("Le moteur métier ArchiPoint n'est pas disponible.");
+            const verifiedAnswer = await handler(question);
+            if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
+            const withoutVisualization = verifiedAnswer.split("\n\n<!--ARCHI_VIZ:")[0];
+            const spokenAnswer = withoutVisualization.replace(/^#{1,6}\\s/gm, "").replace(/\\*\\*(.*?)\\*\\*/g, "$1").replace(/\\*(.*?)\\*/g, "$1").replace(/\\[(.*?)\\]\\((.*?)\\)/g, "$1").replace(/[\\x60>#|]/g, " ").replace(/\\s+/g, " ").trim();
+            liveOutputRef.current = "";
+            setAnswer(withoutVisualization);
+            session.sendText("[REPONSE_APPLICATION] Lis fidèlement à voix haute la réponse vérifiée suivante, en français naturel. N'ajoute aucun fait et ne la remplace pas par une réponse générique : " + spokenAnswer);
+          } catch (error) {
+            if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
+            const message = error instanceof Error ? error.message : "Impossible de consulter les données ArchiPoint.";
+            setVoiceError(message);
+            session.sendText("[REPONSE_APPLICATION] Je n'ai pas pu obtenir la réponse depuis les données ArchiPoint. " + message);
+          }
+        })();
       },
       onOutputTranscript: (text) => {
         liveOutputRef.current += text;
