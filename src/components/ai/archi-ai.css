@@ -831,3 +831,17 @@
     line-height: 1.35;
   }
 }
+
+
+/* Voice commands in the Orb composer */
+.ai-voice{
+  display:flex;width:32px;height:32px;flex:0 0 32px;align-items:center;justify-content:center;
+  border:1px solid rgba(220,224,228,.15);border-radius:50%;color:rgba(239,238,232,.72);
+  background:rgba(238,240,242,.045);cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease;
+}
+.ai-voice svg{width:16px;height:16px}
+.ai-voice:hover{color:#fff;border-color:rgba(224,68,68,.55);transform:translateY(-1px)}
+.ai-voice.is-listening{color:#fff;background:#E04444;border-color:#E04444;box-shadow:0 0 0 5px rgba(224,68,68,.13),0 0 20px rgba(224,68,68,.32);animation:archi-voice-pulse 1.35s ease-in-out infinite}
+.ai-voice-error{position:absolute;left:12px;right:12px;top:calc(100% + 9px);z-index:40;padding:8px 11px;border:1px solid rgba(224,68,68,.25);border-radius:10px;color:#FFD6D6;background:rgba(30,18,20,.96);font-size:11px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+@keyframes archi-voice-pulse{50%{box-shadow:0 0 0 9px rgba(224,68,68,.04),0 0 26px rgba(224,68,68,.45)}}
+@media(prefers-reduced-motion:reduce){.ai-voice,.ai-voice.is-listening{animation:none;transition:none}}
