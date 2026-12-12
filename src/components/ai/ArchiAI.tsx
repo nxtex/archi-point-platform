@@ -851,7 +851,12 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [dbgSpeed, setDbgSpeed] = useState(1);
   const [debug] = useState(() => typeof window !== "undefined" && /[?&]debug(?:[=&]|$)/.test(window.location.search));
   const { settings: appSettings } = useSettings();
-  const orbSettings: OrbSettings = { form: appSettings.orbForm ?? "spatial", palette: appSettings.orbPalette ?? "archi-red", ring: appSettings.orbRing ?? false };
+  const useLegacyOrbDefaults = appSettings.orbForm === "spatial" && appSettings.orbPalette === "archi-red";
+  const orbSettings: OrbSettings = {
+    form: useLegacyOrbDefaults ? "planetary" : appSettings.orbForm ?? "planetary",
+    palette: useLegacyOrbDefaults ? "earth" : appSettings.orbPalette ?? "earth",
+    ring: appSettings.orbRing ?? false,
+  };
   useEffect(() => { ACTIVE_ORB_SETTINGS = orbSettings; }, [orbSettings.form, orbSettings.palette, orbSettings.ring]);
 
   const rootRef = useRef<HTMLDivElement>(null);
