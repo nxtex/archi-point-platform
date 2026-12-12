@@ -20,7 +20,7 @@ type Visualization = {
 
 
 type FieldSpec = { name: string; type?: "text"|"textarea"|"number"|"date"|"time"|"select"|"segmented"|"checkbox"|"checklist"; label: string; required?: boolean; placeholder?: string; hint?: string; value?: unknown; options?: Array<{value:string;label:string;tone?:string}>; suggested?: boolean; full?: boolean };
-type RichSpec = Visualization & {
+type RichSpec = Omit<Visualization, "columns"> & {
   fields?: FieldSpec[];
   submitLabel?: string;
   note?: string;
@@ -65,7 +65,7 @@ function ProjectCards({spec}:{spec:RichSpec}) {
   return <section className="archi-rich-card"><header><span className="archi-rich-eyebrow">PROJETS & CHANTIERS</span><h3>{spec.title??"Projets"}</h3>{spec.description&&<p>{spec.description}</p>}</header><div className="archi-project-grid">{(spec.projects??[]).map((p,i)=><article key={p.code??p.name??i}><div className="archi-project-top"><span>{p.code??"PROJET"}</span><b>{p.status??"—"}</b></div><h4>{p.name}</h4>{p.description&&<p>{p.description}</p>}<div className="archi-project-progress"><span style={{width:Math.max(0,Math.min(100,Number(p.progress)||0))+"%"}}/></div><small>{Number.isFinite(p.progress)?p.progress+" %":"Avancement non renseigné"} · {p.manager??"Responsable non renseigné"}</small><footer>{p.location??"Localisation non renseignée"}{p.dueAt&&" · Échéance "+p.dueAt}</footer></article>)}</div></section>;
 }
 function InteractiveTable({spec}:{spec:RichSpec}) {
-  const rows=spec.rows??spec.data??[]; const columns=spec.columns??Object.keys(rows[0]??{}).map(key=>({key,label:key}));
+  const rows=spec.rows??spec.data??[]; const columns=(spec.columns??Object.keys(rows[0]??{}).map(key=>({key,label:key}))).map((c:any)=>typeof c==="string"?{key:c,label:c}:c);
   const [query,setQuery]=React.useState(""); const [sort,setSort]=React.useState<{key:string;dir:1|-1}|null>(null);
   const filtered=rows.filter(r=>columns.some(c=>safeText(r[c.key]).toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr"))));
   const ordered=sort?[...filtered].sort((a,b)=>safeText(a[sort.key]).localeCompare(safeText(b[sort.key]),"fr",{numeric:true})*sort.dir):filtered;
@@ -101,7 +101,8 @@ function VisualizationView({ spec }: { spec: RichSpec }) {
         :<PieChart><Pie data={data} dataKey={spec.valueKey??"value"} nameKey={spec.xKey??"name"} innerRadius={spec.type==="donut"?"52%":0} outerRadius="78%" label>{data.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip/><Legend/></PieChart>}
       </ResponsiveContainer></div>}
     {(spec.type==="flow"||spec.type==="timeline"||spec.type==="org")&&<div className={"archi-flow archi-flow-"+spec.type}>{(spec.steps??[]).map((step,i)=><article key={i}><span className="archi-flow-index">{i+1}</span><div><strong>{step.title}</strong>{step.detail&&<p>{step.detail}</p>}{step.status&&<small>{step.status}</small>}</div></article>)}</div>}
-    {spec.type==="gauge"&&<div className="archi-gauge"><div className="archi-gauge-track"><div className="archi-gauge-value" style={{width:Math.max(0,Math.min(100,(Number((spec as any).value)||0)/Math.max(1,Number((spec as any).max)||100)*100))+"%"}}/></div><strong>{String((spec as any).value??"—")} / {String((spec as any).max??100)}{String((spec as any).unit??"")}</strong><p>{String((spec as any).label??"Avancement")}</p></div>}\n    {spec.type==="table"&&data.length>0&&<div className="archi-table-wrap"><table><thead><tr>{(spec.columns??Object.keys(data[0])).map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}>{(spec.columns??Object.keys(data[0])).map(k=><td key={k}>{String(row[k]??"—")}</td>)}</tr>)}</tbody></table></div>}
+    {spec.type==="gauge"&&<div className="archi-gauge"><div className="archi-gauge-track"><div className="archi-gauge-value" style={{width:Math.max(0,Math.min(100,(Number((spec as any).value)||0)/Math.max(1,Number((spec as any).max)||100)*100))+"%"}}/></div><strong>{String((spec as any).value??"—")} / {String((spec as any).max??100)}{String((spec as any).unit??"")}</strong><p>{String((spec as any).label??"Avancement")}</p></div>}
+    {spec.type==="table"&&data.length>0&&<div className="archi-table-wrap"><table><thead><tr>{(spec.columns??Object.keys(data[0])).map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}>{(spec.columns??Object.keys(data[0])).map(k=><td key={k}>{String(row[k]??"—")}</td>)}</tr>)}</tbody></table></div>}
   </section>;
 }
 export default function ArchiAIResults({ text }: { text: string }) {
@@ -109,6 +110,6 @@ export default function ArchiAIResults({ text }: { text: string }) {
   const at=text.indexOf(marker);
   const answer=at>=0?text.slice(0,at).trim():text;
   let visualization: RichSpec|undefined;
-  if(at>=0){try{visualization=JSON.parse(text.slice(at+marker.length).replace(/-->\s*$/,"")) as Visualization;}catch{visualization=undefined;}}
+  if(at>=0){try{visualization=JSON.parse(text.slice(at+marker.length).replace(/-->\s*$/,"")) as RichSpec;}catch{visualization=undefined;}}
   return <div className="archi-ai-results"><MarkdownContent text={answer}/>{visualization&&<VisualizationView spec={visualization}/>}</div>;
 }
