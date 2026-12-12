@@ -1093,12 +1093,23 @@ export default function ArchiAI(props: ArchiAIProps) {
     recognition.onerror = (event) => {
       setIsListening(false);
       recognitionRef.current = null;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setVoiceError("Autorisez l’accès au microphone dans les réglages du navigateur.");
+      const errorCode = event.error || "unknown";
+      const errorMessages: Record<string, string> = {
+        "not-allowed": "L’accès au microphone est bloqué. Autorisez-le dans les réglages du navigateur.",
+        "service-not-allowed": "Le service de reconnaissance vocale est bloqué par le navigateur ou ses paramètres.",
+        "audio-capture": "Aucun microphone utilisable n’a été détecté. Vérifiez le périphérique d’entrée.",
+        "network": "Le service de reconnaissance vocale est inaccessible. Vérifiez la connexion Internet ou utilisez le mode conversation Live.",
+        "language-not-supported": "La reconnaissance vocale en français n’est pas prise en charge par ce navigateur.",
+        "no-speech": "Aucune voix n’a été détectée. Parlez après avoir activé le microphone.",
+        "aborted": "",
+        "bad-grammar": "Le service de reconnaissance vocale a rejeté sa configuration.",
+        "unknown": "Le navigateur n’a pas précisé la cause de l’échec.",
+      };
+      const message = errorMessages[errorCode] ?? `Erreur de reconnaissance vocale : ${errorCode}.`;
+      if (message) setVoiceError(message);
+      if (errorCode === "not-allowed" || errorCode === "service-not-allowed" || errorCode === "audio-capture") {
         setHandsFree(false);
         handsFreeRef.current = false;
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
-        setVoiceError("La reconnaissance vocale a rencontré un problème. Réessayez.");
       }
       if (!voiceFinalRef.current.trim()) voiceRequestRef.current = false;
     };
