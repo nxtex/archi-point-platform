@@ -1148,3 +1148,39 @@
     transform: translateX(-50%) !important;
   }
 }
+
+
+/* iOS keyboard handling: keep the composer above the keyboard and dismiss
+   demo shortcuts while the user is entering a prompt. */
+@media (max-width: 640px) {
+  .ai-root:has(.ai-field:focus) .ai-demo-prompts,
+  .ai-root:has(.ai-followup textarea:focus) .ai-demo-prompts {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    display: none !important;
+  }
+  .ai-root:has(.ai-field:focus) .ai-input {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: calc(var(--ai-keyboard-inset, 0px) + env(safe-area-inset-bottom) + 12px) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 440px !important;
+    transform: translateX(-50%) !important;
+    z-index: 180 !important;
+  }
+  .ai-root:has(.ai-field:focus) .ai-mover {
+    transform: none !important;
+  }
+  .ai-root:has(.ai-field:focus) .ai-actor {
+    transform: none !important;
+  }
+  .ai-root:has(.ai-followup textarea:focus) .ai-followup {
+    bottom: calc(var(--ai-keyboard-inset, 0px) + env(safe-area-inset-bottom) + 8px) !important;
+    z-index: 190 !important;
+  }
+  .ai-root:has(.ai-followup textarea:focus) .ai-rich-results.ai-conversation {
+    bottom: calc(var(--ai-keyboard-inset, 0px) + env(safe-area-inset-bottom) + 76px) !important;
+  }
+}
