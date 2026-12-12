@@ -14,6 +14,7 @@ export class GeminiLiveSession {
   private context: AudioContext | null = null;
   private processor: ScriptProcessorNode | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
+  private muteGain: GainNode | null = null;
   private playing = new Set<AudioBufferSourceNode>();
   private playhead = 0;
   private stopped = false;
@@ -39,7 +40,7 @@ export class GeminiLiveSession {
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     this.context = new AudioContext(); await this.context.resume(); this.source = this.context.createMediaStreamSource(this.stream); this.processor = this.context.createScriptProcessor(4096, 1, 1);
     this.processor.onaudioprocess = (event) => { if (this.stopped || this.socket?.readyState !== WebSocket.OPEN) return; const pcm = resample(event.inputBuffer.getChannelData(0), this.context?.sampleRate ?? 48000); this.socket.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(new Uint8Array(pcm.buffer)), mimeType: "audio/pcm;rate=16000" } } })); };
-    this.source.connect(this.processor); this.processor.connect(this.context.destination); this.callbacks.onStatus?.("listening");
+    this.muteGain = this.context.createGain(); this.muteGain.gain.value = 0; this.source.connect(this.processor); this.processor.connect(this.muteGain); this.muteGain.connect(this.context.destination); this.callbacks.onStatus?.("listening");
   }
   private playAudio(base64: string): void {
     if (!this.context) return; const bytes = fromBase64(base64); const samples = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2)); const buffer = this.context.createBuffer(1, samples.length, 24000); const channel = buffer.getChannelData(0); for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 32768; const node = this.context.createBufferSource(); node.buffer = buffer; node.connect(this.context.destination); const startAt = Math.max(this.context.currentTime + 0.025, this.playhead); node.start(startAt); this.playhead = startAt + buffer.duration; this.playing.add(node); node.onended = () => this.playing.delete(node);
