@@ -273,9 +273,9 @@ interface OrbParams {
 const ORB_KEYS = ["k", "alpha", "spin", "sweep", "pop", "vortex", "gain", "floor", "rad"] as const;
 
 type OrbForm = "particles" | "planetary" | "spatial";
-type OrbPalette = "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white";
+type OrbPalette = "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white" | "earth";
 interface OrbSettings { form: OrbForm; palette: OrbPalette; ring: boolean }
-let ACTIVE_ORB_SETTINGS: OrbSettings = { form: "spatial", palette: "archi-red", ring: false };
+let ACTIVE_ORB_SETTINGS: OrbSettings = { form: "planetary", palette: "earth", ring: false };
 const ORB_PALETTES: Record<OrbPalette, { a: [number,number,number]; b: [number,number,number]; d: [number,number,number] }> = {
   "archi-red": { a: [.88,.2,.2], b: [1,.45,.36], d: [.45,.06,.08] },
   nebula: { a: [.55,.2,.95], b: [.95,.5,1], d: [.18,.04,.35] },
@@ -283,6 +283,7 @@ const ORB_PALETTES: Record<OrbPalette, { a: [number,number,number]; b: [number,n
   "solar-gold": { a: [1,.6,.15], b: [1,.85,.45], d: [.4,.15,.02] },
   emerald: { a: [.1,.85,.55], b: [.5,1,.8], d: [.02,.25,.15] },
   "polar-white": { a: [.7,.76,.9], b: [1,1,1], d: [.18,.2,.3] },
+  earth: { a: [.08,.34,.72], b: [.34,.72,.42], d: [.015,.09,.24] },
 };
 const ORB_FRAGMENT_SHADER = String.raw`
 precision highp float;
@@ -1310,7 +1311,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     );
 
   return (
-    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} data-live-answer={liveAnswerReady ? "" : undefined} data-input-focused={inputFocused ? "" : undefined} ref={rootRef}>
+    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} data-live-answer={liveAnswerReady ? "" : undefined} data-hands-free={handsFree ? "" : undefined} data-input-focused={inputFocused ? "" : undefined} ref={rootRef}>
       {props.onClose && (
         <button type="button" className="ai-close" onClick={props.onClose} aria-label="Fermer Archi IA">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -1338,10 +1339,12 @@ export default function ArchiAI(props: ArchiAIProps) {
           <div className="ai-ring" aria-hidden="true" />
 
           <form className="ai-input" ref={formRef} onSubmit={onFormSubmit} autoComplete="off">
-            <svg className="ai-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M10 3.5l1.7 4.8 4.8 1.7-4.8 1.7L10 16.5l-1.7-4.8L3.5 10l4.8-1.7L10 3.5z" />
-              <path d="M18 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
+            <svg className="ai-spark ai-globe-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-label="Orb">
+              <circle cx="16" cy="16" r="12.2" />
+              <path d="M4 16h24M16 3.8c3.4 3.2 5.1 7.3 5.1 12.2S19.4 25 16 28.2C12.6 25 10.9 20.9 10.9 16S12.6 7 16 3.8Z" />
+              <path d="M8.2 9.5c2.3 1 3.9.4 5.2-.8 1.2-1.1 2.4-1.1 3.3-.1.8.9 1.9 1.2 3.4.8M7.3 21.1c2.4-.7 3.8-.3 5.1 1.1 1.2 1.3 2.7 1.4 4.1.4 1.2-.9 2.7-1.1 4.4-.5" />
             </svg>
+            <span className="ai-orb-wordmark">Archi</span>
             <input
               ref={inputRef}
               className="ai-field"
@@ -1368,7 +1371,7 @@ export default function ArchiAI(props: ArchiAIProps) {
                 <path d="M5.5 11.5L12 5l6.5 6.5" />
               </svg>
             </button>
-            {handsFree && <span className="ai-live-status" role="status">{liveStatus === "connecting" ? "Connexion à Archi IA…" : liveStatus === "speaking" ? "Archi IA parle" : liveStatus === "listening" ? "Archi IA écoute" : "Session terminée"}</span>}
+            {handsFree && <span className="ai-live-status" role="status">{liveStatus === "connecting" ? "Connexion à Archi…" : liveStatus === "speaking" ? "Archi parle" : liveStatus === "listening" ? "Archi écoute" : "Session terminée"}</span>}
             {voiceError && <span className="ai-voice-error" role="status">{voiceError}</span>}
           </form>
 
@@ -1395,7 +1398,7 @@ export default function ArchiAI(props: ArchiAIProps) {
       </div>
 
       {(conversation.length > 0 || hasRichAnswer) && (
-        <section className="ai-rich-results ai-conversation" aria-label="Conversation Archi IA">
+        <section className="ai-rich-results ai-conversation" aria-label="Conversation Archi">
           {conversation.map((turn, index) => (
             <article className="ai-conversation-turn" key={turn.id}>
               <header className="ai-conversation-question"><span>{String(index + 1).padStart(2, "0")}</span><p>{turn.question}</p></header>
