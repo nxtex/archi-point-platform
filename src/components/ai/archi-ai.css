@@ -1026,3 +1026,19 @@
 .ai-root .archi-markdown blockquote{margin:14px 0;padding:11px 14px;border-left:3px solid #E04444;border-radius:0 10px 10px 0;background:rgba(224,68,68,.09);color:#E8EAF0!important}
 .ai-root .archi-markdown code{padding:2px 5px;border-radius:5px;background:#282127;color:#FFD7D7!important}
 .ai-root .archi-markdown hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:18px 0}
+
+/* Premium interactive form flow */
+.ai-root .archi-form-card{border:1px solid rgba(224,68,68,.28);background:linear-gradient(150deg,rgba(27,29,35,.98),rgba(17,19,23,.99));box-shadow:0 18px 48px rgba(0,0,0,.24)}
+.ai-root .archi-form-card>header .archi-rich-eyebrow{display:inline-flex;align-items:center;gap:7px;color:#F07878;font-size:10px;font-weight:800;letter-spacing:.16em}
+.ai-root .archi-form-card>header h3{font-size:clamp(19px,4vw,24px);letter-spacing:-.035em;color:#F8F9FB}
+.ai-root .archi-form-card>header p{max-width:58ch;line-height:1.55;color:#BFC6D1}
+.ai-root .archi-form-grid{gap:13px}
+.ai-root .archi-field{gap:8px;color:#E7EAF0;font-size:12px;font-weight:700}
+.ai-root .archi-field>input,.ai-root .archi-field>textarea,.ai-root .archi-field>select{min-height:48px;border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);padding:12px 14px;color:#F7F8FA;font-size:14px;transition:border-color .18s,box-shadow .18s,background .18s}
+.ai-root .archi-field>input:focus,.ai-root .archi-field>textarea:focus,.ai-root .archi-field>select:focus{outline:none;border-color:#E04444;box-shadow:0 0 0 3px rgba(224,68,68,.14);background:rgba(255,255,255,.065)}
+.ai-root .archi-field>input::placeholder,.ai-root .archi-field>textarea::placeholder{color:#858E9B}
+.ai-root .archi-field select option{background:#1B1E24;color:#F5F6F8}
+.ai-root .archi-form-submit{min-height:46px;padding:0 22px;border-radius:13px;background:linear-gradient(110deg,#E04444,#B92E3A);box-shadow:0 8px 22px rgba(224,68,68,.2);font-size:13px}
+.ai-root .archi-form-status{color:#F3B1B1;background:rgba(224,68,68,.1)}
+.ai-root .archi-form-preview{border-color:rgba(224,68,68,.3);background:rgba(224,68,68,.07)}
+@media(max-width:640px){.ai-root .archi-form-card{padding:15px}.ai-root .archi-form-submit{width:100%}.ai-root .archi-form-grid{grid-template-columns:1fr}}
