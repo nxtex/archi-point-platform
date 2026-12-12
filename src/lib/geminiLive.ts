@@ -33,12 +33,13 @@ export class GeminiLiveSession {
         "x-goog-api-key": apiKey.trim(),
       },
       body: JSON.stringify({
-        uses: 1,
-        expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
-        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-        liveConnectConstraints: {
-          model: MODEL,
-          config: {
+        authToken: {
+          uses: 1,
+          expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
+          newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+          liveConnectConstraints: {
+            model: MODEL,
+            config: {
             responseModalities: ["AUDIO"],
             inputAudioTranscription: {},
             outputAudioTranscription: {},
@@ -51,7 +52,8 @@ export class GeminiLiveSession {
                 silenceDurationMs: 650,
               },
             },
-            systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+              systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+            },
           },
         },
       }),
