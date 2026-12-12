@@ -838,6 +838,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [value, setValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [handsFree, setHandsFree] = useState(false);
+  const handsFreeRef = useRef(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -887,12 +889,14 @@ export default function ArchiAI(props: ArchiAIProps) {
     const voices = window.speechSynthesis.getVoices();
     const frenchVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("fr") && /natural|premium|enhanced|google|microsoft/i.test(voice.name)) ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("fr"));
     if (frenchVoice) utterance.voice = frenchVoice;
-    utterance.onstart = () => setIsSpeaking(true); utterance.onend = () => setIsSpeaking(false); utterance.onerror = () => setIsSpeaking(false);
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => { setIsSpeaking(false); if (handsFreeRef.current) startVoiceRecognition(); };
+    utterance.onerror = () => { setIsSpeaking(false); if (handsFreeRef.current) startVoiceRecognition(); };
     window.speechSynthesis.speak(utterance);
   };
 
   useEffect(() => {
-    if (phase !== "answered" || !answer.trim() || !voiceRequestRef.current) return;
+    if (phase !== "answered" || !answer.trim() || (!voiceRequestRef.current && !handsFreeRef.current)) return;
     voiceRequestRef.current = false;
     speakAnswer(answer);
   }, [phase, answer]);
@@ -1022,16 +1026,44 @@ export default function ArchiAI(props: ArchiAIProps) {
     if (e.key === "Enter" && (e.shiftKey || e.nativeEvent.isComposing)) e.preventDefault();
   };
 
-  const toggleVoiceInput = () => {
-    if (isListening) { recognitionRef.current?.stop(); setIsListening(false); return; }
+  function submitVoiceTranscript(transcript: string) {
+    const rt = rtRef.current;
+    if (!rt || rt.busy()) return;
+    const history = turns.slice(-8).map((turn, index) =>
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + turn.answer.split("\n\n<!--ARCHI_VIZ:")[0]
+    ).join("\n\n");
+    const prompt = phaseRef.current === "answered" && history
+      ? "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies :\n\n" + history + "\n\nNouvelle demande : " + transcript
+      : transcript;
+    lastTextRef.current = transcript;
+    activeQuestionRef.current = transcript;
+    savedAnswerRef.current = "";
+    voiceRequestRef.current = true;
+    if (phaseRef.current === "answered") {
+      setAnswer("");
+      setFollowUp("");
+      rt.hard();
+      window.requestAnimationFrame(() => rt.start(prompt, makeCfg()));
+    } else if (phaseRef.current === "idle") {
+      rt.start(prompt, makeCfg());
+    } else {
+      voiceRequestRef.current = false;
+      return;
+    }
+    setValue("");
+  }
+
+  function startVoiceRecognition() {
+    if (recognitionRef.current || isListening) return;
     const speechWindow = window as SpeechWindow;
     const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
     if (!Recognition) {
       setVoiceError("La saisie vocale n’est pas prise en charge par ce navigateur. Essayez un navigateur à jour.");
+      setHandsFree(false);
+      handsFreeRef.current = false;
       return;
     }
     setVoiceError("");
-    voiceRequestRef.current = true;
     voiceFinalRef.current = "";
     const recognition = new Recognition();
     recognition.lang = "fr-FR";
@@ -1048,24 +1080,33 @@ export default function ArchiAI(props: ArchiAIProps) {
       }
       voiceFinalRef.current = finalText;
       setValue([finalText, interim].filter(Boolean).join(" ").trim());
+      if (window.speechSynthesis?.speaking) {
+        window.speechSynthesis.cancel();
+        setIsSpeaking(false);
+      }
     };
     recognition.onerror = (event) => {
       setIsListening(false);
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") setVoiceError("Autorisez l’accès au microphone dans les réglages du navigateur.");
-      else if (event.error !== "no-speech" && event.error !== "aborted") setVoiceError("La reconnaissance vocale a rencontré un problème. Réessayez.");
+      recognitionRef.current = null;
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setVoiceError("Autorisez l’accès au microphone dans les réglages du navigateur.");
+        setHandsFree(false);
+        handsFreeRef.current = false;
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        setVoiceError("La reconnaissance vocale a rencontré un problème. Réessayez.");
+      }
+      if (!voiceFinalRef.current.trim()) voiceRequestRef.current = false;
     };
     recognition.onend = () => {
       setIsListening(false);
       recognitionRef.current = null;
       const transcript = voiceFinalRef.current.trim();
-      if (!transcript) return;
+      if (!transcript) {
+        voiceRequestRef.current = false;
+        return;
+      }
       setValue(transcript);
-      const rt = rtRef.current;
-      if (!rt || rt.busy() || phaseRef.current !== "idle") return;
-      lastTextRef.current = transcript;
-      activeQuestionRef.current = transcript;
-      rt.start(transcript, makeCfg());
-      setValue("");
+      submitVoiceTranscript(transcript);
     };
     recognitionRef.current = recognition;
     setIsListening(true);
@@ -1073,7 +1114,36 @@ export default function ArchiAI(props: ArchiAIProps) {
     catch {
       recognitionRef.current = null;
       setIsListening(false);
+      voiceRequestRef.current = false;
       setVoiceError("Impossible de démarrer le microphone. Réessayez.");
+    }
+  }
+
+  const toggleVoiceInput = () => {
+    if (isSpeaking && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    voiceRequestRef.current = true;
+    startVoiceRecognition();
+  };
+
+  const toggleHandsFree = () => {
+    const next = !handsFreeRef.current;
+    handsFreeRef.current = next;
+    setHandsFree(next);
+    if (next) {
+      voiceRequestRef.current = true;
+      startVoiceRecognition();
+    } else {
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      setIsListening(false);
     }
   };
 
@@ -1217,8 +1287,11 @@ export default function ArchiAI(props: ArchiAIProps) {
               onChange={onChange}
               onKeyDown={onKeyDown}
             />
-            <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Dicter une commande vocale"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Commande vocale") : "Reconnaissance vocale non prise en charge"}>
+            <button type="button" className={\`ai-voice \${isListening ? "is-listening" : ""}\`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Parler à Archi IA"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Parler") : "Reconnaissance vocale non prise en charge"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
+            </button>
+            <button type="button" className={\`ai-handsfree \${handsFree ? "is-active" : ""}\`} onClick={toggleHandsFree} aria-label={handsFree ? "Désactiver le mode mains libres" : "Activer le mode mains libres"} aria-pressed={handsFree} title={handsFree ? "Mode mains libres activé" : "Mode mains libres"}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M17 19c-.8 1.3-2.2 2-4 2h-1"/></svg>
             </button>
             <button type="submit" className="ai-send" aria-label={COPY.send} data-ready={ready ? "" : undefined}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
