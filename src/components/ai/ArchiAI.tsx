@@ -1155,6 +1155,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     if (!text) { shake(); return; }
     lastTextRef.current = text;
     activeQuestionRef.current = text;
+    voiceRequestRef.current = false;
     rt.start(text, makeCfg());
   };
 
@@ -1287,10 +1288,10 @@ export default function ArchiAI(props: ArchiAIProps) {
               onChange={onChange}
               onKeyDown={onKeyDown}
             />
-            <button type="button" className={\`ai-voice \${isListening ? "is-listening" : ""}\`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Parler à Archi IA"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Parler") : "Reconnaissance vocale non prise en charge"}>
+            <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Parler à Archi IA"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Parler") : "Reconnaissance vocale non prise en charge"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
             </button>
-            <button type="button" className={\`ai-handsfree \${handsFree ? "is-active" : ""}\`} onClick={toggleHandsFree} aria-label={handsFree ? "Désactiver le mode mains libres" : "Activer le mode mains libres"} aria-pressed={handsFree} title={handsFree ? "Mode mains libres activé" : "Mode mains libres"}>
+            <button type="button" className={`ai-handsfree ${handsFree ? "is-active" : ""}`} onClick={toggleHandsFree} aria-label={handsFree ? "Désactiver le mode mains libres" : "Activer le mode mains libres"} aria-pressed={handsFree} title={handsFree ? "Mode mains libres activé" : "Mode mains libres"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M17 19c-.8 1.3-2.2 2-4 2h-1"/></svg>
             </button>
             <button type="submit" className="ai-send" aria-label={COPY.send} data-ready={ready ? "" : undefined}>
