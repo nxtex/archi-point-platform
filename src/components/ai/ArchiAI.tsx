@@ -842,6 +842,9 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [voiceError, setVoiceError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const voiceFinalRef = useRef("");
+  const voiceRequestRef = useRef(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
   const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
   const [answer, setAnswer] = useState("");
   const [followUp, setFollowUp] = useState("");
@@ -871,9 +874,28 @@ export default function ArchiAI(props: ArchiAIProps) {
   useEffect(() => {
     const speechWindow = window as SpeechWindow;
     setVoiceSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
-    return () => { recognitionRef.current?.abort(); recognitionRef.current = null; };
+    setSpeechSupported("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
+    return () => { recognitionRef.current?.abort(); recognitionRef.current = null; if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, []);
 
+  const speakAnswer = (text: string) => {
+    if (!("speechSynthesis" in window) || !text.trim()) { setVoiceError("La lecture vocale n’est pas disponible dans ce navigateur."); return; }
+    window.speechSynthesis.cancel();
+    const clean = text.split("\n\n<!--ARCHI_VIZ:")[0].replace(/#{1,6}\s/g, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/\*(.*?)\*/g, "$1").replace(/\[(.*?)\]\((.*?)\)/g, "$1").replace(/[`>#|]/g, " ").replace(/\s+/g, " ").trim();
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = "fr-FR"; utterance.rate = 1; utterance.pitch = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const frenchVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("fr") && /natural|premium|enhanced|google|microsoft/i.test(voice.name)) ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("fr"));
+    if (frenchVoice) utterance.voice = frenchVoice;
+    utterance.onstart = () => setIsSpeaking(true); utterance.onend = () => setIsSpeaking(false); utterance.onerror = () => setIsSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  useEffect(() => {
+    if (phase !== "answered" || !answer.trim() || !voiceRequestRef.current) return;
+    voiceRequestRef.current = false;
+    speakAnswer(answer);
+  }, [phase, answer]);
   useEffect(() => {
     if (phase !== "answered" || !answer.trim() || savedAnswerRef.current === answer) return;
     savedAnswerRef.current = answer;
@@ -1006,6 +1028,7 @@ export default function ArchiAI(props: ArchiAIProps) {
       return;
     }
     setVoiceError("");
+    voiceRequestRef.current = true;
     voiceFinalRef.current = "";
     const recognition = new Recognition();
     recognition.lang = "fr-FR";
@@ -1210,6 +1233,9 @@ export default function ArchiAI(props: ArchiAIProps) {
             <div className="ai-a-head">
               <i className="ai-a-dot" aria-hidden="true" />
               <span>{COPY.answerTitle}</span>
+              {speechSupported && answer.trim() && <button type="button" className={`ai-speak ${isSpeaking ? "is-speaking" : ""}`} onClick={() => isSpeaking ? (window.speechSynthesis.cancel(), setIsSpeaking(false)) : speakAnswer(answer)} aria-label={isSpeaking ? "Arrêter la lecture" : "Écouter la réponse"} title={isSpeaking ? "Arrêter" : "Écouter la réponse"}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+              </button>}
             </div>
             <p className="ai-a-body" ref={bodyRef}>
               {words.map((w, i) => (
