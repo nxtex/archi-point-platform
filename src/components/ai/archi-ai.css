@@ -845,3 +845,10 @@
 .ai-voice-error{position:absolute;left:12px;right:12px;top:calc(100% + 9px);z-index:40;padding:8px 11px;border:1px solid rgba(224,68,68,.25);border-radius:10px;color:#FFD6D6;background:rgba(30,18,20,.96);font-size:11px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 @keyframes archi-voice-pulse{50%{box-shadow:0 0 0 9px rgba(224,68,68,.04),0 0 26px rgba(224,68,68,.45)}}
 @media(prefers-reduced-motion:reduce){.ai-voice,.ai-voice.is-listening{animation:none;transition:none}}
+
+/* Spoken answer control */
+.ai-a-head{display:flex;align-items:center;gap:8px}
+.ai-speak{display:grid;width:29px;height:29px;margin-left:auto;place-items:center;border:1px solid rgba(220,224,228,.16);border-radius:50%;color:rgba(239,238,232,.76);background:rgba(238,240,242,.05);cursor:pointer;transition:all .2s ease}
+.ai-speak svg{width:15px;height:15px}
+.ai-speak:hover,.ai-speak.is-speaking{color:#fff;border-color:#E04444;background:rgba(224,68,68,.18);box-shadow:0 0 16px rgba(224,68,68,.18)}
+@media(prefers-reduced-motion:reduce){.ai-speak{transition:none}}
