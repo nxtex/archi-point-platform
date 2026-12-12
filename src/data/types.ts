@@ -211,8 +211,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   emailAlerts: true,
   weeklyReport: false,
   annualLeaveDays: 30,
-  orbForm: "spatial",
-  orbPalette: "archi-red",
+  orbForm: "planetary",
+  orbPalette: "earth",
   orbRing: false,
 };
 
