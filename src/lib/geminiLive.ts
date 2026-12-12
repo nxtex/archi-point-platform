@@ -73,14 +73,15 @@ export class GeminiLiveSession {
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
+      let setupTimeout: number | undefined;
       const finish = (error?: Error) => {
         if (settled) return;
         settled = true;
-        window.clearTimeout(setupTimeout);
+        if (setupTimeout !== undefined) window.clearTimeout(setupTimeout);
         if (error) reject(error);
         else resolve();
       };
-      const setupTimeout = window.setTimeout(() => {
+      setupTimeout = window.setTimeout(() => {
         this.socket?.close(4000, "Gemini Live setup timeout");
         finish(new Error("Gemini Live ne confirme pas l'initialisation. Vérifie le modèle, la clé API et les autorisations du projet."));
       }, 20000);
