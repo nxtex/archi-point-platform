@@ -1042,3 +1042,109 @@
 .ai-root .archi-form-status{color:#F3B1B1;background:rgba(224,68,68,.1)}
 .ai-root .archi-form-preview{border-color:rgba(224,68,68,.3);background:rgba(224,68,68,.07)}
 @media(max-width:640px){.ai-root .archi-form-card{padding:15px}.ai-root .archi-form-submit{width:100%}.ai-root .archi-form-grid{grid-template-columns:1fr}}
+
+
+/* Mobile regression correction: restore true viewport centering and constrain the answer workspace. */
+@media (max-width: 640px) {
+  .ai-root {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+  .ai-root .ai-demo-prompts {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    width: calc(100vw - 32px) !important;
+    max-width: 440px !important;
+    margin: 0 !important;
+    padding-inline: 0 !important;
+    transform: translateX(-50%) !important;
+    box-sizing: border-box !important;
+  }
+  .ai-root .ai-demo-grid {
+    display: grid !important;
+    width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  .ai-root .ai-demo-prompt {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 52px !important;
+    box-sizing: border-box !important;
+  }
+  .ai-root .ai-rich-results.ai-conversation {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    top: max(64px, calc(env(safe-area-inset-top) + 52px)) !important;
+    bottom: calc(78px + env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 28px) !important;
+    max-width: 560px !important;
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    padding: 14px !important;
+    margin: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    transform: translateX(-50%) !important;
+    border-radius: 18px !important;
+  }
+  .ai-root .ai-conversation-turn,
+  .ai-root .ai-conversation-answer,
+  .ai-root .ai-conversation-answer > *,
+  .ai-root .archi-ai-results,
+  .ai-root .archi-rich-card,
+  .ai-root .archi-viz {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .ai-root .ai-conversation-answer {
+    padding-left: 0 !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+  .ai-root .archi-markdown,
+  .ai-root .archi-markdown p,
+  .ai-root .archi-markdown li {
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+  .ai-root .archi-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .ai-root .archi-project-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .ai-root .archi-table-wrap {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ai-root .archi-table-wrap table {
+    width: max-content !important;
+    min-width: 100% !important;
+    max-width: none !important;
+  }
+  .ai-root .archi-chart-shell,
+  .ai-root .archi-chart-canvas {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .ai-root .ai-followup {
+    left: 50% !important;
+    right: auto !important;
+    width: calc(100vw - 28px) !important;
+    max-width: 560px !important;
+    transform: translateX(-50%) !important;
+  }
+}
