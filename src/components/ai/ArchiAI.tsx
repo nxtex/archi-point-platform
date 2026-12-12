@@ -825,6 +825,10 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
   const [answer, setAnswer] = useState("");
   const [followUp, setFollowUp] = useState("");
+  const [turns, setTurns] = useState<Array<{ id: number; question: string; answer: string }>>([]);
+  const turnIdRef = useRef(0);
+  const activeQuestionRef = useRef("");
+  const savedAnswerRef = useRef("");
   const [dbgSpeed, setDbgSpeed] = useState(1);
   const [debug] = useState(() => typeof window !== "undefined" && /[?&]debug(?:[=&]|$)/.test(window.location.search));
   const { settings: appSettings } = useSettings();
@@ -843,6 +847,13 @@ export default function ArchiAI(props: ArchiAIProps) {
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
   const ghostRefs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  useEffect(() => {
+    if (phase !== "answered" || !answer.trim() || savedAnswerRef.current === answer) return;
+    savedAnswerRef.current = answer;
+    const question = activeQuestionRef.current || lastTextRef.current;
+    setTurns((existing) => [...existing, { id: ++turnIdRef.current, question, answer }]);
+  }, [phase, answer]);
 
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -967,19 +978,32 @@ export default function ArchiAI(props: ArchiAIProps) {
     const text = value.trim();
     if (!text) { shake(); return; }
     lastTextRef.current = text;
+    activeQuestionRef.current = text;
     rt.start(text, makeCfg());
   };
 
   const onReset = () => {
-    if (phaseRef.current === "answered") { setFollowUp(""); rtRef.current?.reset(); }
+    if (phaseRef.current === "answered") {
+      setFollowUp(""); setTurns([]); savedAnswerRef.current = ""; activeQuestionRef.current = "";
+      rtRef.current?.reset();
+    }
   };
   const onFollowUpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const addition = followUp.trim();
     const rt = rtRef.current;
     if (!addition || !rt || phaseRef.current !== "answered" || rt.busy()) return;
-    const combined = [lastTextRef.current, "Précision / suite de la demande :", addition].filter(Boolean).join("\n\n");
-    lastTextRef.current = combined;
+    const history = turns.slice(-8).map((turn, index) =>
+      "Échange " + (index + 1) + "\\nUtilisateur : " + turn.question + "\\nArchi IA : " + turn.answer.split("\\n\\n<!--ARCHI_VIZ:")[0]
+    ).join("\\n\\n");
+    const combined = [
+      "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies, sans les réinventer : ",
+      history,
+      "Nouvelle demande de l’utilisateur : " + addition
+    ].filter(Boolean).join("\\n\\n");
+    lastTextRef.current = addition;
+    activeQuestionRef.current = addition;
+    savedAnswerRef.current = "";
     setValue(""); setAnswer(""); setFollowUp("");
     rt.hard();
     window.requestAnimationFrame(() => rt.start(combined, makeCfg()));
@@ -990,6 +1014,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     if (!rt || rt.busy() || phaseRef.current !== "idle") return;
     setValue(text);
     lastTextRef.current = text;
+    activeQuestionRef.current = text;
     rt.start(text, makeCfg());
   };
 
@@ -1007,6 +1032,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const words = answer.split(/\s+/).filter(Boolean);
   const richAnswer = props.renderAnswer?.(answer, lastTextRef.current);
   const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
+  const conversation = turns.map((turn) => ({ ...turn, content: props.renderAnswer?.(turn.answer, turn.question) }));
 
   const labelInner = (name: string) =>
     name === COPY.done ? (
@@ -1092,9 +1118,15 @@ export default function ArchiAI(props: ArchiAIProps) {
         </div>
       </div>
 
-      {hasRichAnswer && (
-        <section className="ai-rich-results" aria-label="Résultats Archi IA">
-          {richAnswer}
+      {(conversation.length > 0 || hasRichAnswer) && (
+        <section className="ai-rich-results ai-conversation" aria-label="Conversation Archi IA">
+          {conversation.map((turn, index) => (
+            <article className="ai-conversation-turn" key={turn.id}>
+              <header className="ai-conversation-question"><span>{String(index + 1).padStart(2, "0")}</span><p>{turn.question}</p></header>
+              <div className="ai-conversation-answer">{turn.content ?? <p>{turn.answer}</p>}</div>
+            </article>
+          ))}
+          {hasRichAnswer && conversation.length === 0 && <div className="ai-conversation-answer">{richAnswer}</div>}
         </section>
       )}
 
