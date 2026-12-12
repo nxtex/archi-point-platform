@@ -699,6 +699,10 @@ function createRuntime(env: Env): Runtime {
 
       env.ui.setPhase("answered");
       orb.setState("idle");
+      /* The animation is complete: release the composer and allow the next turn. */
+      busy = false;
+      current = null;
+      env.ui.lock(false);
       env.ui.live("Answer ready: " + body);
       env.ui.focusAnswer();
     } catch (e) {
@@ -793,7 +797,7 @@ function createRuntime(env: Env): Runtime {
       void toIdle("esc");
     },
     reset() {
-      if (!busy || idling) return;
+      if (idling) return;
       void toIdle("reset");
     },
     hard,
@@ -919,7 +923,14 @@ export default function ArchiAI(props: ArchiAIProps) {
       window.setTimeout(() => res(COPY.answerBody), 4600 / speedRef.current);
     });
   const makeCfg = (): RunCfg => ({
-    onSubmit: propsRef.current.onSubmit ?? defaultSubmit,
+    onSubmit: (rawText) => {
+      const text = rawText.trim();
+      const textOnly = /^\\/t(?:\\s|$)/i.test(text);
+      const prompt = textOnly
+        ? "MODE TEXTE UNIQUEMENT : réponds en texte Markdown clair, sans widget, sans graphique et sans marqueur de visualisation.\n\n" + text.replace(/^\\/t\\s*/i, "")
+        : text;
+      return (propsRef.current.onSubmit ?? defaultSubmit)(prompt);
+    },
     minThink: propsRef.current.minThinkMs ?? 3450,
   });
 
@@ -1090,7 +1101,7 @@ export default function ArchiAI(props: ArchiAIProps) {
       {phase === "answered" && (
         <form className="ai-followup" onSubmit={onFollowUpSubmit}>
           <span className="ai-followup-mark" aria-hidden="true">↳</span>
-          <textarea value={followUp} onChange={(e) => setFollowUp(e.target.value)} rows={1} maxLength={2000} placeholder="Ajouter une précision, répondre ou continuer…" aria-label="Continuer la demande" />
+          <textarea value={followUp} onChange={(e) => setFollowUp(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (followUp.trim()) e.currentTarget.form?.requestSubmit(); } }} rows={1} maxLength={2000} placeholder="Continuer la conversation… (Entrée pour envoyer, Maj+Entrée pour une ligne)" aria-label="Continuer la demande" />
           <button type="submit" disabled={!followUp.trim()} aria-label="Envoyer la suite">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
           </button>
