@@ -16,6 +16,21 @@ const COPY = {
 
 type Phase = "idle" | "launch" | "assemble" | "think" | "resolve" | "condense" | "unfold" | "answered" | "reset";
 
+type SpeechAlternativeLike = { transcript: string };
+type SpeechResultLike = { isFinal: boolean; 0: SpeechAlternativeLike };
+type SpeechEventLike = { resultIndex: number; results: ArrayLike<SpeechResultLike> };
+type SpeechRecognitionLike = {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: ((event: SpeechEventLike) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void; stop: () => void; abort: () => void;
+};
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
+
 export interface ArchiAIProps {
   onSubmit?: (text: string) => Promise<string> | string;
   minThinkMs?: number;
@@ -822,6 +837,11 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [phase, setPhaseState] = useState<Phase>("idle");
   const [value, setValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const voiceFinalRef = useRef("");
   const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
   const [answer, setAnswer] = useState("");
   const [followUp, setFollowUp] = useState("");
@@ -847,6 +867,12 @@ export default function ArchiAI(props: ArchiAIProps) {
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
   const ghostRefs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  useEffect(() => {
+    const speechWindow = window as SpeechWindow;
+    setVoiceSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
+    return () => { recognitionRef.current?.abort(); recognitionRef.current = null; };
+  }, []);
 
   useEffect(() => {
     if (phase !== "answered" || !answer.trim() || savedAnswerRef.current === answer) return;
@@ -969,6 +995,60 @@ export default function ArchiAI(props: ArchiAIProps) {
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && (e.shiftKey || e.nativeEvent.isComposing)) e.preventDefault();
+  };
+
+  const toggleVoiceInput = () => {
+    if (isListening) { recognitionRef.current?.stop(); setIsListening(false); return; }
+    const speechWindow = window as SpeechWindow;
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceError("La saisie vocale n’est pas prise en charge par ce navigateur. Essayez un navigateur à jour.");
+      return;
+    }
+    setVoiceError("");
+    voiceFinalRef.current = "";
+    const recognition = new Recognition();
+    recognition.lang = "fr-FR";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      let interim = "";
+      let finalText = voiceFinalRef.current;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const transcript = result?.[0]?.transcript ?? "";
+        if (result?.isFinal) finalText += transcript;
+        else interim += transcript;
+      }
+      voiceFinalRef.current = finalText;
+      setValue([finalText, interim].filter(Boolean).join(" ").trim());
+    };
+    recognition.onerror = (event) => {
+      setIsListening(false);
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") setVoiceError("Autorisez l’accès au microphone dans les réglages du navigateur.");
+      else if (event.error !== "no-speech" && event.error !== "aborted") setVoiceError("La reconnaissance vocale a rencontré un problème. Réessayez.");
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      recognitionRef.current = null;
+      const transcript = voiceFinalRef.current.trim();
+      if (!transcript) return;
+      setValue(transcript);
+      const rt = rtRef.current;
+      if (!rt || rt.busy() || phaseRef.current !== "idle") return;
+      lastTextRef.current = transcript;
+      activeQuestionRef.current = transcript;
+      rt.start(transcript, makeCfg());
+      setValue("");
+    };
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    try { recognition.start(); }
+    catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      setVoiceError("Impossible de démarrer le microphone. Réessayez.");
+    }
   };
 
   const onFormSubmit = (e: React.FormEvent) => {
@@ -1111,12 +1191,16 @@ export default function ArchiAI(props: ArchiAIProps) {
               onChange={onChange}
               onKeyDown={onKeyDown}
             />
+            <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Dicter une commande vocale"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Commande vocale") : "Reconnaissance vocale non prise en charge"}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
+            </button>
             <button type="submit" className="ai-send" aria-label={COPY.send} data-ready={ready ? "" : undefined}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5" />
                 <path d="M5.5 11.5L12 5l6.5 6.5" />
               </svg>
             </button>
+            {voiceError && <span className="ai-voice-error" role="status">{voiceError}</span>}
           </form>
 
           <canvas className="ai-orb" ref={canvasRef} aria-hidden="true" />
