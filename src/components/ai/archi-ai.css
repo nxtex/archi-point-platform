@@ -536,35 +536,6 @@
 }
 
 
-/* Anchor the shortcuts just above the composer, not across it. */
-    z-index: 125;
-    bottom: calc(var(--ai-keyboard-inset, 0px) + 82px + max(10px, env(safe-area-inset-bottom)));
-    max-height: min(22dvh, 170px);
-    padding: 0 2px 4px;
-  }
-  .ai-root[data-input-focused] .ai-demo-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .ai-root[data-input-focused] .ai-demo-prompt {
-    min-height: 42px;
-    padding: 7px 9px;
-    font-size: 10px;
-    line-height: 1.25;
-    border-radius: 12px;
-  }
-  .ai-root[data-input-focused] .ai-demo-prompt svg {
-    width: 13px;
-    height: 13px;
-    flex-basis: 13px;
-  }
-  .ai-root[data-input-focused] .ai-demo-title {
-    display: block;
-    margin-bottom: 5px;
-    font-size: 8px;
-  }
-}
-
 .ai-orb { pointer-events:auto; }
 
 /* Orb-only rendering: keep the WebGL canvas truly floating, without the
