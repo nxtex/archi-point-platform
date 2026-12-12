@@ -35,6 +35,12 @@ export class GeminiLiveSession {
       socket.onclose = (event) => { if (!this.stopped) { this.callbacks.onStatus?.("closed"); if (event.code !== 1000) this.callbacks.onError?.(event.reason || "La session vocale s'est interrompue (code " + event.code + ")."); } };
     });
   }
+  sendText(text: string): void {
+    const clean = text.trim();
+    if (!clean || this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({ realtimeInput: { text: clean } }));
+  }
+
   private async startMicrophone(): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Ce navigateur ne permet pas l'accès au microphone.");
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
