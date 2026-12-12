@@ -21,7 +21,7 @@ export interface ArchiAIProps {
   minThinkMs?: number;
   speed?: number;
   onClose?: () => void;
-  renderAnswer?: (answer: string, question: string) => React.ReactNode;
+  renderAnswer?: (answer: string, question: string, onStructuredSubmit: (payload: string) => void) => React.ReactNode;
   demoQuestions?: string[];
 }
 
@@ -1028,11 +1028,31 @@ export default function ArchiAI(props: ArchiAIProps) {
     window.requestAnimationFrame(() => { rt.start(text, makeCfg()); });
   };
 
+  const onStructuredSubmit = (payload: string) => {
+    const rt = rtRef.current;
+    if (!payload.trim() || !rt || phaseRef.current !== "answered" || rt.busy()) return;
+    const history = turns.slice(-8).map((turn, index) =>
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + turn.answer.split("\n\n<!--ARCHI_VIZ:")[0]
+    ).join("\n\n");
+    const combined = [
+      "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies :",
+      history,
+      "Le formulaire Archi IA vient d'être complété. Utilise exactement les valeurs fournies ci-dessous et ne redemande pas les champs déjà renseignés :",
+      payload
+    ].join("\n\n");
+    lastTextRef.current = "Formulaire complété";
+    activeQuestionRef.current = "Formulaire complété";
+    savedAnswerRef.current = "";
+    setValue(""); setAnswer(""); setFollowUp("");
+    rt.hard();
+    window.requestAnimationFrame(() => rt.start(combined, makeCfg()));
+  };
+
   const ready = value.trim().length > 0;
   const words = answer.split(/\s+/).filter(Boolean);
-  const richAnswer = props.renderAnswer?.(answer, lastTextRef.current);
+  const richAnswer = props.renderAnswer?.(answer, lastTextRef.current, onStructuredSubmit);
   const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
-  const conversation = turns.map((turn) => ({ ...turn, content: props.renderAnswer?.(turn.answer, turn.question) }));
+  const conversation = turns.map((turn) => ({ ...turn, content: props.renderAnswer?.(turn.answer, turn.question, onStructuredSubmit) }));
 
   const labelInner = (name: string) =>
     name === COPY.done ? (
