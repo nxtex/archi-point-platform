@@ -101,9 +101,23 @@ export class GeminiLiveSession {
         }
       };
 
-      socket.onmessage = (event) => {
+      socket.onmessage = async (event: MessageEvent) => {
+        let raw = "";
         try {
-          const message = JSON.parse(String(event.data)) as LiveMessage;
+          if (typeof event.data === "string") raw = event.data;
+          else if (event.data instanceof Blob) raw = await event.data.text();
+          else if (event.data instanceof ArrayBuffer) raw = new TextDecoder().decode(event.data);
+          else if (ArrayBuffer.isView(event.data)) raw = new TextDecoder().decode(event.data as ArrayBufferView);
+          else throw new Error("Format de trame WebSocket non pris en charge.");
+
+          let message: LiveMessage;
+          try {
+            message = JSON.parse(raw) as LiveMessage;
+          } catch {
+            const preview = raw.slice(0, 120).replace(/[\\r\\n]+/g, " ");
+            throw new Error(preview ? `Trame JSON invalide : ${preview}` : "Trame JSON vide.");
+          }
+
           if (message.error?.message) {
             const error = new Error("Gemini Live : " + message.error.message);
             this.callbacks.onError?.(error.message);
@@ -114,9 +128,9 @@ export class GeminiLiveSession {
             void this.startMicrophone()
               .then(() => finish())
               .catch((error: unknown) => {
-                const message = error instanceof Error ? error.message : "Accès au microphone impossible.";
+                const detail = error instanceof Error ? error.message : "Accès au microphone impossible.";
                 this.disconnect();
-                finish(new Error(message));
+                finish(new Error(detail));
               });
             return;
           }
@@ -127,14 +141,25 @@ export class GeminiLiveSession {
           if (content.inputTranscription?.text) this.callbacks.onInputTranscript?.(content.inputTranscription.text);
           if (content.outputTranscription?.text) this.callbacks.onOutputTranscript?.(content.outputTranscription.text);
           const parts = content.modelTurn?.parts ?? [];
-          for (const part of parts) if (part.inlineData?.data) this.playAudio(part.inlineData.data);
-          if (parts.some((part) => part.inlineData?.data)) this.callbacks.onStatus?.("speaking");
+          let hasAudio = false;
+          for (const part of parts) {
+            if (!part.inlineData?.data) continue;
+            try {
+              this.playAudio(part.inlineData.data);
+              hasAudio = true;
+            } catch (error) {
+              const detail = error instanceof Error ? error.message : "données audio invalides";
+              this.callbacks.onError?.("Audio Gemini Live impossible à décoder : " + detail);
+            }
+          }
+          if (hasAudio) this.callbacks.onStatus?.("speaking");
           if (content.turnComplete) {
             this.callbacks.onStatus?.("listening");
             this.callbacks.onTurnComplete?.();
           }
-        } catch {
-          this.callbacks.onError?.("Réponse Gemini Live illisible. La session peut être interrompue.");
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : "erreur inconnue";
+          this.callbacks.onError?.("Message Gemini Live illisible : " + detail);
         }
       };
 
