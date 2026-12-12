@@ -843,6 +843,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [handsFree, setHandsFree] = useState(false);
   const handsFreeRef = useRef(false);
   const liveSessionRef = useRef<GeminiLiveSession | null>(null);
+  const liveOutputRef = useRef("");
   const [liveStatus, setLiveStatus] = useState<GeminiLiveStatus>("closed");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [voiceError, setVoiceError] = useState("");
@@ -1159,10 +1160,18 @@ export default function ArchiAI(props: ArchiAIProps) {
       onInputTranscript: (text) => {
         lastTextRef.current = text;
         activeQuestionRef.current = text;
+        liveOutputRef.current = "";
+        savedAnswerRef.current = "";
+        setAnswer("");
         setValue(text);
       },
       onOutputTranscript: (text) => {
-        setAnswer((current) => current + text);
+        liveOutputRef.current += text;
+        setAnswer(liveOutputRef.current);
+      },
+      onTurnComplete: () => {
+        if (!liveOutputRef.current.trim()) return;
+        setAnswer(liveOutputRef.current);
         phaseRef.current = "answered";
         setPhaseState("answered");
       },
