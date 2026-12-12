@@ -2,6 +2,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./archi-ai.css";
 import { useSettings } from "@/lib/settings";
+import { readGeminiConfig } from "@/lib/gemini";
+import { GeminiLiveSession, type GeminiLiveStatus } from "@/lib/geminiLive";
 
 /* ───────────────────────────── copy ───────────────────────────── */
 const COPY = {
@@ -840,6 +842,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   const [isListening, setIsListening] = useState(false);
   const [handsFree, setHandsFree] = useState(false);
   const handsFreeRef = useRef(false);
+  const liveSessionRef = useRef<GeminiLiveSession | null>(null);
+  const [liveStatus, setLiveStatus] = useState<GeminiLiveStatus>("closed");
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -877,7 +881,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     const speechWindow = window as SpeechWindow;
     setVoiceSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
     setSpeechSupported("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
-    return () => { recognitionRef.current?.abort(); recognitionRef.current = null; if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
+    return () => { recognitionRef.current?.abort(); recognitionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, []);
 
   const speakAnswer = (text: string) => {
@@ -890,13 +894,13 @@ export default function ArchiAI(props: ArchiAIProps) {
     const frenchVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("fr") && /natural|premium|enhanced|google|microsoft/i.test(voice.name)) ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("fr"));
     if (frenchVoice) utterance.voice = frenchVoice;
     utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => { setIsSpeaking(false); if (handsFreeRef.current) startVoiceRecognition(); };
-    utterance.onerror = () => { setIsSpeaking(false); if (handsFreeRef.current) startVoiceRecognition(); };
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
     window.speechSynthesis.speak(utterance);
   };
 
   useEffect(() => {
-    if (phase !== "answered" || !answer.trim() || (!voiceRequestRef.current && !handsFreeRef.current)) return;
+    if (phase !== "answered" || !answer.trim() || !voiceRequestRef.current) return;
     voiceRequestRef.current = false;
     speakAnswer(answer);
   }, [phase, answer]);
@@ -1133,17 +1137,47 @@ export default function ArchiAI(props: ArchiAIProps) {
     startVoiceRecognition();
   };
 
-  const toggleHandsFree = () => {
-    const next = !handsFreeRef.current;
-    handsFreeRef.current = next;
-    setHandsFree(next);
-    if (next) {
-      voiceRequestRef.current = true;
-      startVoiceRecognition();
-    } else {
-      recognitionRef.current?.stop();
-      recognitionRef.current = null;
-      setIsListening(false);
+  const toggleHandsFree = async () => {
+    if (handsFreeRef.current) {
+      handsFreeRef.current = false;
+      liveSessionRef.current?.disconnect();
+      liveSessionRef.current = null;
+      setHandsFree(false);
+      setLiveStatus("closed");
+      return;
+    }
+    const config = readGeminiConfig();
+    if (!config.apiKey.trim()) {
+      setVoiceError("Ajoute ta clé Gemini dans Paramètres → API & IA avant de démarrer la conversation Live.");
+      return;
+    }
+    setVoiceError("");
+    handsFreeRef.current = true;
+    setHandsFree(true);
+    const session = new GeminiLiveSession({
+      onStatus: (status) => setLiveStatus(status),
+      onInputTranscript: (text) => {
+        lastTextRef.current = text;
+        activeQuestionRef.current = text;
+        setValue(text);
+      },
+      onOutputTranscript: (text) => {
+        setAnswer((current) => current + text);
+        phaseRef.current = "answered";
+        setPhaseState("answered");
+      },
+      onError: (message) => setVoiceError(message),
+    });
+    liveSessionRef.current = session;
+    try {
+      await session.connect(config.apiKey);
+    } catch (error) {
+      session.disconnect();
+      if (liveSessionRef.current === session) liveSessionRef.current = null;
+      handsFreeRef.current = false;
+      setHandsFree(false);
+      setLiveStatus("closed");
+      setVoiceError(error instanceof Error ? error.message : "Impossible de démarrer Archi IA Live.");
     }
   };
 
@@ -1291,7 +1325,7 @@ export default function ArchiAI(props: ArchiAIProps) {
             <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Arrêter la commande vocale" : "Parler à Archi IA"} aria-pressed={isListening} title={voiceSupported ? (isListening ? "Arrêter l’écoute" : "Parler") : "Reconnaissance vocale non prise en charge"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
             </button>
-            <button type="button" className={`ai-handsfree ${handsFree ? "is-active" : ""}`} onClick={toggleHandsFree} aria-label={handsFree ? "Désactiver le mode mains libres" : "Activer le mode mains libres"} aria-pressed={handsFree} title={handsFree ? "Mode mains libres activé" : "Mode mains libres"}>
+            <button type="button" className={`ai-handsfree ${handsFree ? "is-active" : ""}`} onClick={toggleHandsFree} aria-label={handsFree ? "Arrêter la conversation temps réel" : "Démarrer la conversation temps réel"} aria-pressed={handsFree} title={handsFree ? "Conversation Live active" : "Conversation vocale temps réel"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M17 19c-.8 1.3-2.2 2-4 2h-1"/></svg>
             </button>
             <button type="submit" className="ai-send" aria-label={COPY.send} data-ready={ready ? "" : undefined}>
@@ -1300,6 +1334,7 @@ export default function ArchiAI(props: ArchiAIProps) {
                 <path d="M5.5 11.5L12 5l6.5 6.5" />
               </svg>
             </button>
+            {handsFree && <span className="ai-live-status" role="status">{liveStatus === "connecting" ? "Connexion à Archi IA…" : liveStatus === "speaking" ? "Archi IA parle" : liveStatus === "listening" ? "Archi IA écoute" : "Session terminée"}</span>}
             {voiceError && <span className="ai-voice-error" role="status">{voiceError}</span>}
           </form>
 
