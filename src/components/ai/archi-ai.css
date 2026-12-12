@@ -1008,3 +1008,21 @@
   .ai-root .ai-demo-prompt{min-height:44px}
   .ai-root .archi-chart-summary{grid-template-columns:1fr}
 }
+
+/* Rich Markdown hierarchy: editorial headings, emphasis and callouts */
+.ai-root .archi-markdown{line-height:1.72}
+.ai-root .archi-markdown h2,
+.ai-root .archi-markdown h3,
+.ai-root .archi-markdown h4{display:block;position:relative;margin:22px 0 10px;padding:0;color:#F5F6F8!important;font-weight:750;letter-spacing:-.025em;line-height:1.2}
+.ai-root .archi-markdown h2{font-size:clamp(22px,5vw,29px);padding-left:12px;border-left:3px solid #E04444}
+.ai-root .archi-markdown h3{font-size:18px;padding-bottom:8px;border-bottom:1px solid rgba(224,68,68,.3)}
+.ai-root .archi-markdown h4{font-size:15px;color:#FF8D8D!important}
+.ai-root .archi-markdown p{margin:0 0 13px;line-height:1.72}
+.ai-root .archi-markdown strong{color:#FFFFFF!important;font-weight:750}
+.ai-root .archi-markdown em{color:#F0B7B7!important}
+.ai-root .archi-markdown ul,.ai-root .archi-markdown ol{margin:8px 0 16px;padding-left:22px}
+.ai-root .archi-markdown li{padding-left:4px;margin:6px 0;line-height:1.6}
+.ai-root .archi-markdown li::marker{color:#E04444}
+.ai-root .archi-markdown blockquote{margin:14px 0;padding:11px 14px;border-left:3px solid #E04444;border-radius:0 10px 10px 0;background:rgba(224,68,68,.09);color:#E8EAF0!important}
+.ai-root .archi-markdown code{padding:2px 5px;border-radius:5px;background:#282127;color:#FFD7D7!important}
+.ai-root .archi-markdown hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:18px 0}
