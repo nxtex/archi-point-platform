@@ -878,3 +878,133 @@
 .ai-root .archi-project-grid article small,.ai-root .archi-project-grid article footer,.ai-root .archi-kpi-grid article small,.ai-root .archi-kpi-grid article span{color:#B8C0CC!important}
 .ai-root .ai-conversation-question p{color:#FFFFFF!important}
 .ai-root .ai-conversation-answer{color:#E4E7EC!important}
+
+
+/* ── Mobile polish · contrast, safe areas and stable layout ── */
+/* Keep the page visible behind Archi IA; the previous .34 brightness filter
+   crushed dashboard text and KPI cards on OLED/mobile screens. */
+.ai-root{
+  background:rgba(5,6,8,.56)!important;
+  backdrop-filter:blur(10px) brightness(.72) saturate(.78)!important;
+  -webkit-backdrop-filter:blur(10px) brightness(.72) saturate(.78)!important;
+}
+.ai-root .ai-rich-results{
+  color:#F2F3F5!important;
+  background:linear-gradient(145deg,rgba(20,22,26,.99),rgba(10,12,15,.995))!important;
+}
+.ai-root .archi-ai-results,
+.ai-root .archi-markdown,
+.ai-root .archi-rich-card,
+.ai-root .archi-viz,
+.ai-root .archi-chart-shell{color:#F2F3F5!important}
+.ai-root .archi-rich-card h1,
+.ai-root .archi-rich-card h2,
+.ai-root .archi-rich-card h3,
+.ai-root .archi-rich-card h4,
+.ai-root .archi-rich-card strong,
+.ai-root .archi-viz h1,
+.ai-root .archi-viz h2,
+.ai-root .archi-viz h3,
+.ai-root .archi-viz h4{color:#F7F8FA!important}
+.ai-root .archi-rich-card p,
+.ai-root .archi-rich-card footer,
+.ai-root .archi-rich-card small,
+.ai-root .archi-rich-card label,
+.ai-root .archi-viz p{color:#C7CDD6!important}
+.ai-root .archi-project-grid article,
+.ai-root .archi-kpi-grid article,
+.ai-root .archi-form-preview{background:#1B1E24!important;color:#F2F3F5!important}
+.ai-root .archi-project-grid h4{color:#F7F8FA!important}
+.ai-root .archi-table-wrap th{color:#F2A0A0!important}
+.ai-root .archi-table-wrap td{color:#E4E8EE!important}
+
+@media(max-width:640px){
+  .ai-root{
+    height:100dvh;
+    min-height:100svh;
+    overflow:hidden;
+    padding-top:env(safe-area-inset-top);
+  }
+  /* Suggestions should never become four full-width overlays. */
+  .ai-root .ai-demo-prompts{
+    left:12px;
+    right:12px;
+    bottom:calc(env(safe-area-inset-bottom) + 86px);
+    width:auto;
+    max-height:min(28dvh,220px);
+    padding:0 2px 6px;
+    overflow-y:auto;
+    z-index:124;
+  }
+  .ai-root .ai-demo-grid{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:7px!important;
+  }
+  .ai-root .ai-demo-prompt{
+    min-width:0;
+    min-height:54px;
+    padding:9px 10px;
+    border-radius:13px;
+    font-size:11px;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+  }
+  .ai-root .ai-demo-title{
+    margin:0 0 7px 3px;
+    color:#D5DAE2;
+    font-size:9px;
+  }
+  /* When the keyboard opens, retain a clear composer and compact shortcuts. */
+  .ai-root[data-input-focused] .ai-demo-prompts{
+    bottom:calc(var(--ai-keyboard-inset,0px) + 78px + env(safe-area-inset-bottom));
+    max-height:min(20dvh,150px);
+  }
+  .ai-root[data-input-focused] .ai-demo-prompt{
+    min-height:42px;
+    font-size:10px;
+  }
+  .ai-root[data-phase="answered"][data-rich] .ai-rich-results{
+    top:calc(env(safe-area-inset-top) + 58px);
+    bottom:calc(env(safe-area-inset-bottom) + 82px);
+    left:8px;
+    width:auto;
+    max-width:none;
+    padding:14px 12px 20px;
+    border-radius:17px;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    transform:none;
+  }
+  .ai-root[data-phase="answered"][data-rich] .ai-reset{
+    top:calc(env(safe-area-inset-top) + 8px);
+    right:62px;
+  }
+  .ai-root .ai-followup{
+    left:8px;
+    right:8px;
+    bottom:calc(env(safe-area-inset-bottom) + 8px);
+    width:auto;
+    min-height:58px;
+    transform:none;
+    z-index:145;
+  }
+  .ai-root .ai-followup textarea{
+    min-height:38px;
+    max-height:72px;
+    font-size:14px;
+  }
+  .ai-root .ai-rich-results .archi-chart-summary{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:6px;
+  }
+  .ai-root .archi-chart-summary article{padding:9px 7px}
+  .ai-root .archi-chart-canvas{height:230px}
+  .ai-root .archi-chart-topline{flex-wrap:wrap}
+  .ai-root .archi-chart-switch{margin-left:auto}
+}
+@media(max-width:380px){
+  .ai-root .ai-demo-grid{grid-template-columns:1fr!important}
+  .ai-root .ai-demo-prompt{min-height:44px}
+  .ai-root .archi-chart-summary{grid-template-columns:1fr}
+}
