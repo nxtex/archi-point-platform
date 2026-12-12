@@ -84,8 +84,7 @@ function MarkdownContent({ text }: { text: string }) {
 \s*
 /);
   return <div className="archi-markdown">{blocks.map((block,i) => {
-    const lines=block.split("
-");
+    const lines=block.split("\n");
     if (/^#{1,3} /.test(lines[0])) { const level=lines[0].match(/^#+/)?.[0].length ?? 2; const Tag= level===1?"h2":level===2?"h3":"h4"; return <Tag key={i}><InlineText value={lines[0].replace(/^#{1,3} /,"")}/></Tag>; }
     if (lines.every(line=>/^\s*[-*•] /.test(line))) return <ul key={i}>{lines.map((line,j)=><li key={j}><InlineText value={line.replace(/^\s*[-*•] /,"")}/></li>)}</ul>;
     if (lines.every(line=>/^\s*\d+[.)] /.test(line))) return <ol key={i}>{lines.map((line,j)=><li key={j}><InlineText value={line.replace(/^\s*\d+[.)] /,"")}/></li>)}</ol>;
@@ -114,9 +113,7 @@ function VisualizationView({ spec }: { spec: RichSpec }) {
   </section>;
 }
 export default function ArchiAIResults({ text }: { text: string }) {
-  const marker="
-
-<!--ARCHI_VIZ:";
+  const marker="\n\n<!--ARCHI_VIZ:";
   const at=text.indexOf(marker);
   const answer=at>=0?text.slice(0,at).trim():text;
   let visualization: RichSpec|undefined;
