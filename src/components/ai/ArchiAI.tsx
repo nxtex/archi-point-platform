@@ -829,6 +829,9 @@ export default function ArchiAI(props: ArchiAIProps) {
   const handsFreeRef = useRef(false);
   const liveSessionRef = useRef<GeminiLiveSession | null>(null);
   const liveOutputRef = useRef("");
+  const liveVerifiedAnswerRef = useRef("");
+  const [liveSpeechText, setLiveSpeechText] = useState("");
+  const [liveAnswerReady, setLiveAnswerReady] = useState(false);
   const liveRequestRef = useRef(0);
   const [liveStatus, setLiveStatus] = useState<GeminiLiveStatus>("closed");
   const [voiceError, setVoiceError] = useState("");
@@ -1135,6 +1138,9 @@ export default function ArchiAI(props: ArchiAIProps) {
         lastTextRef.current = question;
         activeQuestionRef.current = question;
         liveOutputRef.current = "";
+        liveVerifiedAnswerRef.current = "";
+        setLiveSpeechText("");
+        setLiveAnswerReady(false);
         savedAnswerRef.current = "";
         setAnswer("");
         setValue(question);
@@ -1144,26 +1150,32 @@ export default function ArchiAI(props: ArchiAIProps) {
             if (!handler) throw new Error("Le moteur métier ArchiPoint n'est pas disponible.");
             const verifiedAnswer = await handler(question);
             if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
-            const withoutVisualization = verifiedAnswer.split("\n\n<!--ARCHI_VIZ:")[0];
-            const spokenAnswer = withoutVisualization.replace(/^#{1,6}\\s/gm, "").replace(/\\*\\*(.*?)\\*\\*/g, "$1").replace(/\\*(.*?)\\*/g, "$1").replace(/\\[(.*?)\\]\\((.*?)\\)/g, "$1").replace(/[\\x60>#|]/g, " ").replace(/\\s+/g, " ").trim();
+            const answerText = verifiedAnswer.split("\n\n<!--ARCHI_VIZ:")[0];
+            const spokenAnswer = answerText.replace(/^#{1,6}\\s/gm, "").replace(/\\*\\*(.*?)\\*\\*/g, "$1").replace(/\\*(.*?)\\*/g, "$1").replace(/\\[(.*?)\\]\\((.*?)\\)/g, "$1").replace(/[\\x60>#|]/g, " ").replace(/\\s+/g, " ").trim();
+            liveVerifiedAnswerRef.current = verifiedAnswer;
             liveOutputRef.current = "";
-            setAnswer(withoutVisualization);
+            setLiveSpeechText("");
+            setAnswer(verifiedAnswer);
+            setLiveAnswerReady(true);
             session.sendText("[REPONSE_APPLICATION] Lis fidèlement à voix haute la réponse vérifiée suivante, en français naturel. N'ajoute aucun fait et ne la remplace pas par une réponse générique : " + spokenAnswer);
           } catch (error) {
             if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
             const message = error instanceof Error ? error.message : "Impossible de consulter les données ArchiPoint.";
             setVoiceError(message);
-            session.sendText("[REPONSE_APPLICATION] Je n'ai pas pu obtenir la réponse depuis les données ArchiPoint. " + message);
+            liveVerifiedAnswerRef.current = "Je n'ai pas pu obtenir la réponse depuis les données ArchiPoint. " + message;
+            setAnswer(liveVerifiedAnswerRef.current);
+            setLiveAnswerReady(true);
+            session.sendText("[REPONSE_APPLICATION] " + liveVerifiedAnswerRef.current);
           }
         })();
       },
       onOutputTranscript: (text) => {
         liveOutputRef.current += text;
-        setAnswer(liveOutputRef.current);
+        setLiveSpeechText(liveOutputRef.current);
       },
       onTurnComplete: () => {
         if (!liveOutputRef.current.trim()) return;
-        const finalAnswer = liveOutputRef.current.trim();
+        const finalAnswer = liveVerifiedAnswerRef.current || liveOutputRef.current.trim();
         setAnswer(finalAnswer);
         setTurns((existing) => [...existing, { id: ++turnIdRef.current, question: activeQuestionRef.current || lastTextRef.current, answer: finalAnswer }]);
         savedAnswerRef.current = finalAnswer;
@@ -1275,7 +1287,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   };
 
   const ready = value.trim().length > 0;
-  const words = answer.split(/\s+/).filter(Boolean);
+  const visibleAnswerText = (handsFree && liveSpeechText ? liveSpeechText : answer.split("\\n\\n<!--ARCHI_VIZ:")[0]).trim();
+  const words = visibleAnswerText.split(/\\s+/).filter(Boolean);
   const richAnswer = props.renderAnswer?.(answer, lastTextRef.current, onStructuredSubmit);
   const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
   const conversation = turns.map((turn) => ({ ...turn, content: props.renderAnswer?.(turn.answer, turn.question, onStructuredSubmit) }));
@@ -1291,7 +1304,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     );
 
   return (
-    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} data-input-focused={inputFocused ? "" : undefined} ref={rootRef}>
+    <div className="ai-root" data-phase={phase} data-rich={hasRichAnswer ? "" : undefined} data-live-answer={liveAnswerReady ? "" : undefined} data-input-focused={inputFocused ? "" : undefined} ref={rootRef}>
       {props.onClose && (
         <button type="button" className="ai-close" onClick={props.onClose} aria-label="Fermer Archi IA">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
