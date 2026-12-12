@@ -1,12 +1,12 @@
 import React from "react";
 import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+  ResponsiveContainer, BarChart, Bar, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from "recharts";
 
 type Point = Record<string, unknown>;
 type Visualization = {
-  type?: "bar" | "line" | "pie" | "metrics" | "flow" | "timeline" | "table" | "org" | "form" | "kpi" | "projects" | "interactiveTable" | "donut" | "gauge";
+  type?: "bar" | "line" | "area" | "pie" | "metrics" | "flow" | "timeline" | "table" | "org" | "form" | "kpi" | "projects" | "interactiveTable" | "donut" | "gauge";
   title?: string;
   description?: string;
   data?: Point[];
@@ -89,6 +89,44 @@ function MarkdownContent({ text }: { text: string }) {
     return <p key={i}>{lines.map((line,j)=><React.Fragment key={j}>{j>0&&<br/>}<InlineText value={line}/></React.Fragment>)}</p>;
   })}</div>;
 }
+function ChartTooltip({active,payload,label}:{active?:boolean;payload?:any[];label?:string}) {
+  if(!active||!payload?.length) return null;
+  return <div className="archi-chart-tooltip"><span>{label??"Détail"}</span>{payload.map((p,i)=><div key={i}><i style={{background:p.color??p.fill}}/><b>{p.name??p.dataKey}</b><strong>{typeof p.value==="number"?new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2}).format(p.value):safeText(p.value)}</strong></div>)}</div>;
+}
+function ChartPanel({spec,data,series}:{spec:RichSpec;data:Point[];series:Array<{key:string;label?:string}>}) {
+  const [mode,setMode]=React.useState<"bar"|"line"|"area"|"pie">(spec.type==="pie"||spec.type==="donut"?"pie":spec.type==="line"?"line":spec.type==="area"?"area":"bar");
+  const [hidden,setHidden]=React.useState<string[]>([]);
+  const activeSeries=series.filter(s=>!hidden.includes(s.key));
+  const numeric=series.map(s=>({ ...s, values:data.map(d=>Number(d[s.key])).filter(Number.isFinite) }));
+  const total=numeric[0]?.values.reduce((a,b)=>a+b,0)??0;
+  const average=numeric[0]?.values.length?total/numeric[0].values.length:0;
+  const max=numeric[0]?.values.length?Math.max(...numeric[0].values):0;
+  const formatter=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1});
+  const toggle=(key:string)=>setHidden(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);
+  const isPie=mode==="pie";
+  return <section className="archi-chart-shell">
+    <div className="archi-chart-topline"><div><span className="archi-chart-kicker">ANALYSE DES DONNÉES</span><strong>{spec.title??"Visualisation"}</strong><small>{data.length} points · {series.length} série(s)</small></div><div className="archi-chart-switch" role="group" aria-label="Type de graphique">
+      {(["bar","line","area","pie"] as const).map(m=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>setMode(m)} title={{bar:"Histogramme",line:"Courbe",area:"Aire",pie:"Répartition"}[m]}>{m==="bar"?"▥":m==="line"?"⌁":m==="area"?"◢":"◉"}</button>)}
+    </div></div>
+    {spec.description&&<p className="archi-chart-description">{spec.description}</p>}
+    {!isPie&&<div className="archi-chart-summary">
+      <article><small>Total · {series[0]?.label??series[0]?.key??"Valeur"}</small><strong>{formatter.format(total)}</strong></article>
+      <article><small>Moyenne</small><strong>{formatter.format(average)}</strong></article>
+      <article><small>Maximum</small><strong>{formatter.format(max)}</strong></article>
+    </div>}
+    <div className="archi-chart-canvas">
+      <ResponsiveContainer width="100%" height="100%">
+        {isPie?<PieChart><defs><linearGradient id="archiPieGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#F36B67"/><stop offset="100%" stopColor="#A8202C"/></linearGradient></defs><Pie data={data} dataKey={spec.valueKey??series[0]?.key??"value"} nameKey={spec.xKey??"name"} innerRadius={spec.type==="donut"?"60%":"0%"} outerRadius="78%" paddingAngle={3} cornerRadius={5} stroke="none" animationDuration={900} animationEasing="ease-out">{data.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip content={<ChartTooltip/>}/></PieChart>
+        :mode==="bar"?<BarChart data={data} margin={{top:12,right:8,left:-18,bottom:4}}><defs>{series.map((s,i)=><linearGradient key={s.key} id={"archiBar"+i} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={COLORS[i%COLORS.length]} stopOpacity={1}/><stop offset="100%" stopColor={COLORS[i%COLORS.length]} stopOpacity={.42}/></linearGradient>)}</defs><CartesianGrid vertical={false} stroke="rgba(160,170,185,.13)" strokeDasharray="3 7"/><XAxis dataKey={spec.xKey??"name"} axisLine={false} tickLine={false} tick={{fill:"#9299A6",fontSize:11}} tickMargin={12}/><YAxis axisLine={false} tickLine={false} tick={{fill:"#9299A6",fontSize:10}}/><Tooltip content={<ChartTooltip/>} cursor={{fill:"rgba(255,255,255,.045)"}}/>{activeSeries.map(s=><Bar key={s.key} dataKey={s.key} name={s.label??s.key} fill={"url(#archiBar"+series.findIndex(x=>x.key===s.key)+")"} radius={[7,7,2,2]} maxBarSize={48} animationDuration={850}/>)}</BarChart>
+        :mode==="line"?<LineChart data={data} margin={{top:12,right:10,left:-18,bottom:4}}><CartesianGrid vertical={false} stroke="rgba(160,170,185,.13)" strokeDasharray="3 7"/><XAxis dataKey={spec.xKey??"name"} axisLine={false} tickLine={false} tick={{fill:"#9299A6",fontSize:11}} tickMargin={12}/><YAxis axisLine={false} tickLine={false} tick={{fill:"#9299A6",fontSize:10}}/><Tooltip content={<ChartTooltip/>}/>{activeSeries.map(s=><Line key={s.key} type="monotone" dataKey={s.key} name={s.label??s.key} stroke={COLORS[series.findIndex(x=>x.key===s.key)%COLORS.length]} strokeWidth={3} dot={{r:3,strokeWidth:2,fill:"#15171B"}} activeDot={{r:6,strokeWidth:0}} animationDuration={900}/>)}</LineChart>
+        :<AreaChart data={data} margin={{top:12,right:10,left:-18,bottom:4}}><defs>{series.map((s,i)=><linearGradient key={s.key} id={"archiArea"+i} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={COLORS[i%COLORS.length]} stopOpacity={.38}/><stop offset="95%" stopColor={COLORS[i%COLORS.length]} stopOpacity={0}/></linearGradient>)}</defs><CartesianGrid vertical={false} stroke="rgba(160,170,185,.13)" strokeDasharray="3 7"/><XAxis dataKey={spec.xKey??"name"} axisLine={false} tickLine={false} tick={{fill:"#9299A6",fontSize:11}} tickMargin={12}/><YAxis axisLine={false} tickLine={false} tick={{fill:"#9299A6",fontSize:10}}/><Tooltip content={<ChartTooltip/>}/>{activeSeries.map(s=><Area key={s.key} type="monotone" dataKey={s.key} name={s.label??s.key} stroke={COLORS[series.findIndex(x=>x.key===s.key)%COLORS.length]} strokeWidth={2.6} fill={"url(#archiArea"+series.findIndex(x=>x.key===s.key)+")"} activeDot={{r:5}} animationDuration={900}/>)}</AreaChart>}
+      </ResponsiveContainer>
+      {spec.type==="donut"&&mode==="pie"&&<div className="archi-donut-center"><small>TOTAL</small><strong>{formatter.format(total)}</strong></div>}
+    </div>
+    <div className="archi-chart-legend">{(isPie?data.map((d,i)=>({key:safeText(d[spec.xKey??"name"])||String(i),label:safeText(d[spec.xKey??"name"])||"Élément "+(i+1),color:COLORS[i%COLORS.length]})):series.map((s,i)=>({key:s.key,label:s.label??s.key,color:COLORS[i%COLORS.length]}))).map(item=><button key={item.key} type="button" onClick={()=>isPie?undefined:toggle(item.key)} className={hidden.includes(item.key)?"is-muted":""}><i style={{background:item.color}}/><span>{item.label}</span></button>)}</div>
+    <div className="archi-chart-foot"><span><i/> Données issues du contexte ArchiPoint</span><span>Vue interactive</span></div>
+  </section>;
+}
 function VisualizationView({ spec }: { spec: RichSpec }) {
   const data=Array.isArray(spec.data)?spec.data:[];
   const series=spec.series?.length?spec.series:[{key:spec.valueKey??"value",label:spec.valueKey??"Valeur"}];
@@ -96,15 +134,9 @@ function VisualizationView({ spec }: { spec: RichSpec }) {
   if (spec.type === "kpi" || spec.type === "metrics") return <KpiCards spec={spec}/>;
   if (spec.type === "projects") return <ProjectCards spec={spec}/>;
   if (spec.type === "interactiveTable") return <InteractiveTable spec={spec}/>;
+  if ((spec.type==="bar"||spec.type==="line"||spec.type==="area"||spec.type==="pie"||spec.type==="donut")&&data.length>0) return <ChartPanel spec={spec} data={data} series={series}/>;
   return <section className="archi-viz">
     {spec.title&&<h3>{spec.title}</h3>}{spec.description&&<p className="archi-viz-description">{spec.description}</p>}
-    {spec.type==="metrics"&&<div className="archi-metrics">{(spec.metrics??[]).map((m,i)=><article key={i}><span>{m.label}</span><strong>{m.value}</strong>{m.detail&&<small>{m.detail}</small>}</article>)}</div>}
-    {(spec.type==="bar"||spec.type==="line"||spec.type==="pie"||spec.type==="donut")&&data.length>0&&<div className="archi-chart">
-      <ResponsiveContainer width="100%" height="100%">
-        {spec.type==="bar"?<BarChart data={data}><CartesianGrid strokeDasharray="3 3" stroke="#34363c"/><XAxis dataKey={spec.xKey??"name"} stroke="#999"/><YAxis stroke="#999"/><Tooltip/><Legend/>{series.map((s,i)=><Bar key={s.key} dataKey={s.key} name={s.label??s.key} fill={COLORS[i%COLORS.length]} radius={[5,5,0,0]}/>)}</BarChart>
-        :spec.type==="line"?<LineChart data={data}><CartesianGrid strokeDasharray="3 3" stroke="#34363c"/><XAxis dataKey={spec.xKey??"name"} stroke="#999"/><YAxis stroke="#999"/><Tooltip/><Legend/>{series.map((s,i)=><Line key={s.key} type="monotone" dataKey={s.key} name={s.label??s.key} stroke={COLORS[i%COLORS.length]} strokeWidth={2.5} dot={false}/>)}</LineChart>
-        :<PieChart><Pie data={data} dataKey={spec.valueKey??"value"} nameKey={spec.xKey??"name"} innerRadius={spec.type==="donut"?"52%":0} outerRadius="78%" label>{data.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip/><Legend/></PieChart>}
-      </ResponsiveContainer></div>}
     {(spec.type==="flow"||spec.type==="timeline"||spec.type==="org")&&<div className={"archi-flow archi-flow-"+spec.type}>{(spec.steps??[]).map((step,i)=><article key={i}><span className="archi-flow-index">{i+1}</span><div><strong>{step.title}</strong>{step.detail&&<p>{step.detail}</p>}{step.status&&<small>{step.status}</small>}</div></article>)}</div>}
     {spec.type==="gauge"&&<div className="archi-gauge"><div className="archi-gauge-track"><div className="archi-gauge-value" style={{width:Math.max(0,Math.min(100,(Number((spec as any).value)||0)/Math.max(1,Number((spec as any).max)||100)*100))+"%"}}/></div><strong>{String((spec as any).value??"—")} / {String((spec as any).max??100)}{String((spec as any).unit??"")}</strong><p>{String((spec as any).label??"Avancement")}</p></div>}
     {spec.type==="table"&&data.length>0&&<div className="archi-table-wrap"><table><thead><tr>{(spec.columns??Object.keys(data[0])).map((c:any)=>typeof c==="string"?c:c.label).map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}>{(spec.columns??Object.keys(data[0])).map((c:any)=>typeof c==="string"?c:c.key).map(k=><td key={k}>{String(row[k]??"—")}</td>)}</tr>)}</tbody></table></div>}
