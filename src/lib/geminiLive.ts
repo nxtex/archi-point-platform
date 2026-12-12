@@ -3,7 +3,7 @@ type Callbacks = { onStatus?: (status: GeminiLiveStatus) => void; onInputTranscr
 type TokenResponse = { name?: string; error?: { message?: string; status?: string; details?: unknown[] } };
 type LiveMessage = { setupComplete?: unknown; serverContent?: { inputTranscription?: { text?: string }; outputTranscription?: { text?: string }; modelTurn?: { parts?: Array<{ inlineData?: { data?: string } }> }; interrupted?: boolean; turnComplete?: boolean }; error?: { message?: string } };
 const MODEL = "models/gemini-3.8-live";
-const INSTRUCTIONS = "Tu es Archi IA, le copilote intelligent d'ArchiPoint. Tu échanges oralement en français naturel, avec une voix chaleureuse, concise et professionnelle. Tu aides à comprendre l'activité, analyser les données fournies et guider l'utilisateur dans l'application. Ne prétends jamais avoir consulté des données ou effectué une action si cela n'a pas été fait. Pour toute action qui modifie des données métier, demande une confirmation explicite avant exécution. Réponds de façon conversationnelle et laisse l'utilisateur t'interrompre.";
+const INSTRUCTIONS = "Tu es Archi IA, le copilote vocal d'ArchiPoint. Tu échanges en français naturel, chaleureux, concis et professionnel. IMPORTANT : cette session vocale ne reçoit aucun accès direct à Firestore ni aux données actuelles de l'application. Ne prétends jamais consulter les bases, récupérer des chantiers, connaître des tâches, des équipes, des présences, des budgets ou des échéances. N'invente jamais de noms, de chiffres, de projets ou de résultats. Pour toute question qui nécessite les données réelles d'ArchiPoint, explique simplement que le mode conversation Live ne dispose pas de ces données et invite à utiliser le micro de dictée ou le champ de saisie Archi IA, qui interroge les données de l'organisation. Ne dis jamais que tu consultes, que tu as récupéré des données ou que tu as effectué une action sans preuve.";
 function toBase64(bytes: Uint8Array): string { let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(binary); }
 function fromBase64(value: string): Uint8Array { const binary = atob(value); const bytes = new Uint8Array(binary.length); for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i); return bytes; }
 function resample(input: Float32Array, rate: number): Int16Array { const ratio = rate / 16000, length = Math.floor(input.length / ratio), output = new Int16Array(length); for (let i = 0; i < length; i++) { const start = Math.floor(i * ratio), end = Math.min(Math.floor((i + 1) * ratio), input.length); let sum = 0; for (let j = start; j < end; j++) sum += input[j]; output[i] = Math.max(-1, Math.min(1, end > start ? sum / (end - start) : input[start] ?? 0)) * 32767; } return output; }
@@ -195,4 +195,42 @@ export class GeminiLiveSession {
   }
   private stopPlayback(): void { for (const node of this.playing) { try { node.stop(); } catch { /* already stopped */ } } this.playing.clear(); this.playhead = this.context?.currentTime ?? 0; this.callbacks.onStatus?.("listening"); }
   disconnect(): void { this.stopped = true; this.processor?.disconnect(); this.source?.disconnect(); this.stream?.getTracks().forEach((track) => track.stop()); this.stopPlayback(); this.socket?.close(1000, "User ended voice session"); void this.context?.close(); this.processor = null; this.source = null; this.stream = null; this.context = null; this.socket = null; this.callbacks.onStatus?.("closed"); }
+}
+type GeminiTranscriptionCallbacks = { onTranscript?: (text: string, final: boolean) => void; onError?: (message: string) => void };
+/** Dictée vocale Gemini dédiée, séparée du dialogue audio Live. */
+export class GeminiTranscriptionSession {
+  private socket: WebSocket | null = null; private stream: MediaStream | null = null; private context: AudioContext | null = null;
+  private processor: ScriptProcessorNode | null = null; private source: MediaStreamAudioSourceNode | null = null; private muteGain: GainNode | null = null; private stopped = false;
+  constructor(private callbacks: GeminiTranscriptionCallbacks = {}) {}
+  async connect(apiKey: string): Promise<void> {
+    if (!apiKey.trim()) throw new Error("Ajoute ta clé Gemini dans Paramètres → API & IA.");
+    this.stopped = false; const now = Date.now();
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() }, body: JSON.stringify({ uses: 1, expireTime: new Date(now + 30 * 60 * 1000).toISOString(), newSessionExpireTime: new Date(now + 60 * 1000).toISOString() }) }).catch(() => { throw new Error("Impossible de joindre Google pour démarrer la dictée Gemini."); });
+    const token = await response.json().catch(() => ({})) as TokenResponse;
+    if (!response.ok || !token.name) throw new Error(token.error?.message ?? ("Création du jeton de dictée impossible (HTTP " + response.status + ")."));
+    await new Promise<void>((resolve, reject) => {
+      let settled = false; let timeout: number | undefined;
+      const finish = (error?: Error) => { if (settled) return; settled = true; if (timeout !== undefined) window.clearTimeout(timeout); if (error) reject(error); else resolve(); };
+      timeout = window.setTimeout(() => { this.socket?.close(4000, "Transcription setup timeout"); finish(new Error("Gemini Transcribe ne confirme pas l'initialisation.")); }, 20000);
+      const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token.name!);
+      const socket = new WebSocket(url); this.socket = socket;
+      socket.onopen = () => { const setup = { setup: { model: "models/gemini-3.5-transcribe-live", generationConfig: { responseModalities: ["TEXT"] }, inputAudioTranscription: { languageCodes: ["fr-FR"] }, realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_LOW", endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", prefixPaddingMs: 180, silenceDurationMs: 600 } } } }; try { socket.send(JSON.stringify(setup)); } catch { finish(new Error("Impossible d'envoyer la configuration à Gemini Transcribe.")); } };
+      socket.onmessage = async (event: MessageEvent) => { try { let raw = ""; if (typeof event.data === "string") raw = event.data; else if (event.data instanceof Blob) raw = await event.data.text(); else if (event.data instanceof ArrayBuffer) raw = new TextDecoder().decode(event.data); else throw new Error("Format de réponse de transcription non pris en charge.");
+        const message = JSON.parse(raw) as { setupComplete?: unknown; error?: { message?: string }; serverContent?: { inputTranscription?: { text?: string }; interimInputTranscription?: { text?: string } } };
+        if (message.error?.message) { const error = new Error("Gemini Transcribe : " + message.error.message); this.callbacks.onError?.(error.message); finish(error); return; }
+        if (message.setupComplete) { void this.startMicrophone().then(() => finish()).catch((error: unknown) => { const detail = error instanceof Error ? error.message : "Accès au microphone impossible."; this.disconnect(); finish(new Error(detail)); }); return; }
+        const content = message.serverContent; if (content?.interimInputTranscription?.text) this.callbacks.onTranscript?.(content.interimInputTranscription.text, false); if (content?.inputTranscription?.text) this.callbacks.onTranscript?.(content.inputTranscription.text, true);
+      } catch (error) { const detail = error instanceof Error ? error.message : "réponse illisible"; this.callbacks.onError?.("Transcription Gemini illisible : " + detail); } };
+      socket.onerror = () => finish(new Error("Connexion à Gemini Transcribe impossible. Vérifie le réseau et la clé API."));
+      socket.onclose = (event) => { if (!this.stopped && !settled) finish(new Error("Gemini Transcribe a fermé la connexion avant l'initialisation (code " + event.code + ").")); };
+    });
+  }
+  private async startMicrophone(): Promise<void> {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Ce navigateur ne permet pas l'accès au microphone.");
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    this.context = new AudioContext(); await this.context.resume(); this.source = this.context.createMediaStreamSource(this.stream); this.processor = this.context.createScriptProcessor(4096, 1, 1);
+    this.processor.onaudioprocess = (event) => { if (this.stopped || this.socket?.readyState !== WebSocket.OPEN) return; const pcm = resample(event.inputBuffer.getChannelData(0), this.context?.sampleRate ?? 48000); this.socket?.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(new Uint8Array(pcm.buffer)), mimeType: "audio/pcm;rate=16000" } } })); };
+    this.muteGain = this.context.createGain(); this.muteGain.gain.value = 0; this.source.connect(this.processor); this.processor.connect(this.muteGain); this.muteGain.connect(this.context.destination);
+  }
+  disconnect(): void { this.stopped = true; this.processor?.disconnect(); this.source?.disconnect(); this.stream?.getTracks().forEach((track) => track.stop()); this.socket?.close(1000, "Dictation stopped"); void this.context?.close(); this.processor = null; this.source = null; this.stream = null; this.context = null; this.socket = null; }
 }
