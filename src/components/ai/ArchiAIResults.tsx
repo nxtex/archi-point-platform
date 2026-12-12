@@ -103,7 +103,8 @@ function ChartPanel({spec,data,series}:{spec:RichSpec;data:Point[];series:Array<
   const max=numeric[0]?.values.length?Math.max(...numeric[0].values):0;
   const formatter=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1});
   const toggle=(key:string)=>setHidden(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);
-  const isPie=mode==="pie";\n  const hasVisibleSeries=activeSeries.length>0;
+  const isPie=mode==="pie";
+  const hasVisibleSeries=activeSeries.length>0;
   return <section className="archi-chart-shell">
     <div className="archi-chart-topline"><div><span className="archi-chart-kicker">ANALYSE DES DONNÉES</span><strong>{spec.title??"Visualisation"}</strong><small>{data.length} points · {series.length} série(s)</small></div><div className="archi-chart-switch" role="group" aria-label="Type de graphique">
       {(["bar","line","area","pie"] as const).map(m=><button key={m} type="button" aria-label={{bar:"Afficher en histogramme",line:"Afficher en courbe",area:"Afficher en aire",pie:"Afficher en répartition"}[m]} aria-pressed={mode===m} onClick={()=>setMode(m)} title={{bar:"Histogramme",line:"Courbe",area:"Aire",pie:"Répartition"}[m]}>{m==="bar"?"▥":m==="line"?"⌁":m==="area"?"◢":"◉"}</button>)}
