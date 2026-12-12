@@ -1112,3 +1112,166 @@
     animation: none !important;
   }
 }
+
+
+/* Cohesive Orb workspace: result surface and live dock share one frame. */
+.ai-root[data-live-answer] .ai-rich-results,
+.ai-root[data-phase="answered"][data-rich] .ai-rich-results {
+  top: max(20px, env(safe-area-inset-top)) !important;
+  right: auto !important;
+  bottom: calc(112px + env(safe-area-inset-bottom)) !important;
+  left: 50% !important;
+  width: min(1180px, calc(100vw - 48px)) !important;
+  max-height: none !important;
+  height: auto !important;
+  transform: translateX(-50%) !important;
+  border-radius: 22px;
+  padding: clamp(20px, 2.2vw, 30px);
+  background: linear-gradient(155deg, rgba(17,20,26,.985), rgba(9,12,17,.99));
+  border-color: rgba(130,155,190,.2);
+  box-shadow: 0 24px 90px rgba(0,0,0,.52), inset 0 1px rgba(255,255,255,.055);
+}
+.ai-root[data-live-answer] .ai-mover,
+.ai-root[data-phase="answered"][data-rich] .ai-mover {
+  visibility: visible !important;
+  pointer-events: auto !important;
+  top: auto !important;
+  bottom: calc(34px + env(safe-area-inset-bottom)) !important;
+  left: 50% !important;
+  width: 1px;
+  height: 1px;
+  transform: translate3d(0,0,0) !important;
+}
+.ai-root[data-live-answer] .ai-actor,
+.ai-root[data-phase="answered"][data-rich] .ai-actor {
+  --w: min(900px, calc(100vw - 48px)) !important;
+  --h: 72px !important;
+  left: 0;
+  top: 0;
+  transform: translate(-50%,-50%) !important;
+  border-radius: 20px !important;
+}
+.ai-root[data-live-answer] .ai-input,
+.ai-root[data-phase="answered"][data-rich] .ai-input {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0,1fr) 40px 40px 40px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.ai-root[data-live-answer] .ai-orb-wordmark,
+.ai-root[data-phase="answered"][data-rich] .ai-orb-wordmark {
+  margin: 0;
+  padding-right: 14px;
+  border-right: 1px solid rgba(220,230,245,.13);
+  font-size: 13px;
+}
+.ai-root[data-live-answer] .ai-field,
+.ai-root[data-phase="answered"][data-rich] .ai-field {
+  height: 44px;
+  min-width: 0;
+  font-size: 14px;
+}
+.ai-root[data-live-answer] .ai-voice,
+.ai-root[data-live-answer] .ai-handsfree,
+.ai-root[data-live-answer] .ai-send,
+.ai-root[data-phase="answered"][data-rich] .ai-voice,
+.ai-root[data-phase="answered"][data-rich] .ai-handsfree,
+.ai-root[data-phase="answered"][data-rich] .ai-send {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+}
+.ai-root[data-live-answer] .ai-live-status,
+.ai-root[data-phase="answered"][data-rich] .ai-live-status {
+  position: static !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  max-width: 112px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  white-space: nowrap;
+  font-size: 11px;
+  transform: none !important;
+  box-shadow: none;
+}
+.ai-root[data-live-answer] .ai-live-status::before,
+.ai-root[data-phase="answered"][data-rich] .ai-live-status::before {
+  flex: 0 0 6px;
+}
+.ai-root[data-live-answer] .ai-surface,
+.ai-root[data-phase="answered"][data-rich] .ai-surface {
+  border-radius: 20px;
+  border-color: rgba(130,155,190,.2);
+  background: linear-gradient(180deg, rgba(23,29,39,.99), rgba(12,17,25,.99));
+}
+.ai-root[data-live-answer] .ai-ring,
+.ai-root[data-phase="answered"][data-rich] .ai-ring {
+  inset: -1px;
+  border-radius: 21px;
+  border-color: rgba(120,165,220,.14);
+}
+.ai-root[data-live-answer] .ai-aurora,
+.ai-root[data-live-answer] .ai-underglow,
+.ai-root[data-live-answer] .ai-halo-core,
+.ai-root[data-phase="answered"][data-rich] .ai-aurora,
+.ai-root[data-phase="answered"][data-rich] .ai-underglow,
+.ai-root[data-phase="answered"][data-rich] .ai-halo-core {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .ai-root[data-live-answer] .ai-rich-results,
+  .ai-root[data-phase="answered"][data-rich] .ai-rich-results {
+    top: max(12px, env(safe-area-inset-top)) !important;
+    bottom: calc(94px + env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 20px) !important;
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .ai-root[data-live-answer] .ai-mover,
+  .ai-root[data-phase="answered"][data-rich] .ai-mover {
+    bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+  }
+  .ai-root[data-live-answer] .ai-actor,
+  .ai-root[data-phase="answered"][data-rich] .ai-actor {
+    --w: calc(100vw - 20px) !important;
+    --h: 64px !important;
+  }
+  .ai-root[data-live-answer] .ai-input,
+  .ai-root[data-phase="answered"][data-rich] .ai-input {
+    grid-template-columns: 24px minmax(0,1fr) 34px 34px 34px auto;
+    gap: 7px;
+    padding: 0 10px;
+  }
+  .ai-root[data-live-answer] .ai-orb-wordmark,
+  .ai-root[data-phase="answered"][data-rich] .ai-orb-wordmark {
+    display: none;
+  }
+  .ai-root[data-live-answer] .ai-globe-mark,
+  .ai-root[data-phase="answered"][data-rich] .ai-globe-mark {
+    width: 23px;
+    height: 23px;
+  }
+  .ai-root[data-live-answer] .ai-voice,
+  .ai-root[data-live-answer] .ai-handsfree,
+  .ai-root[data-live-answer] .ai-send,
+  .ai-root[data-phase="answered"][data-rich] .ai-voice,
+  .ai-root[data-phase="answered"][data-rich] .ai-handsfree,
+  .ai-root[data-phase="answered"][data-rich] .ai-send {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .ai-root[data-live-answer] .ai-live-status,
+  .ai-root[data-phase="answered"][data-rich] .ai-live-status {
+    min-width: 0;
+    max-width: 76px;
+    padding: 7px 8px;
+    font-size: 10px;
+  }
+}
