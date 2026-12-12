@@ -33,30 +33,28 @@ export class GeminiLiveSession {
         "x-goog-api-key": apiKey.trim(),
       },
       body: JSON.stringify({
-        authToken: {
-          uses: 1,
-          expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
-          newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-          liveConnectConstraints: {
-            model: MODEL,
-            config: {
+        uses: 1,
+        expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+        bidiGenerateContentSetup: {
+          model: MODEL,
+          generationConfig: {
             responseModalities: ["AUDIO"],
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
-            realtimeInputConfig: {
-              automaticActivityDetection: {
-                startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
-                endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-                prefixPaddingMs: 180,
-                silenceDurationMs: 650,
-              },
-            },
-              systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+          },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+              endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+              prefixPaddingMs: 180,
+              silenceDurationMs: 650,
             },
           },
+          systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
         },
-      }),
+      })
     }).catch(() => {
       throw new Error("Impossible de joindre Google pour créer le jeton Gemini Live. Vérifie ta connexion Internet.");
     });
