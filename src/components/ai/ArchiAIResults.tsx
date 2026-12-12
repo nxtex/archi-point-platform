@@ -102,7 +102,7 @@ function VisualizationView({ spec }: { spec: RichSpec }) {
       </ResponsiveContainer></div>}
     {(spec.type==="flow"||spec.type==="timeline"||spec.type==="org")&&<div className={"archi-flow archi-flow-"+spec.type}>{(spec.steps??[]).map((step,i)=><article key={i}><span className="archi-flow-index">{i+1}</span><div><strong>{step.title}</strong>{step.detail&&<p>{step.detail}</p>}{step.status&&<small>{step.status}</small>}</div></article>)}</div>}
     {spec.type==="gauge"&&<div className="archi-gauge"><div className="archi-gauge-track"><div className="archi-gauge-value" style={{width:Math.max(0,Math.min(100,(Number((spec as any).value)||0)/Math.max(1,Number((spec as any).max)||100)*100))+"%"}}/></div><strong>{String((spec as any).value??"—")} / {String((spec as any).max??100)}{String((spec as any).unit??"")}</strong><p>{String((spec as any).label??"Avancement")}</p></div>}
-    {spec.type==="table"&&data.length>0&&<div className="archi-table-wrap"><table><thead><tr>{(spec.columns??Object.keys(data[0])).map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}>{(spec.columns??Object.keys(data[0])).map(k=><td key={k}>{String(row[k]??"—")}</td>)}</tr>)}</tbody></table></div>}
+    {spec.type==="table"&&data.length>0&&<div className="archi-table-wrap"><table><thead><tr>{(spec.columns??Object.keys(data[0])).map((c:any)=>typeof c==="string"?c:c.label).map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}>{(spec.columns??Object.keys(data[0])).map((c:any)=>typeof c==="string"?c:c.key).map(k=><td key={k}>{String(row[k]??"—")}</td>)}</tr>)}</tbody></table></div>}
   </section>;
 }
 export default function ArchiAIResults({ text }: { text: string }) {
