@@ -1195,9 +1195,20 @@ export default function ArchiAI(props: ArchiAIProps) {
 
   const onFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const text = value.trim();
+    if (handsFreeRef.current && liveSessionRef.current) {
+      if (!text) { shake(); return; }
+      lastTextRef.current = text;
+      activeQuestionRef.current = text;
+      liveOutputRef.current = "";
+      savedAnswerRef.current = "";
+      setAnswer("");
+      liveSessionRef.current.sendText(text);
+      setValue("");
+      return;
+    }
     const rt = rtRef.current;
     if (!rt || rt.busy() || phaseRef.current !== "idle") return;
-    const text = value.trim();
     if (!text) { shake(); return; }
     lastTextRef.current = text;
     activeQuestionRef.current = text;
