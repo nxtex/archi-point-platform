@@ -1174,8 +1174,14 @@ export default function ArchiAI(props: ArchiAIProps) {
         setLiveSpeechText(liveOutputRef.current);
       },
       onTurnComplete: () => {
+        // Ignore Gemini's unsolicited acknowledgement turn; only the application-grounded answer is a result.
+        if (!liveVerifiedAnswerRef.current) {
+          liveOutputRef.current = "";
+          setLiveSpeechText("");
+          return;
+        }
         if (!liveOutputRef.current.trim()) return;
-        const finalAnswer = liveVerifiedAnswerRef.current || liveOutputRef.current.trim();
+        const finalAnswer = liveVerifiedAnswerRef.current;
         setAnswer(finalAnswer);
         setTurns((existing) => [...existing, { id: ++turnIdRef.current, question: activeQuestionRef.current || lastTextRef.current, answer: finalAnswer }]);
         savedAnswerRef.current = finalAnswer;
