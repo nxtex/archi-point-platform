@@ -1293,7 +1293,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   };
 
   const ready = value.trim().length > 0;
-  const visibleAnswerText = (handsFree && liveSpeechText ? liveSpeechText : answer.split("\\n\\n<!--ARCHI_VIZ:")[0]).trim();
+  const visibleAnswerText = (handsFree && liveSpeechText ? liveSpeechText : answer.split("\n\n<!--ARCHI_VIZ:")[0]).trim();
+  const words = visibleAnswerText.split(/\s+/).filter(Boolean);
   const words = visibleAnswerText.split(/\\s+/).filter(Boolean);
   const richAnswer = props.renderAnswer?.(answer, lastTextRef.current, onStructuredSubmit);
   const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
