@@ -33,7 +33,7 @@ type RichSpec = Omit<Visualization, "columns"> & {
   totalLabel?: string;
 };
 const safeText = (v: unknown) => v == null ? "" : String(v);
-function SmartForm({spec}:{spec:RichSpec}) {
+function SmartForm({spec,onSubmit}:{spec:RichSpec;onSubmit?:(payload:string)=>void}) {
   const [values,setValues]=React.useState<Record<string,unknown>>(()=>Object.fromEntries((spec.fields??[]).map(f=>[f.name,f.value??(f.type==="checkbox"?false:f.type==="checklist"?[]:"")])));
   const [status,setStatus]=React.useState("");
   const fields=spec.fields??[];
@@ -54,7 +54,7 @@ function SmartForm({spec}:{spec:RichSpec}) {
       </label>;
     })}</div>
     {spec.preview&&<div className="archi-form-preview"><small>{spec.preview.label??"APERÇU"}</small><strong>{safeText(values[titleField??""])||"Informations à compléter"}</strong><p>{(spec.preview.meta??[]).map(k=>safeText(values[k])).filter(Boolean).join(" · ")}</p></div>}
-    <button type="button" className="archi-form-submit" onClick={()=>{const missing=fields.filter(f=>f.required&&(values[f.name]==null||values[f.name]===""||(Array.isArray(values[f.name])&&!values[f.name].length)||(f.type==="checkbox"&&!values[f.name])));setStatus(missing.length?"Merci de compléter : "+missing.map(f=>f.label).join(", "):"Formulaire prêt. Vérifie les informations puis demande à Archi IA de préparer l’action. Aucune donnée n’a été enregistrée.");}}>{spec.submitLabel??"Préparer la demande"}</button>
+    <button type="button" className="archi-form-submit" onClick={()=>{const missing=fields.filter(f=>f.required&&(values[f.name]==null||values[f.name]===""||(Array.isArray(values[f.name])&&!values[f.name].length)||(f.type==="checkbox"&&!values[f.name])));if(missing.length){setStatus("Merci de compléter : "+missing.map(f=>f.label).join(", "));return;}setStatus("Transmission à Archi IA…");onSubmit?.("FORMULAIRE ARCHI IA — "+(spec.title??"Demande")+"\nValeurs renseignées : "+JSON.stringify(values)+"\nConsigne : poursuis le workflow, conserve les valeurs et prépare la prochaine étape ou l’action si toutes les informations sont disponibles.");}}>{spec.submitLabel??"Préparer la demande"}</button>
     {spec.note&&<small className="archi-form-note">{spec.note}</small>}{status&&<p className="archi-form-status" role="status">{status}</p>}
   </section>;
 }
@@ -129,10 +129,10 @@ function ChartPanel({spec,data,series}:{spec:RichSpec;data:Point[];series:Array<
     <details className="archi-chart-data"><summary>Explorer les données ({data.length})</summary><div className="archi-table-wrap"><table><thead><tr><th>{spec.xKey??"Catégorie"}</th>{series.map(s=><th key={s.key}>{s.label??s.key}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}><td>{safeText(row[spec.xKey??"name"])||"—"}</td>{series.map(s=><td key={s.key}>{row[s.key]==null||row[s.key]===""?"—":safeText(row[s.key])}</td>)}</tr>)}</tbody></table></div></details><div className="archi-chart-foot"><span><i/> Données du contexte ArchiPoint</span><span>Vue interactive</span></div>
   </section>;
 }
-function VisualizationView({ spec }: { spec: RichSpec }) {
+function VisualizationView({ spec,onSubmit }: { spec: RichSpec;onSubmit?:(payload:string)=>void }) {
   const data=Array.isArray(spec.data)?spec.data:[];
   const series=spec.series?.length?spec.series:[{key:spec.valueKey??"value",label:spec.valueKey??"Valeur"}];
-  if (spec.type === "form") return <SmartForm spec={spec}/>;
+  if (spec.type === "form") return <SmartForm spec={spec} onSubmit={onSubmit}/>;
   if (spec.type === "kpi" || spec.type === "metrics") return <KpiCards spec={spec}/>;
   if (spec.type === "projects") return <ProjectCards spec={spec}/>;
   if (spec.type === "interactiveTable") return <InteractiveTable spec={spec}/>;
@@ -144,11 +144,11 @@ function VisualizationView({ spec }: { spec: RichSpec }) {
     {spec.type==="table"&&data.length>0&&<div className="archi-table-wrap"><table><thead><tr>{(spec.columns??Object.keys(data[0])).map((c:any)=>typeof c==="string"?c:c.label).map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i}>{(spec.columns??Object.keys(data[0])).map((c:any)=>typeof c==="string"?c:c.key).map(k=><td key={k}>{String(row[k]??"—")}</td>)}</tr>)}</tbody></table></div>}
   </section>;
 }
-export default function ArchiAIResults({ text }: { text: string }) {
+export default function ArchiAIResults({ text,onSubmit }: { text: string;onSubmit?:(payload:string)=>void }) {
   const marker="\n\n<!--ARCHI_VIZ:";
   const at=text.indexOf(marker);
   const answer=at>=0?text.slice(0,at).trim():text;
   let visualization: RichSpec|undefined;
   if(at>=0){try{visualization=JSON.parse(text.slice(at+marker.length).replace(/-->\s*$/,"")) as RichSpec;}catch{visualization=undefined;}}
-  return <div className="archi-ai-results"><MarkdownContent text={answer}/>{visualization&&<VisualizationView spec={visualization}/>}</div>;
+  return <div className="archi-ai-results"><MarkdownContent text={answer}/>{visualization&&<VisualizationView spec={visualization} onSubmit={onSubmit}/>}</div>;
 }
