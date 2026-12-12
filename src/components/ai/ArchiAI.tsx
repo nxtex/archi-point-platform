@@ -1091,6 +1091,7 @@ export default function ArchiAI(props: ArchiAIProps) {
         setVoiceError(message);
         setIsListening(false);
         voiceRequestRef.current = false;
+        session.disconnect();
         if (transcriptionRef.current === session) transcriptionRef.current = null;
       },
     });
