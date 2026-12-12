@@ -754,3 +754,22 @@
 @keyframes archi-progress-shimmer{0%,65%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
 @media(max-width:640px){.archi-chart-shell{padding:14px;border-radius:17px}.archi-chart-canvas{height:250px}.archi-chart-summary{gap:6px}.archi-chart-summary article{padding:9px}.archi-chart-summary small{font-size:8px}.archi-chart-summary strong{font-size:15px}.archi-chart-switch button{width:28px;height:28px}.archi-chart-foot{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.archi-chart-shell,.archi-chart-shell:before,.archi-project-progress span:after{animation:none!important}.archi-rich-card,.archi-kpi-grid article,.archi-project-grid article{transition:none!important}}
+
+
+/* ───────────── Archi IA · conversation workspace ───────────── */
+.ai-root .ai-rich-results.ai-conversation{display:flex;flex-direction:column;gap:18px;width:min(1040px,calc(100vw - 32px));max-height:calc(100dvh - 158px);top:22px;bottom:104px;left:50%;padding:clamp(14px,2.4vw,24px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(224,68,68,.35) transparent;transform:translateX(-50%);border:1px solid rgba(255,255,255,.11);border-radius:24px;background:linear-gradient(155deg,rgba(19,21,25,.97),rgba(9,11,14,.985));box-shadow:0 26px 90px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.055);backdrop-filter:blur(24px)}
+.ai-conversation-turn{position:relative;padding:0 0 20px;border-bottom:1px solid rgba(255,255,255,.075);animation:archi-turn-in .42s cubic-bezier(.2,.8,.2,1) both}
+.ai-conversation-turn:last-child{padding-bottom:0;border-bottom:0}
+.ai-conversation-question{display:flex;align-items:flex-start;gap:12px;margin-bottom:13px}
+.ai-conversation-question>span{display:grid;flex:0 0 30px;width:30px;height:30px;place-items:center;border:1px solid rgba(224,68,68,.26);border-radius:10px;color:#F07878;background:rgba(224,68,68,.09);font-size:9px;font-weight:850;letter-spacing:.04em}
+.ai-conversation-question p{margin:3px 0 0;color:#F5F6F8;font-size:clamp(14px,1.7vw,17px);font-weight:690;line-height:1.45;letter-spacing:-.018em;white-space:pre-wrap}
+.ai-conversation-answer{min-width:0;padding-left:42px}
+.ai-conversation-answer .archi-ai-results{font-size:13px}
+.ai-conversation-answer .archi-markdown h2:first-child,.ai-conversation-answer .archi-markdown h3:first-child{margin-top:0}
+.ai-conversation-answer .archi-chart-shell{margin:14px 0}
+.ai-conversation-answer .archi-rich-card{margin:14px 0}
+.ai-conversation-answer .archi-viz{margin:14px 0}
+.ai-root[data-phase=answered] .ai-rich-results.ai-conversation{scroll-behavior:smooth}
+@keyframes archi-turn-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.ai-root .ai-rich-results.ai-conversation{top:max(56px,env(safe-area-inset-top));bottom:calc(82px + env(safe-area-inset-bottom));width:calc(100vw - 14px);max-height:none;padding:13px;border-radius:18px}.ai-conversation-turn{padding-bottom:15px}.ai-conversation-question{gap:9px}.ai-conversation-answer{padding-left:0}.ai-conversation-question p{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.ai-conversation-turn{animation:none}}
