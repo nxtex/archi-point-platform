@@ -50,7 +50,8 @@ export class GeminiLiveSession {
       if (tokenResponse.status === 404) {
         throw new Error(`Service de jetons Gemini introuvable (HTTP 404). Vérifie l'activation de l'API Gemini.${detail ? ` Détail : ${detail}` : ""}`);
       }
-      const diagnostic = tokenPayload.error?.status ? ` [${tokenPayload.error.status}]` : "";\n      throw new Error((detail ?? `Création du jeton Gemini Live impossible (HTTP ${tokenResponse.status || "inconnu"}).`) + diagnostic);
+      const diagnostic = tokenPayload.error?.status ? ` [${tokenPayload.error.status}]` : "";
+      throw new Error((detail ?? `Création du jeton Gemini Live impossible (HTTP ${tokenResponse.status || "inconnu"}).`) + diagnostic);
     }
 
     await new Promise<void>((resolve, reject) => {
