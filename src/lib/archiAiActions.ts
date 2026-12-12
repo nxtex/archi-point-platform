@@ -134,7 +134,7 @@ function buildGroundedPortfolioAnswer(prompt: string, snapshot: Awaited<ReturnTy
       rows,
       pageSize: 8
     };
-    return answer + "\\n\\n<!--ARCHI_VIZ:" + JSON.stringify(visualization) + "-->";
+    return answer + "\n\n<!--ARCHI_VIZ:" + JSON.stringify(visualization) + "-->";
   }
   return answer;
 }
