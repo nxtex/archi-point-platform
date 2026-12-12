@@ -80,9 +80,7 @@ function InlineText({ value }: { value: string }) {
   return <>{chunks.map((part, i) => part.startsWith("**") ? <strong key={i}>{part.slice(2,-2)}</strong> : part.startsWith("*") ? <em key={i}>{part.slice(1,-1)}</em> : part.startsWith("`") ? <code key={i}>{part.slice(1,-1)}</code> : part)}</>;
 }
 function MarkdownContent({ text }: { text: string }) {
-  const blocks = text.replace(/\r/g,"").split(/
-\s*
-/);
+  const blocks = text.replace(/\r/g,"").split(/\n\s*\n/);
   return <div className="archi-markdown">{blocks.map((block,i) => {
     const lines=block.split("\n");
     if (/^#{1,3} /.test(lines[0])) { const level=lines[0].match(/^#+/)?.[0].length ?? 2; const Tag= level===1?"h2":level===2?"h3":"h4"; return <Tag key={i}><InlineText value={lines[0].replace(/^#{1,3} /,"")}/></Tag>; }
