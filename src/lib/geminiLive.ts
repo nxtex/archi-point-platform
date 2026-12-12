@@ -18,6 +18,8 @@ export class GeminiLiveSession {
   private playing = new Set<AudioBufferSourceNode>();
   private playhead = 0;
   private stopped = false;
+  private allowOutputAudio = false;
+  private pendingInputTranscript = "";
   constructor(private callbacks: Callbacks = {}) {}
   async connect(apiKey: string): Promise<void> {
     if (!apiKey.trim()) throw new Error("Ajoute ta clé Gemini dans Paramètres → API & IA.");
@@ -138,12 +140,16 @@ export class GeminiLiveSession {
           const content = message.serverContent;
           if (!content) return;
           if (content.interrupted) this.stopPlayback();
-          if (content.inputTranscription?.text) this.callbacks.onInputTranscript?.(content.inputTranscription.text);
-          if (content.outputTranscription?.text) this.callbacks.onOutputTranscript?.(content.outputTranscription.text);
+          if (content.inputTranscription?.text) {
+            this.pendingInputTranscript += content.inputTranscription.text;
+            this.allowOutputAudio = false;
+            this.stopPlayback();
+          }
+          if (this.allowOutputAudio && content.outputTranscription?.text) this.callbacks.onOutputTranscript?.(content.outputTranscription.text);
           const parts = content.modelTurn?.parts ?? [];
           let hasAudio = false;
           for (const part of parts) {
-            if (!part.inlineData?.data) continue;
+            if (!this.allowOutputAudio || !part.inlineData?.data) continue;
             try {
               this.playAudio(part.inlineData.data);
               hasAudio = true;
@@ -155,7 +161,15 @@ export class GeminiLiveSession {
           if (hasAudio) this.callbacks.onStatus?.("speaking");
           if (content.turnComplete) {
             this.callbacks.onStatus?.("listening");
-            this.callbacks.onTurnComplete?.();
+            const userTranscript = this.pendingInputTranscript.trim();
+            if (userTranscript) {
+              this.pendingInputTranscript = "";
+              this.allowOutputAudio = false;
+              this.callbacks.onInputTranscript?.(userTranscript);
+            } else if (this.allowOutputAudio) {
+              this.allowOutputAudio = false;
+              this.callbacks.onTurnComplete?.();
+            }
           }
         } catch (error) {
           const detail = error instanceof Error ? error.message : "erreur inconnue";
@@ -180,6 +194,7 @@ export class GeminiLiveSession {
   sendText(text: string): void {
     const clean = text.trim();
     if (!clean || this.socket?.readyState !== WebSocket.OPEN) return;
+    if (clean.includes("[REPONSE_APPLICATION]")) this.allowOutputAudio = true;
     this.socket.send(JSON.stringify({ realtimeInput: { text: clean } }));
   }
 
