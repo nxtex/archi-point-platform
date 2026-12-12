@@ -64,10 +64,57 @@ const SYSTEM_PROMPT = [
   "Pour les lectures, réponds seulement depuis les données réelles du contexte, y compris employés et pointages. Pour update, utilise un ID exact présent dans le contexte. Ne propose aucune suppression. Réponds de manière complète et structurée, sans limite arbitraire de brièveté : contexte, chiffres disponibles, analyse, points d’attention, prochaines étapes. Quand cela apporte une vraie valeur, fournis visualization avec type bar|line|area|pie|donut|gauge|metrics|flow|timeline|table|org|form|kpi|projects|interactiveTable, title, description et les champs adaptés. Pour form : fields [{name,type,label,required,placeholder,hint,value,suggested,options:[{value,label,tone}]}], submitLabel, note, preview. Pour kpi : cards [{label,value,detail,tone}]. Pour projects : projects [{name,code,status,progress,manager,location,dueAt,budget,spent,description}]. Pour interactiveTable : rows, columns [{key,label,type}], pageSize. Pour les graphiques : data, xKey, series, valueKey. N’invente jamais de valeurs : toutes les visualisations doivent refléter exclusivement les données réelles du contexte. Les listes, options, projets, responsables et indicateurs doivent provenir du snapshot. Ne remplis pas un formulaire avec des identifiants fictifs. Un formulaire exprime une intention seulement : il ne déclenche jamais une écriture Firestore depuis le composant. Utilise projects pour comparer des projets/chantiers, kpi pour une synthèse chiffrée, interactiveTable pour une liste filtrable, form uniquement lorsqu’une saisie est nécessaire, et bar/line/area pour des séries chiffrées. Pour une répartition, utilise pie ou donut. Pour un taux borné, utilise gauge uniquement si la valeur et le maximum sont connus. Privilégie une visualisation claire, avec un nombre raisonnable de séries et des libellés explicites. N’utilise jamais un graphique pour décorer une réponse : chaque valeur doit être traçable aux données du snapshot. Si aucune visualisation n’est utile, mets null."
 ].join("\n");
 
+function buildGroundedPortfolioAnswer(prompt: string, snapshot: Awaited<ReturnType<typeof readSnapshot>>): string | null {
+  const request = prompt.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  const asksSites = /\\b(chantiers?)\\b/.test(request) && /\\b(tous|toutes|ensemble|liste|quels|quelles|restants?|restantes?|actifs?|affiche|montre)\\b/.test(request);
+  const asksTasks = /\\b(taches?)\\b/.test(request) && /\\b(restantes?|restants?|reste|restant|terminer|terminees?|non terminees?|a faire|en cours|toutes|tous|liste|quelles|quels)\\b/.test(request);
+  if (!asksSites && !asksTasks) return null;
+  const lines: string[] = [];
+  if (asksSites) {
+    const sites = [...snapshot.sites].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    lines.push("## Chantiers enregistrés");
+    if (!sites.length) lines.push("Aucun chantier n'est actuellement enregistré dans les données accessibles de cette organisation.");
+    else {
+      lines.push("J'ai trouvé **" + sites.length + " chantier(s)** dans la base de l'organisation :");
+      for (const site of sites) {
+        const status = ({ study: "À l'étude", active: "Actif", paused: "En pause", delivered: "Livré" } as Record<string, string>)[site.status] ?? site.status;
+        const place = [site.city, site.country].filter(Boolean).join(", ");
+        const progress = Number.isFinite(site.progress) ? " · Avancement : " + site.progress + "%" : "";
+        lines.push("- **" + site.name + "**" + (place ? " — " + place : "") + " · " + status + progress);
+      }
+    }
+  }
+  if (asksTasks) {
+    const remaining = snapshot.tasks.filter((task) => task.column !== "done").sort((a, b) => a.title.localeCompare(b.title, "fr"));
+    const projectsById = new Map(snapshot.projects.map((project) => [project.id, project.name]));
+    lines.push("## Tâches restant à terminer");
+    if (!remaining.length) lines.push("Aucune tâche non terminée n'est présente dans les données accessibles.");
+    else {
+      lines.push("**" + remaining.length + " tâche(s)** ne sont pas marquées comme terminées :");
+      const groups = new Map<string, typeof remaining>();
+      for (const task of remaining) {
+        const projectName = task.project || (task.projectId ? projectsById.get(task.projectId) : "") || "Projet non renseigné";
+        groups.set(projectName, [...(groups.get(projectName) ?? []), task]);
+      }
+      for (const [projectName, tasks] of groups) {
+        lines.push("### " + projectName);
+        for (const task of tasks) {
+          const state = ({ todo: "À faire", doing: "En cours", review: "En revue" } as Record<string, string>)[task.column] ?? task.column;
+          const owner = task.assignee ? " · Responsable : " + task.assignee : "";
+          lines.push("- " + task.title + " — " + state + owner);
+        }
+      }
+    }
+    if (asksSites) lines.push("\n**Précision :** les tâches sont liées aux projets dans les données actuelles, pas directement aux chantiers. Je ne les attribue donc pas artificiellement à un chantier.");
+  }
+  return lines.join("\n");
+}
 export async function prepareArchiAI(prompt: string): Promise<{ text: string; plan: Plan | null }> {
   const session = readSession();
   if (!session?.organizationId) throw new Error("Aucune session ArchiPoint active.");
   const snapshot = await readSnapshot();
+  const groundedAnswer = buildGroundedPortfolioAnswer(prompt, snapshot);
+  if (groundedAnswer) return { text: groundedAnswer, plan: null };
   const context = JSON.stringify({
     user: { name: session.name, role: session.role, organizationId: session.organizationId, employeeId: session.employeeId },
     data: snapshot
