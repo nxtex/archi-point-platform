@@ -844,3 +844,37 @@
 @media(prefers-reduced-motion:reduce){
   .ai-root[data-input-focused] .ai-mover{transform:none}
 }
+
+
+/* Orb interaction fix: the WebGL canvas must never sit above the composer */
+.ai-root .ai-orb{pointer-events:none!important;z-index:1}
+.ai-root .ai-input{z-index:12;pointer-events:auto}
+.ai-root .ai-input input,.ai-root .ai-send{position:relative;z-index:13;pointer-events:auto;touch-action:manipulation}
+.ai-root .ai-actor{pointer-events:none}
+.ai-root .ai-input,.ai-root .ai-input *{pointer-events:auto}
+.ai-root .ai-input:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none}
+@media(max-width:640px){
+  .ai-root .ai-orb{pointer-events:none!important}
+  .ai-root .ai-input{z-index:30;isolation:isolate}
+  .ai-root .ai-field{position:relative;z-index:31;pointer-events:auto;touch-action:manipulation}
+  .ai-root .ai-send{z-index:31}
+}
+
+/* Consistent high contrast for generated French content in both app themes */
+.ai-root .ai-rich-results,.ai-root .ai-conversation{color:#F2F3F5;color-scheme:dark}
+.ai-root .archi-ai-results,.ai-root .archi-markdown{color:#F2F3F5!important}
+.ai-root .archi-markdown p,.ai-root .archi-markdown li,.ai-root .archi-markdown blockquote{color:#D8DCE3!important}
+.ai-root .archi-markdown h1,.ai-root .archi-markdown h2,.ai-root .archi-markdown h3,.ai-root .archi-markdown h4,.ai-root .archi-markdown strong{color:#FFFFFF!important}
+.ai-root .archi-markdown a{color:#FF8585!important;text-decoration:underline;text-underline-offset:3px}
+.ai-root .archi-markdown code{color:#FFE0E0!important;background:#292126!important}
+.ai-root .archi-rich-card,.ai-root .archi-viz,.ai-root .archi-chart-shell{color:#F2F3F5!important;background-color:#15171B}
+.ai-root .archi-rich-card h3,.ai-root .archi-rich-card h4,.ai-root .archi-rich-card strong,.ai-root .archi-viz h3{color:#FFFFFF!important}
+.ai-root .archi-rich-card p,.ai-root .archi-rich-card small,.ai-root .archi-rich-card label,.ai-root .archi-viz p{color:#C5CBD4}
+.ai-root .archi-rich-card input:not([type=checkbox]),.ai-root .archi-rich-card textarea,.ai-root .archi-rich-card select,.ai-root .archi-table-search{color:#F5F6F8!important;background:#202329!important;border-color:rgba(255,255,255,.18)!important}
+.ai-root .archi-rich-card input::placeholder,.ai-root .archi-rich-card textarea::placeholder{color:#929BA8!important}
+.ai-root .archi-table-wrap th{color:#F2A0A0!important;background:#202329}
+.ai-root .archi-table-wrap td{color:#E0E4EA!important}
+.ai-root .archi-project-grid article,.ai-root .archi-kpi-grid article,.ai-root .archi-form-preview{color:#F2F3F5!important;background:#1B1E23!important}
+.ai-root .archi-project-grid article small,.ai-root .archi-project-grid article footer,.ai-root .archi-kpi-grid article small,.ai-root .archi-kpi-grid article span{color:#B8C0CC!important}
+.ai-root .ai-conversation-question p{color:#FFFFFF!important}
+.ai-root .ai-conversation-answer{color:#E4E7EC!important}
