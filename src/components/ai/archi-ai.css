@@ -822,3 +822,12 @@
 .ai-root .archi-form-status{color:#F3B1B1;background:rgba(224,68,68,.1)}
 .ai-root .archi-form-preview{border-color:rgba(224,68,68,.3);background:rgba(224,68,68,.07)}
 @media(max-width:640px){.ai-root .archi-form-card{padding:15px}.ai-root .archi-form-submit{width:100%}.ai-root .archi-form-grid{grid-template-columns:1fr}}
+
+
+/* Prevent iOS Safari from auto-zooming when the Orb composer receives focus. */
+@media (max-width: 640px) {
+  .ai-root .ai-field {
+    font-size: 16px !important;
+    line-height: 1.35;
+  }
+}
