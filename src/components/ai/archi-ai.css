@@ -392,6 +392,7 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(224, 68, 68, .5) transparent;
 }
+.ai-root[data-live-answer] .ai-rich-results { opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1); }
 .ai-root[data-phase="answered"][data-rich] .ai-rich-results {
   opacity: 1;
   pointer-events: auto;
