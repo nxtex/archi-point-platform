@@ -1,6 +1,6 @@
 export type GeminiLiveStatus = "connecting" | "listening" | "speaking" | "closed";
 type Callbacks = { onStatus?: (status: GeminiLiveStatus) => void; onInputTranscript?: (text: string) => void; onOutputTranscript?: (text: string) => void; onTurnComplete?: () => void; onError?: (message: string) => void };
-type TokenResponse = { name?: string; error?: { message?: string } };
+type TokenResponse = { name?: string; error?: { message?: string; status?: string; details?: unknown[] } };
 type LiveMessage = { setupComplete?: unknown; serverContent?: { inputTranscription?: { text?: string }; outputTranscription?: { text?: string }; modelTurn?: { parts?: Array<{ inlineData?: { data?: string } }> }; interrupted?: boolean; turnComplete?: boolean }; error?: { message?: string } };
 const MODEL = "models/gemini-3.8-live";
 const INSTRUCTIONS = "Tu es Archi IA, le copilote intelligent d'ArchiPoint. Tu échanges oralement en français naturel, avec une voix chaleureuse, concise et professionnelle. Tu aides à comprendre l'activité, analyser les données fournies et guider l'utilisateur dans l'application. Ne prétends jamais avoir consulté des données ou effectué une action si cela n'a pas été fait. Pour toute action qui modifie des données métier, demande une confirmation explicite avant exécution. Réponds de façon conversationnelle et laisse l'utilisateur t'interrompre.";
@@ -36,24 +36,6 @@ export class GeminiLiveSession {
         uses: 1,
         expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
         newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
-        bidiGenerateContentSetup: {
-          model: MODEL,
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
-          },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          realtimeInputConfig: {
-            automaticActivityDetection: {
-              startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
-              endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-              prefixPaddingMs: 180,
-              silenceDurationMs: 650,
-            },
-          },
-          systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
-        },
       })
     }).catch(() => {
       throw new Error("Impossible de joindre Google pour créer le jeton Gemini Live. Vérifie ta connexion Internet.");
@@ -61,14 +43,14 @@ export class GeminiLiveSession {
 
     const tokenPayload = await tokenResponse.json().catch(() => ({})) as TokenResponse;
     if (!tokenResponse.ok || !tokenPayload.name) {
-      const detail = tokenPayload.error?.message;
+      const detail = tokenPayload.error?.message ?? (tokenPayload as { message?: string }).message;
       if (tokenResponse.status === 401 || tokenResponse.status === 403) {
         throw new Error(`Clé Gemini refusée (HTTP ${tokenResponse.status}). Vérifie la clé dans Google AI Studio et l'accès à Gemini Live.${detail ? ` Détail : ${detail}` : ""}`);
       }
       if (tokenResponse.status === 404) {
         throw new Error(`Service de jetons Gemini introuvable (HTTP 404). Vérifie l'activation de l'API Gemini.${detail ? ` Détail : ${detail}` : ""}`);
       }
-      throw new Error(detail ?? `Création du jeton Gemini Live impossible (HTTP ${tokenResponse.status || "inconnu"}).`);
+      const diagnostic = tokenPayload.error?.status ? ` [${tokenPayload.error.status}]` : "";\n      throw new Error((detail ?? `Création du jeton Gemini Live impossible (HTTP ${tokenResponse.status || "inconnu"}).`) + diagnostic);
     }
 
     await new Promise<void>((resolve, reject) => {
