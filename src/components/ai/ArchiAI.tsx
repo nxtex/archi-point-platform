@@ -906,7 +906,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     speakAnswer(answer);
   }, [phase, answer]);
   useEffect(() => {
-    if (phase !== "answered" || !answer.trim() || savedAnswerRef.current === answer) return;
+    if (handsFreeRef.current || phase !== "answered" || !answer.trim() || savedAnswerRef.current === answer) return;
     savedAnswerRef.current = answer;
     const question = activeQuestionRef.current || lastTextRef.current;
     setTurns((existing) => [...existing, { id: ++turnIdRef.current, question, answer }]);
@@ -1171,7 +1171,10 @@ export default function ArchiAI(props: ArchiAIProps) {
       },
       onTurnComplete: () => {
         if (!liveOutputRef.current.trim()) return;
-        setAnswer(liveOutputRef.current);
+        const finalAnswer = liveOutputRef.current.trim();
+        setAnswer(finalAnswer);
+        setTurns((existing) => [...existing, { id: ++turnIdRef.current, question: activeQuestionRef.current || lastTextRef.current, answer: finalAnswer }]);
+        savedAnswerRef.current = finalAnswer;
         phaseRef.current = "answered";
         setPhaseState("answered");
       },
