@@ -72,16 +72,20 @@ function InteractiveTable({spec}:{spec:RichSpec}) {
   const [page,setPage]=React.useState(0); const size=Math.max(1,Math.min(20,spec.pageSize??6)); const visible=ordered.slice(page*size,(page+1)*size);
   return <section className="archi-rich-card"><header><span className="archi-rich-eyebrow">TABLEAU INTERACTIF</span><h3>{spec.title??"Données"}</h3>{spec.description&&<p>{spec.description}</p>}</header><input className="archi-table-search" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}} placeholder="Rechercher dans le tableau…"/><div className="archi-table-wrap"><table><thead><tr>{columns.map(c=><th key={c.key}><button type="button" onClick={()=>setSort(s=>s?.key===c.key?{key:c.key,dir:s.dir===1?-1:1}:{key:c.key,dir:1})}>{c.label}{sort?.key===c.key?(sort.dir===1?" ↑":" ↓"):" ↕"}</button></th>)}</tr></thead><tbody>{visible.map((r,i)=><tr key={safeText(r.id)||i}>{columns.map(c=><td key={c.key}>{safeText(r[c.key])||"—"}</td>)}</tr>)}</tbody></table>{!visible.length&&<p className="archi-empty">Aucune donnée correspondante.</p>}</div><footer className="archi-table-footer"><span>{ordered.length} ligne(s)</span><div><button type="button" disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))}>Précédent</button><button type="button" disabled={(page+1)*size>=ordered.length} onClick={()=>setPage(p=>p+1)}>Suivant</button></div></footer></section>;
 }
-\nconst COLORS = ["#E04444", "#3158CE", "#D5A84C", "#4C9B78", "#8A75C5", "#6B7280"];
+
+const COLORS = ["#E04444", "#3158CE", "#D5A84C", "#4C9B78", "#8A75C5", "#6B7280"];
 
 function InlineText({ value }: { value: string }) {
   const chunks = value.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\`[^\`]+\`)/g);
   return <>{chunks.map((part, i) => part.startsWith("**") ? <strong key={i}>{part.slice(2,-2)}</strong> : part.startsWith("*") ? <em key={i}>{part.slice(1,-1)}</em> : part.startsWith("`") ? <code key={i}>{part.slice(1,-1)}</code> : part)}</>;
 }
 function MarkdownContent({ text }: { text: string }) {
-  const blocks = text.replace(/\r/g,"").split(/\n\s*\n/);
+  const blocks = text.replace(/\r/g,"").split(/
+\s*
+/);
   return <div className="archi-markdown">{blocks.map((block,i) => {
-    const lines=block.split("\n");
+    const lines=block.split("
+");
     if (/^#{1,3} /.test(lines[0])) { const level=lines[0].match(/^#+/)?.[0].length ?? 2; const Tag= level===1?"h2":level===2?"h3":"h4"; return <Tag key={i}><InlineText value={lines[0].replace(/^#{1,3} /,"")}/></Tag>; }
     if (lines.every(line=>/^\s*[-*•] /.test(line))) return <ul key={i}>{lines.map((line,j)=><li key={j}><InlineText value={line.replace(/^\s*[-*•] /,"")}/></li>)}</ul>;
     if (lines.every(line=>/^\s*\d+[.)] /.test(line))) return <ol key={i}>{lines.map((line,j)=><li key={j}><InlineText value={line.replace(/^\s*\d+[.)] /,"")}/></li>)}</ol>;
@@ -91,7 +95,11 @@ function MarkdownContent({ text }: { text: string }) {
 function VisualizationView({ spec }: { spec: RichSpec }) {
   const data=Array.isArray(spec.data)?spec.data:[];
   const series=spec.series?.length?spec.series:[{key:spec.valueKey??"value",label:spec.valueKey??"Valeur"}];
-  if (spec.type === "form") return <SmartForm spec={spec}/>;\n  if (spec.type === "kpi" || spec.type === "metrics") return <KpiCards spec={spec}/>;\n  if (spec.type === "projects") return <ProjectCards spec={spec}/>;\n  if (spec.type === "interactiveTable") return <InteractiveTable spec={spec}/>;\n  return <section className="archi-viz">
+  if (spec.type === "form") return <SmartForm spec={spec}/>;
+  if (spec.type === "kpi" || spec.type === "metrics") return <KpiCards spec={spec}/>;
+  if (spec.type === "projects") return <ProjectCards spec={spec}/>;
+  if (spec.type === "interactiveTable") return <InteractiveTable spec={spec}/>;
+  return <section className="archi-viz">
     {spec.title&&<h3>{spec.title}</h3>}{spec.description&&<p className="archi-viz-description">{spec.description}</p>}
     {spec.type==="metrics"&&<div className="archi-metrics">{(spec.metrics??[]).map((m,i)=><article key={i}><span>{m.label}</span><strong>{m.value}</strong>{m.detail&&<small>{m.detail}</small>}</article>)}</div>}
     {(spec.type==="bar"||spec.type==="line"||spec.type==="pie"||spec.type==="donut")&&data.length>0&&<div className="archi-chart">
@@ -106,7 +114,9 @@ function VisualizationView({ spec }: { spec: RichSpec }) {
   </section>;
 }
 export default function ArchiAIResults({ text }: { text: string }) {
-  const marker="\n\n<!--ARCHI_VIZ:";
+  const marker="
+
+<!--ARCHI_VIZ:";
   const at=text.indexOf(marker);
   const answer=at>=0?text.slice(0,at).trim():text;
   let visualization: RichSpec|undefined;
