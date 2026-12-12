@@ -1344,12 +1344,6 @@ export default function ArchiAI(props: ArchiAIProps) {
           <div className="ai-ring" aria-hidden="true" />
 
           <form className="ai-input" ref={formRef} onSubmit={onFormSubmit} autoComplete="off">
-            <svg className="ai-spark ai-globe-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-label="Orb">
-              <circle cx="16" cy="16" r="12.2" />
-              <path d="M4 16h24M16 3.8c3.4 3.2 5.1 7.3 5.1 12.2S19.4 25 16 28.2C12.6 25 10.9 20.9 10.9 16S12.6 7 16 3.8Z" />
-              <path d="M8.2 9.5c2.3 1 3.9.4 5.2-.8 1.2-1.1 2.4-1.1 3.3-.1.8.9 1.9 1.2 3.4.8M7.3 21.1c2.4-.7 3.8-.3 5.1 1.1 1.2 1.3 2.7 1.4 4.1.4 1.2-.9 2.7-1.1 4.4-.5" />
-            </svg>
-            <span className="ai-orb-wordmark">Archi</span>
             <input
               ref={inputRef}
               className="ai-field"
@@ -1367,6 +1361,7 @@ export default function ArchiAI(props: ArchiAIProps) {
             <button type="button" className={`ai-voice ${isListening ? "is-listening" : ""}`} onClick={toggleVoiceInput} aria-label={isListening ? "Terminer la dictée vocale" : "Dicter une demande à Archi IA"} aria-pressed={isListening} title={isListening ? "Terminer la dictée Gemini" : "Dicter une demande à Archi IA"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></svg>
             </button>
+            {handsFree && <span className="ai-live-status" role="status">{liveStatus === "connecting" ? "Connexion à Archi…" : liveStatus === "speaking" ? "Archi parle" : liveStatus === "listening" ? "Archi écoute" : "Session terminée"}</span>}
             <button type="button" className={`ai-handsfree ${handsFree ? "is-active" : ""}`} onClick={toggleHandsFree} aria-label={handsFree ? "Arrêter la conversation temps réel" : "Démarrer la conversation temps réel"} aria-pressed={handsFree} title={handsFree ? "Conversation Live active" : "Conversation vocale temps réel"}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/><path d="M17 19c-.8 1.3-2.2 2-4 2h-1"/></svg>
             </button>
@@ -1376,7 +1371,6 @@ export default function ArchiAI(props: ArchiAIProps) {
                 <path d="M5.5 11.5L12 5l6.5 6.5" />
               </svg>
             </button>
-            {handsFree && <span className="ai-live-status" role="status">{liveStatus === "connecting" ? "Connexion à Archi…" : liveStatus === "speaking" ? "Archi parle" : liveStatus === "listening" ? "Archi écoute" : "Session terminée"}</span>}
             {voiceError && <span className="ai-voice-error" role="status">{voiceError}</span>}
           </form>
 
