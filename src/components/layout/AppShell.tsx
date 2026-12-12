@@ -434,7 +434,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {archiAiOpen && (
         <ArchiAI
           minThinkMs={2200}
-          renderAnswer={(answer) => answer ? <ArchiAIResults text={answer} /> : null}
+          renderAnswer={(answer, _question, onStructuredSubmit) => answer ? <ArchiAIResults text={answer} onSubmit={onStructuredSubmit} /> : null}
           onClose={() => setArchiAiOpen(false)}
           onSubmit={async (prompt) => {
             if (/^\s*confirmer\s*$/i.test(prompt) && pendingArchiPlan.current) {
