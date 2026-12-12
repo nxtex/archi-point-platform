@@ -994,13 +994,13 @@ export default function ArchiAI(props: ArchiAIProps) {
     const rt = rtRef.current;
     if (!addition || !rt || phaseRef.current !== "answered" || rt.busy()) return;
     const history = turns.slice(-8).map((turn, index) =>
-      "Échange " + (index + 1) + "\\nUtilisateur : " + turn.question + "\\nArchi IA : " + turn.answer.split("\\n\\n<!--ARCHI_VIZ:")[0]
-    ).join("\\n\\n");
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + turn.answer.split("\n\n<!--ARCHI_VIZ:")[0]
+    ).join("\n\n");
     const combined = [
       "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies, sans les réinventer : ",
       history,
       "Nouvelle demande de l’utilisateur : " + addition
-    ].filter(Boolean).join("\\n\\n");
+    ].filter(Boolean).join("\n\n");
     lastTextRef.current = addition;
     activeQuestionRef.current = addition;
     savedAnswerRef.current = "";
