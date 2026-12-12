@@ -107,7 +107,36 @@ function buildGroundedPortfolioAnswer(prompt: string, snapshot: Awaited<ReturnTy
     }
     if (asksSites) lines.push("\n**Précision :** les tâches sont liées aux projets dans les données actuelles, pas directement aux chantiers. Je ne les attribue donc pas artificiellement à un chantier.");
   }
-  return lines.join("\n");
+  const answer = lines.join("\\n");
+  if (asksTasks) {
+    const rows = snapshot.tasks.filter((task) => task.column !== "done").map((task) => ({
+      task: task.title,
+      project: task.project || (task.projectId ? snapshot.projects.find((project) => project.id === task.projectId)?.name : "") || "Projet non renseigné",
+      status: ({ todo: "À faire", doing: "En cours", review: "En revue" } as Record<string, string>)[task.column] ?? task.column,
+      assignee: task.assignee || "Non assignée",
+      priority: task.priority || "Non renseignée",
+      dueAt: task.dueAt || "Non renseignée",
+      progress: Number.isFinite(task.progress) ? task.progress + " %" : "Non renseigné",
+    }));
+    const visualization = {
+      type: "interactiveTable",
+      title: "Vue opérationnelle des tâches restantes",
+      description: rows.length + " tâche(s) à terminer, issues des données de l'organisation.",
+      columns: [
+        { key: "task", label: "Tâche", type: "text" },
+        { key: "project", label: "Projet", type: "text" },
+        { key: "status", label: "Statut", type: "status" },
+        { key: "assignee", label: "Responsable", type: "text" },
+        { key: "priority", label: "Priorité", type: "text" },
+        { key: "dueAt", label: "Échéance", type: "date" },
+        { key: "progress", label: "Avancement", type: "text" }
+      ],
+      rows,
+      pageSize: 8
+    };
+    return answer + "\\n\\n<!--ARCHI_VIZ:" + JSON.stringify(visualization) + "-->";
+  }
+  return answer;
 }
 export async function prepareArchiAI(prompt: string): Promise<{ text: string; plan: Plan | null }> {
   const session = readSession();
