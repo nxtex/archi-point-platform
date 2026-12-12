@@ -773,3 +773,19 @@
 @keyframes archi-turn-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:640px){.ai-root .ai-rich-results.ai-conversation{top:max(56px,env(safe-area-inset-top));bottom:calc(82px + env(safe-area-inset-bottom));width:calc(100vw - 14px);max-height:none;padding:13px;border-radius:18px}.ai-conversation-turn{padding-bottom:15px}.ai-conversation-question{gap:9px}.ai-conversation-answer{padding-left:0}.ai-conversation-question p{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.ai-conversation-turn{animation:none}}
+
+
+/* Archi IA charts · data explorer, clarity and keyboard access */
+.archi-chart-legend>span{display:inline-flex;align-items:center;gap:7px;padding:4px 0;color:#AAB2BF;font-size:10px}
+.archi-chart-data{position:relative;margin-top:13px;border:1px solid rgba(255,255,255,.075);border-radius:12px;background:rgba(0,0,0,.13)}
+.archi-chart-data summary{padding:10px 12px;color:#C6CDD7;font-size:11px;font-weight:650;cursor:pointer;list-style:none}
+.archi-chart-data summary::-webkit-details-marker{display:none}
+.archi-chart-data summary:after{content:"＋";float:right;color:#F07878}
+.archi-chart-data[open] summary:after{content:"−"}
+.archi-chart-data .archi-table-wrap{max-height:230px;overflow:auto;border-top:1px solid rgba(255,255,255,.07)}
+.archi-chart-data table{width:100%;border-collapse:collapse;font-size:10px}
+.archi-chart-data th,.archi-chart-data td{padding:8px 11px;text-align:left;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.055);color:#C1C8D2}
+.archi-chart-data th{position:sticky;top:0;color:#F07878;background:#17191E;font-weight:750}
+.archi-chart-empty{display:grid;width:100%;height:100%;place-items:center;padding:24px;color:#9AA3B1;font-size:12px;text-align:center;border:1px dashed rgba(255,255,255,.13);border-radius:14px;background:rgba(255,255,255,.018)}
+.archi-chart-switch button:focus-visible,.archi-chart-legend button:focus-visible,.archi-chart-data summary:focus-visible{outline:2px solid #E04444;outline-offset:3px}
+@media(max-width:640px){.archi-chart-data summary{padding:9px 10px}.archi-chart-data th,.archi-chart-data td{padding:7px 9px}}
