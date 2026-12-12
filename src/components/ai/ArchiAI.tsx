@@ -985,9 +985,12 @@ export default function ArchiAI(props: ArchiAIProps) {
     onSubmit: (rawText) => {
       const text = rawText.trim();
       const textOnly = /^\/t(?:\s|$)/i.test(text);
-      const prompt = textOnly
+      const voiceInstruction = voiceRequestRef.current
+        ? "MODE CONVERSATION VOCALE : réponds en français naturel, comme un copilote humain qui parle directement à son interlocuteur. Commence par la conclusion utile, privilégie des phrases fluides et assez courtes, évite les tableaux et les longues listes qui sont difficiles à écouter. Explique les chiffres et les décisions clairement. Pose une seule question ciblée si une information manque. Garde toute la précision métier et les règles de sécurité habituelles.\n\n"
+        : "";
+      const prompt = voiceInstruction + (textOnly
         ? "MODE TEXTE UNIQUEMENT : réponds en texte Markdown clair, sans widget, sans graphique et sans marqueur de visualisation.\n\n" + text.replace(/^\/t\s*/i, "")
-        : text;
+        : text);
       return (propsRef.current.onSubmit ?? defaultSubmit)(prompt);
     },
     minThink: propsRef.current.minThinkMs ?? 3450,
