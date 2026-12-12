@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/lib/theme";
+import { useSettings } from "@/lib/settings";
 import { useAuth } from "@/lib/auth";
 import { useAlerts } from "@/data/hooks";
 import type { ModuleKey } from "@/lib/access";
@@ -184,6 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const pendingArchiPlan = useRef<Awaited<ReturnType<typeof prepareArchiAI>>["plan"]>(null);
   const { theme, toggle } = useTheme();
+  const { settings, update: updateSettings } = useSettings();
   const { user, setRole, signOut, can, canSee } = useAuth();
   const { data: alerts } = useAlerts();
   const unreadAlerts = (alerts ?? []).filter((alert) => !alert.read).length;
@@ -437,6 +439,55 @@ export function AppShell({ children }: { children: ReactNode }) {
           renderAnswer={(answer, _question, onStructuredSubmit) => answer ? <ArchiAIResults text={answer} onSubmit={onStructuredSubmit} /> : null}
           onClose={() => setArchiAiOpen(false)}
           onSubmit={async (prompt) => {
+            const command = prompt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+            const openSettings = /\b(parametres|reglages|configuration)\b/.test(command);
+            const orbSettings = /\b(orb|couleur de l orb|couleur orb|forme de l orb|anneau orbital)\b/.test(command);
+            const themeRequest = /\b(mode sombre|theme sombre|en sombre|dark mode)\b/.test(command)
+              ? "dark" : /\b(mode clair|theme clair|en clair|light mode)\b/.test(command) ? "light" : null;
+            const isThemeAction = /\b(active|active le|passe|passer|mets|met|change|basculer|activer)\b/.test(command) && themeRequest;
+            const paletteMatch = command.match(/\b(archi red|rouge|nebuleuse|nebula|bleu cosmique|cosmic blue|or solaire|solar gold|emeraude|emerald|blanc polaire|polar white)\b/);
+            if (isThemeAction && themeRequest) {
+              if (theme !== themeRequest) toggle();
+              pendingArchiPlan.current = null;
+              return "Le thème " + (themeRequest === "dark" ? "sombre" : "clair") + " est maintenant activé.";
+            }
+            if (paletteMatch && /\b(orb|couleur|palette)\b/.test(command)) {
+              const palettes: Record<string, "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white"> = {
+                "archi red":"archi-red", "rouge":"archi-red", "nebuleuse":"nebula", "nebula":"nebula",
+                "bleu cosmique":"cosmic-blue", "cosmic blue":"cosmic-blue", "or solaire":"solar-gold",
+                "solar gold":"solar-gold", "emeraude":"emerald", "emerald":"emerald",
+                "blanc polaire":"polar-white", "polar white":"polar-white"
+              };
+              updateSettings({ orbPalette: palettes[paletteMatch[0]] });
+              pendingArchiPlan.current = null;
+              return "La palette de l’Orb a été changée. Tu peux aussi retrouver toutes ses options dans Paramètres, section Orb.";
+            }
+            if (openSettings || orbSettings || /\b(ou se trouve|ou trouver|comment acceder|ouvrir)\b/.test(command)) {
+              pendingArchiPlan.current = null;
+              setArchiAiOpen(false);
+              await navigate({ to: "/parametres", hash: orbSettings ? "orb-settings" : undefined });
+              return "Je t’ouvre les paramètres" + (orbSettings ? ", directement sur la section Orb." : ".");
+            }
+            if (/\b(dashboard|tableau de bord)\b/.test(command) && /\b(ouvrir|emmene|aller|affiche|montre)\b/.test(command)) {
+              pendingArchiPlan.current = null;
+              setArchiAiOpen(false);
+              await navigate({ to: "/" });
+              return "Je t’ouvre le tableau de bord.";
+            }
+            if (/\b(chantiers|projets|taches|presences|employes|calendrier|rapports|notifications)\b/.test(command) && /\b(ouvrir|emmene|aller|affiche|montre|acceder)\b/.test(command)) {
+              const routes: Array<[RegExp, string]> = [
+                [/\b(chantiers)\b/, "/chantiers"], [/\b(projets)\b/, "/projets"], [/\b(taches)\b/, "/taches"],
+                [/\b(presences)\b/, "/presences"], [/\b(employes)\b/, "/employes"], [/\b(calendrier)\b/, "/calendrier"],
+                [/\b(rapports)\b/, "/rapports"], [/\b(notifications)\b/, "/notifications"]
+              ];
+              const destination = routes.find(([pattern]) => pattern.test(command))?.[1];
+              if (destination) {
+                pendingArchiPlan.current = null;
+                setArchiAiOpen(false);
+                await navigate({ to: destination as never });
+                return "Je t’ouvre le module demandé.";
+              }
+            }
             if (/^\s*confirmer\s*$/i.test(prompt) && pendingArchiPlan.current) {
               const plan = pendingArchiPlan.current;
               pendingArchiPlan.current = null;
