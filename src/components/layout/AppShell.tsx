@@ -436,7 +436,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       {archiAiOpen && (
         <ArchiAI
           minThinkMs={2200}
-          renderAnswer={(answer, _question, onStructuredSubmit) => answer ? <ArchiAIResults text={answer} onSubmit={onStructuredSubmit} /> : null}
+          renderAnswer={(answer, _question, onStructuredSubmit, helpers) => answer ? (
+            <ArchiAIResults
+              text={answer}
+              onSubmit={onStructuredSubmit}
+              onAsk={helpers.ask}
+              live={helpers.live}
+              onNavigate={(to) => { setArchiAiOpen(false); void navigate({ to: to as never }); }}
+            />
+          ) : null}
           onClose={() => setArchiAiOpen(false)}
           onSubmit={async (prompt) => {
             const command = prompt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -445,6 +453,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             const themeRequest = /\b(mode sombre|theme sombre|en sombre|dark mode)\b/.test(command)
               ? "dark" : /\b(mode clair|theme clair|en clair|light mode)\b/.test(command) ? "light" : null;
             const isThemeAction = /\b(active|active le|passe|passer|mets|met|change|basculer|activer)\b/.test(command) && themeRequest;
+            // Une question sur les données (« affiche les tâches restantes ») est traitée par Archi, pas par la navigation.
+            const isDataQuestion = /\b(restantes?|restants?|retards?|etat|avancement|budget|combien|quels?|quelles?|liste|resume|statut|qui|equipe)\b/.test(command);
+            const mentionsModule = /\b(chantiers?|projets?|taches?|presences?|employes?|calendrier|rapports?|notifications?)\b/.test(command);
             const paletteMatch = command.match(/\b(archi red|rouge|nebuleuse|nebula|bleu cosmique|cosmic blue|or solaire|solar gold|emeraude|emerald|blanc polaire|polar white)\b/);
             if (isThemeAction && themeRequest) {
               if (theme !== themeRequest) toggle();
@@ -462,7 +473,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               pendingArchiPlan.current = null;
               return "La palette de l’Orb a été changée. Tu peux aussi retrouver toutes ses options dans Paramètres, section Orb.";
             }
-            if (openSettings || orbSettings || /\b(ou se trouve|ou trouver|comment acceder|ouvrir)\b/.test(command)) {
+            if (openSettings || orbSettings || (!mentionsModule && /\b(ou se trouve|ou trouver|comment acceder|ouvrir)\b/.test(command))) {
               pendingArchiPlan.current = null;
               setArchiAiOpen(false);
               await navigate({ to: "/parametres", hash: orbSettings ? "orb-settings" : undefined });
@@ -474,7 +485,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               await navigate({ to: "/" });
               return "Je t’ouvre le tableau de bord.";
             }
-            if (/\b(chantiers|projets|taches|presences|employes|calendrier|rapports|notifications)\b/.test(command) && /\b(ouvrir|emmene|aller|affiche|montre|acceder)\b/.test(command)) {
+            if (!isDataQuestion && /\b(chantiers|projets|taches|presences|employes|calendrier|rapports|notifications)\b/.test(command) && /\b(ouvrir|emmene|aller|affiche|montre|acceder)\b/.test(command)) {
               const routes: Array<[RegExp, string]> = [
                 [/\b(chantiers)\b/, "/chantiers"], [/\b(projets)\b/, "/projets"], [/\b(taches)\b/, "/taches"],
                 [/\b(presences)\b/, "/presences"], [/\b(employes)\b/, "/employes"], [/\b(calendrier)\b/, "/calendrier"],
@@ -501,7 +512,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           demoQuestions={[
             "Quels sont les chantiers et projets actifs ?",
             "Quelles tâches restent à terminer ?",
-            "Résume les événements du calendrier.",
+            "Où en est mon budget ?",
             "Crée une tâche pour un projet existant.",
           ]}
         />

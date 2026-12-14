@@ -4,6 +4,7 @@ import "./archi-ai.css";
 import { useSettings } from "@/lib/settings";
 import { readGeminiConfig } from "@/lib/gemini";
 import { GeminiLiveSession, GeminiTranscriptionSession, type GeminiLiveStatus } from "@/lib/geminiLive";
+import { plainSpeech, spokenText, stripPayload } from "@/lib/archi/contract";
 
 /* ───────────────────────────── copy ───────────────────────────── */
 const COPY = {
@@ -18,12 +19,18 @@ const COPY = {
 
 type Phase = "idle" | "launch" | "assemble" | "think" | "resolve" | "condense" | "unfold" | "answered" | "reset";
 
+/** Outils fournis au rendu des réponses : relancer Archi et suivre la progression de la parole (Live). */
+export interface ArchiRenderHelpers {
+  ask: (prompt: string) => void;
+  live: { active: boolean; progress: number };
+}
+
 export interface ArchiAIProps {
   onSubmit?: (text: string) => Promise<string> | string;
   minThinkMs?: number;
   speed?: number;
   onClose?: () => void;
-  renderAnswer?: (answer: string, question: string, onStructuredSubmit: (payload: string) => void) => React.ReactNode;
+  renderAnswer?: (answer: string, question: string, onStructuredSubmit: (payload: string) => void, helpers: ArchiRenderHelpers) => React.ReactNode;
   demoQuestions?: string[];
 }
 
@@ -660,9 +667,7 @@ function createRuntime(env: Env): Runtime {
       ctl.stop = true;
       if (sig.aborted) throw ABORT;
 
-      const marker = "\n\n<!--ARCHI_VIZ:";
-      const markerAt = body.indexOf(marker);
-      const answerText = markerAt >= 0 ? body.slice(0, markerAt).trim() : body;
+      const answerText = stripPayload(body);
       const words = answerText.split(/\s+/).filter(Boolean);
       const n = Math.max(1, words.length);
 
@@ -833,6 +838,9 @@ export default function ArchiAI(props: ArchiAIProps) {
   const liveVerifiedAnswerRef = useRef("");
   const [liveSpeechText, setLiveSpeechText] = useState("");
   const [liveAnswerReady, setLiveAnswerReady] = useState(false);
+  const [liveProgress, setLiveProgress] = useState(0);
+  const liveProgressTimer = useRef<number | null>(null);
+  const liveSpokenLengthRef = useRef(1);
   const liveRequestRef = useRef(0);
   const [liveStatus, setLiveStatus] = useState<GeminiLiveStatus>("closed");
   const [voiceError, setVoiceError] = useState("");
@@ -874,13 +882,13 @@ export default function ArchiAI(props: ArchiAIProps) {
 
   useEffect(() => {
     setSpeechSupported("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
-    return () => { transcriptionRef.current?.disconnect(); transcriptionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
+    return () => { if (liveProgressTimer.current !== null) window.clearInterval(liveProgressTimer.current); transcriptionRef.current?.disconnect(); transcriptionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, []);
 
   const speakAnswer = (text: string) => {
     if (!("speechSynthesis" in window) || !text.trim()) { setVoiceError("La lecture vocale n’est pas disponible dans ce navigateur."); return; }
     window.speechSynthesis.cancel();
-    const clean = text.split("\n\n<!--ARCHI_VIZ:")[0].replace(/#{1,6}\s/g, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/\*(.*?)\*/g, "$1").replace(/\[(.*?)\]\((.*?)\)/g, "$1").replace(/[`>#|]/g, " ").replace(/\s+/g, " ").trim();
+    const clean = plainSpeech(stripPayload(text), 1200);
     const utterance = new SpeechSynthesisUtterance(clean);
     utterance.lang = "fr-FR"; utterance.rate = 1; utterance.pitch = 1;
     const voices = window.speechSynthesis.getVoices();
@@ -1027,7 +1035,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     const rt = rtRef.current;
     if (!rt || rt.busy()) return;
     const history = turns.slice(-8).map((turn, index) =>
-      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + turn.answer.split("\n\n<!--ARCHI_VIZ:")[0]
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + stripPayload(turn.answer)
     ).join("\n\n");
     const prompt = phaseRef.current === "answered" && history
       ? "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies :\n\n" + history + "\n\nNouvelle demande : " + transcript
@@ -1118,11 +1126,72 @@ export default function ArchiAI(props: ArchiAIProps) {
     }
   };
 
+  const stopLiveProgress = () => {
+    if (liveProgressTimer.current !== null) { window.clearInterval(liveProgressTimer.current); liveProgressTimer.current = null; }
+  };
+  /** Avance estimée tant que la transcription de sortie n'est pas arrivée : les widgets ne restent jamais bloqués. */
+  const startLiveProgress = (spoken: string) => {
+    stopLiveProgress();
+    liveSpokenLengthRef.current = Math.max(1, spoken.length);
+    const duration = Math.max(2500, spoken.length * 62);
+    const startedAt = performance.now();
+    liveProgressTimer.current = window.setInterval(() => {
+      const estimate = Math.min(0.95, (performance.now() - startedAt) / duration);
+      setLiveProgress((old) => Math.max(old, estimate));
+    }, 120);
+  };
+
+  /**
+   * Point d'entrée unique d'une demande en mode Live (voix ou texte tapé) : le moteur métier produit la réponse
+   * structurée, l'écran l'affiche immédiatement, et Gemini Live lit une seule fois le texte parlé.
+   */
+  function handleLiveQuestion(session: GeminiLiveSession, question: string) {
+    const requestId = ++liveRequestRef.current;
+    lastTextRef.current = question;
+    activeQuestionRef.current = question;
+    liveOutputRef.current = "";
+    liveVerifiedAnswerRef.current = "";
+    stopLiveProgress();
+    setLiveProgress(0);
+    setLiveSpeechText("");
+    setLiveAnswerReady(false);
+    savedAnswerRef.current = "";
+    setAnswer("");
+    setValue(question);
+    void (async () => {
+      try {
+        const handler = propsRef.current.onSubmit;
+        if (!handler) throw new Error("Le moteur métier ArchiPoint n'est pas disponible.");
+        const verifiedAnswer = await handler(question);
+        if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
+        const spoken = spokenText(verifiedAnswer);
+        liveVerifiedAnswerRef.current = verifiedAnswer;
+        liveOutputRef.current = "";
+        setLiveSpeechText("");
+        setAnswer(verifiedAnswer);
+        setLiveAnswerReady(true);
+        startLiveProgress(spoken);
+        session.sendText("[REPONSE_APPLICATION] Lis fidèlement à voix haute la réponse vérifiée suivante, en français naturel. N'ajoute aucun fait et ne la remplace pas par une réponse générique : " + spoken);
+      } catch (error) {
+        if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
+        const message = error instanceof Error ? error.message : "Impossible de consulter les données ArchiPoint.";
+        setVoiceError(message);
+        liveVerifiedAnswerRef.current = "Je n'ai pas pu obtenir la réponse depuis les données ArchiPoint. " + message;
+        setAnswer(liveVerifiedAnswerRef.current);
+        setLiveAnswerReady(true);
+        setLiveProgress(1);
+        session.sendText("[REPONSE_APPLICATION] " + liveVerifiedAnswerRef.current);
+      }
+    })();
+  }
+
   const toggleHandsFree = async () => {
     if (handsFreeRef.current) {
       handsFreeRef.current = false;
       liveSessionRef.current?.disconnect();
       liveSessionRef.current = null;
+      stopLiveProgress();
+      setLiveProgress(1);
       setHandsFree(false);
       setLiveStatus("closed");
       return;
@@ -1140,44 +1209,14 @@ export default function ArchiAI(props: ArchiAIProps) {
       onInputTranscript: (text) => {
         const question = text.trim();
         if (!question || !handsFreeRef.current) return;
-        const requestId = ++liveRequestRef.current;
-        lastTextRef.current = question;
-        activeQuestionRef.current = question;
-        liveOutputRef.current = "";
-        liveVerifiedAnswerRef.current = "";
-        setLiveSpeechText("");
-        setLiveAnswerReady(false);
-        savedAnswerRef.current = "";
-        setAnswer("");
-        setValue(question);
-        void (async () => {
-          try {
-            const handler = propsRef.current.onSubmit;
-            if (!handler) throw new Error("Le moteur métier ArchiPoint n'est pas disponible.");
-            const verifiedAnswer = await handler(question);
-            if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
-            const answerText = verifiedAnswer.split("\n\n<!--ARCHI_VIZ:")[0];
-            const spokenAnswer = answerText.replace(/^#{1,6}\\s/gm, "").replace(/\\*\\*(.*?)\\*\\*/g, "$1").replace(/\\*(.*?)\\*/g, "$1").replace(/\\[(.*?)\\]\\((.*?)\\)/g, "$1").replace(/[\\x60>#|]/g, " ").replace(/\\s+/g, " ").trim();
-            liveVerifiedAnswerRef.current = verifiedAnswer;
-            liveOutputRef.current = "";
-            setLiveSpeechText("");
-            setAnswer(verifiedAnswer);
-            setLiveAnswerReady(true);
-            session.sendText("[REPONSE_APPLICATION] Lis fidèlement à voix haute la réponse vérifiée suivante, en français naturel. N'ajoute aucun fait et ne la remplace pas par une réponse générique : " + spokenAnswer);
-          } catch (error) {
-            if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
-            const message = error instanceof Error ? error.message : "Impossible de consulter les données ArchiPoint.";
-            setVoiceError(message);
-            liveVerifiedAnswerRef.current = "Je n'ai pas pu obtenir la réponse depuis les données ArchiPoint. " + message;
-            setAnswer(liveVerifiedAnswerRef.current);
-            setLiveAnswerReady(true);
-            session.sendText("[REPONSE_APPLICATION] " + liveVerifiedAnswerRef.current);
-          }
-        })();
+        handleLiveQuestion(session, question);
       },
       onOutputTranscript: (text) => {
         liveOutputRef.current += text;
         setLiveSpeechText(liveOutputRef.current);
+        // Les widgets suivent la parole réellement prononcée (transcription de sortie).
+        const spoken = Math.min(0.97, liveOutputRef.current.length / Math.max(1, liveSpokenLengthRef.current));
+        setLiveProgress((old) => Math.max(old, spoken));
       },
       onTurnComplete: () => {
         // Ignore Gemini's unsolicited acknowledgement turn; only the application-grounded answer is a result.
@@ -1186,7 +1225,8 @@ export default function ArchiAI(props: ArchiAIProps) {
           setLiveSpeechText("");
           return;
         }
-        if (!liveOutputRef.current.trim()) return;
+        stopLiveProgress();
+        setLiveProgress(1);
         const finalAnswer = liveVerifiedAnswerRef.current;
         setAnswer(finalAnswer);
         setTurns((existing) => [...existing, { id: ++turnIdRef.current, question: activeQuestionRef.current || lastTextRef.current, answer: finalAnswer }]);
@@ -1214,13 +1254,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     const text = value.trim();
     if (handsFreeRef.current && liveSessionRef.current) {
       if (!text) { shake(); return; }
-      lastTextRef.current = text;
-      activeQuestionRef.current = text;
-      liveOutputRef.current = "";
-      savedAnswerRef.current = "";
-      setAnswer("");
-      liveSessionRef.current.sendText(text);
-      setValue("");
+      handleLiveQuestion(liveSessionRef.current, text);
       return;
     }
     const rt = rtRef.current;
@@ -1238,13 +1272,11 @@ export default function ArchiAI(props: ArchiAIProps) {
       rtRef.current?.reset();
     }
   };
-  const onFollowUpSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const addition = followUp.trim();
+  const submitFollowUp = (addition: string) => {
     const rt = rtRef.current;
     if (!addition || !rt || phaseRef.current !== "answered" || rt.busy()) return;
     const history = turns.slice(-8).map((turn, index) =>
-      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + turn.answer.split("\n\n<!--ARCHI_VIZ:")[0]
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + stripPayload(turn.answer)
     ).join("\n\n");
     const combined = [
       "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies, sans les réinventer : ",
@@ -1257,6 +1289,24 @@ export default function ArchiAI(props: ArchiAIProps) {
     setValue(""); setAnswer(""); setFollowUp("");
     rt.hard();
     window.requestAnimationFrame(() => rt.start(combined, makeCfg()));
+  };
+  const onFollowUpSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const addition = followUp.trim();
+    // En Live, une suite tapée suit le même chemin que la voix : même moteur, une seule réponse parlée.
+    if (addition && handsFreeRef.current && liveSessionRef.current) {
+      setFollowUp("");
+      handleLiveQuestion(liveSessionRef.current, addition);
+      return;
+    }
+    submitFollowUp(addition);
+  };
+  /** Relance Archi depuis un widget (exemple, action) : même chemin que la saisie ou la voix. */
+  const askArchi = (prompt: string) => {
+    const text = prompt.trim();
+    if (!text) return;
+    if (handsFreeRef.current && liveSessionRef.current) { handleLiveQuestion(liveSessionRef.current, text); return; }
+    submitFollowUp(text);
   };
 
   const runDemoQuestion = (text: string) => {
@@ -1282,7 +1332,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     const rt = rtRef.current;
     if (!payload.trim() || !rt || phaseRef.current !== "answered" || rt.busy()) return;
     const history = turns.slice(-8).map((turn, index) =>
-      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + turn.answer.split("\n\n<!--ARCHI_VIZ:")[0]
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + stripPayload(turn.answer)
     ).join("\n\n");
     const combined = [
       "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies :",
@@ -1299,11 +1349,15 @@ export default function ArchiAI(props: ArchiAIProps) {
   };
 
   const ready = value.trim().length > 0;
-  const visibleAnswerText = (handsFree && liveSpeechText ? liveSpeechText : answer.split("\n\n<!--ARCHI_VIZ:")[0]).trim();
+  const visibleAnswerText = (handsFree && liveSpeechText ? liveSpeechText : stripPayload(answer)).trim();
   const words = visibleAnswerText.split(/\s+/).filter(Boolean);
-  const richAnswer = props.renderAnswer?.(answer, lastTextRef.current, onStructuredSubmit);
+  const currentHelpers: ArchiRenderHelpers = { ask: askArchi, live: { active: handsFree, progress: liveProgress } };
+  const pastHelpers: ArchiRenderHelpers = { ask: askArchi, live: { active: false, progress: 1 } };
+  const richAnswer = props.renderAnswer?.(answer, lastTextRef.current, onStructuredSubmit, currentHelpers);
   const hasRichAnswer = richAnswer !== null && richAnswer !== undefined;
-  const conversation = turns.map((turn) => ({ ...turn, content: props.renderAnswer?.(turn.answer, turn.question, onStructuredSubmit) }));
+  const conversation = turns.map((turn) => ({ ...turn, content: props.renderAnswer?.(turn.answer, turn.question, onStructuredSubmit, pastHelpers) }));
+  /** La réponse en cours (texte ou Live) reste visible tant qu'elle n'est pas archivée dans la conversation. */
+  const currentPending = hasRichAnswer && !turns.some((turn) => turn.answer === answer);
 
   const labelInner = (name: string) =>
     name === COPY.done ? (
@@ -1406,7 +1460,13 @@ export default function ArchiAI(props: ArchiAIProps) {
               <div className="ai-conversation-answer">{turn.content ?? <p>{turn.answer}</p>}</div>
             </article>
           ))}
-          {hasRichAnswer && conversation.length === 0 && <div className="ai-conversation-answer">{richAnswer}</div>}
+          {currentPending && conversation.length === 0 && <div className="ai-conversation-answer">{richAnswer}</div>}
+          {currentPending && conversation.length > 0 && (
+            <article className="ai-conversation-turn">
+              <header className="ai-conversation-question"><span>{String(conversation.length + 1).padStart(2, "0")}</span><p>{lastTextRef.current}</p></header>
+              <div className="ai-conversation-answer">{richAnswer}</div>
+            </article>
+          )}
         </section>
       )}
 

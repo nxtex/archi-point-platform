@@ -9,6 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test:archi": "node --experimental-strip-types --no-warnings --test tests/archi/engine.test.ts",
     "format": "prettier --write .",
     "test:rules": "npm --prefix tests/rules install --no-audit --no-fund && npx --yes firebase-tools@latest emulators:exec --only firestore --project demo-archipoint \"node --test tests/rules/\""
   },

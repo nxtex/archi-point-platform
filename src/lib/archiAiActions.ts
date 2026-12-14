@@ -3,10 +3,15 @@ import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
 import { readSession } from "@/lib/auth";
 import { askGemini } from "@/lib/gemini";
 import { listAttendances, listEmployees, listEvents, listProjects, listSites, listTasks } from "@/lib/firestoreData";
+import { canAccess, type ModuleKey } from "@/lib/access";
+import { encodePayload } from "@/lib/archi/contract";
+import { composeOpenResponse } from "@/lib/archi/open";
+import { answerFromData } from "@/lib/archi/resolvers";
+import type { EngineContext } from "@/lib/archi/snapshot";
 
 type EntityKind = "site" | "project" | "task" | "event";
 type Operation = { action: "create" | "update"; entity: EntityKind; id?: string; ref?: string; data: Record<string, unknown> };
-type Plan = { answer: string; operations: Operation[]; visualization?: Record<string, unknown> };
+type Plan = { answer: string; spoken?: string; operations: Operation[]; visualization?: Record<string, unknown>; recommendations?: unknown };
 const MANAGERS = ["Direction", "RH", "Chef de projet", "Conducteur de travaux"];
 const WRITERS = [...MANAGERS, "Employé"];
 
@@ -27,7 +32,12 @@ function parsePlan(raw: string): Plan {
     }
     if (item.action === "update" && typeof item.id !== "string") throw new Error("Une modification doit cibler un identifiant existant.");
   }
-  return { answer: parsed.answer, operations: parsed.operations as Operation[], visualization: isRecord(parsed.visualization) ? parsed.visualization : undefined };
+  return {
+    answer: parsed.answer, operations: parsed.operations as Operation[],
+    ...(isRecord(parsed.visualization) ? { visualization: parsed.visualization } : {}),
+    ...(typeof parsed.spoken === "string" && parsed.spoken.trim() ? { spoken: parsed.spoken } : {}),
+    ...(Array.isArray(parsed.recommendations) ? { recommendations: parsed.recommendations } : {}),
+  };
 }
 async function readSnapshot() {
   if (!firebaseConfigured) throw new Error("Firebase n'est pas configuré.");
@@ -46,7 +56,7 @@ async function readSnapshot() {
   return { sites, projects, tasks, events, employees, attendances };
 }
 const SYSTEM_PROMPT = [
-  "Tu es Archi IA, copilote intelligent et proactif d'ArchiPoint. Tu maîtrises la gestion de projets architecturaux, la conduite de travaux, les chantiers, les équipes, les tâches, les budgets, les délais, les présences et le pilotage opérationnel. Raisonne avant de répondre, comprends l'intention réelle et exploite tout le contexte fourni. Réponds uniquement par un objet JSON valide : {\\\"answer\\\":\\\"réponse française naturelle et complète, sans syntaxe Markdown\\\",\\\"operations\\\":[],\\\"visualization\\\":null}.",
+  "Tu es Archi IA, copilote intelligent et proactif d'ArchiPoint. Tu maîtrises la gestion de projets architecturaux, la conduite de travaux, les chantiers, les équipes, les tâches, les budgets, les délais, les présences et le pilotage opérationnel. Raisonne avant de répondre, comprends l'intention réelle et exploite tout le contexte fourni. Réponds uniquement par un objet JSON valide : {\"answer\":\"réponse française naturelle en Markdown léger\",\"spoken\":\"1 à 3 phrases courtes à lire à voix haute, sans liste ni Markdown\",\"operations\":[],\"visualization\":null,\"recommendations\":[]}. Le champ spoken est lu tel quel en mode vocal : il résume l'essentiel sans réciter de listes ni de chiffres absents du contexte. Le champ recommendations contient au plus 4 suggestions {\"title\",\"detail\"} issues de ton analyse, distinctes des faits : n'y mets aucun chiffre, nom ou date absent du contexte.",
   "Opération : {\"action\":\"create\"|\"update\",\"entity\":\"site\"|\"project\"|\"task\"|\"event\",\"id\":\"identifiant exact seulement pour update\",\"ref\":\"alias court facultatif pour une création\",\"data\":{...}}. Pour créer un projet et ses tâches dans le même plan, donne au projet un ref et utilise projectRef égal à ce ref dans chaque tâche. Ne crée pas d’ID Firestore.",
   "site obligatoire : name, city, country, image, manager, team tableau d'identifiants employés, progress nombre 0-100, status study|active|paused|delivered, priority basse|normale|haute|critique, lat, lng, startedAt, deliveryAt.",
   "project obligatoire : name, code nombre, mission A|B, lot, location, owner, odsDate, currentMission, missionRate, globalRate, nextDeposit, monthDone, nextMonth, observations, client, budget, spent, status cadrage|conception|exécution|livré, priority, manager, progress, taskIds tableau, dueAt, image.",
@@ -64,105 +74,45 @@ const SYSTEM_PROMPT = [
   "Pour les lectures, réponds seulement depuis les données réelles du contexte, y compris employés et pointages. Pour update, utilise un ID exact présent dans le contexte. Ne propose aucune suppression. Réponds de manière complète et structurée, sans limite arbitraire de brièveté : contexte, chiffres disponibles, analyse, points d’attention, prochaines étapes. Quand cela apporte une vraie valeur, fournis visualization avec type bar|line|area|pie|donut|gauge|metrics|flow|timeline|table|org|form|kpi|projects|interactiveTable, title, description et les champs adaptés. Pour form : fields [{name,type,label,required,placeholder,hint,value,suggested,options:[{value,label,tone}]}], submitLabel, note, preview. Pour kpi : cards [{label,value,detail,tone}]. Pour projects : projects [{name,code,status,progress,manager,location,dueAt,budget,spent,description}]. Pour interactiveTable : rows, columns [{key,label,type}], pageSize. Pour les graphiques : data, xKey, series, valueKey. N’invente jamais de valeurs : toutes les visualisations doivent refléter exclusivement les données réelles du contexte. Les listes, options, projets, responsables et indicateurs doivent provenir du snapshot. Ne remplis pas un formulaire avec des identifiants fictifs. Un formulaire exprime une intention seulement : il ne déclenche jamais une écriture Firestore depuis le composant. Utilise projects pour comparer des projets/chantiers, kpi pour une synthèse chiffrée, interactiveTable pour une liste filtrable, form uniquement lorsqu’une saisie est nécessaire, et bar/line/area pour des séries chiffrées. Pour une répartition, utilise pie ou donut. Pour un taux borné, utilise gauge uniquement si la valeur et le maximum sont connus. Privilégie une visualisation claire, avec un nombre raisonnable de séries et des libellés explicites. N’utilise jamais un graphique pour décorer une réponse : chaque valeur doit être traçable aux données du snapshot. Si aucune visualisation n’est utile, mets null."
 ].join("\n");
 
-function buildGroundedPortfolioAnswer(prompt: string, snapshot: Awaited<ReturnType<typeof readSnapshot>>): string | null {
-  const request = prompt.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-  const asksSites = /\\b(chantiers?)\\b/.test(request) && /\\b(tous|toutes|ensemble|liste|quels|quelles|restants?|restantes?|actifs?|affiche|montre)\\b/.test(request);
-  const asksTasks = /\\b(taches?)\\b/.test(request) && /\\b(restantes?|restants?|reste|restant|terminer|terminees?|non terminees?|a faire|en cours|toutes|tous|liste|quelles|quels)\\b/.test(request);
-  if (!asksSites && !asksTasks) return null;
-  const lines: string[] = [];
-  if (asksSites) {
-    const sites = [...snapshot.sites].sort((a, b) => a.name.localeCompare(b.name, "fr"));
-    lines.push("## Chantiers enregistrés");
-    if (!sites.length) lines.push("Aucun chantier n'est actuellement enregistré dans les données accessibles de cette organisation.");
-    else {
-      lines.push("J'ai trouvé **" + sites.length + " chantier(s)** dans la base de l'organisation :");
-      for (const site of sites) {
-        const status = ({ study: "À l'étude", active: "Actif", paused: "En pause", delivered: "Livré" } as Record<string, string>)[site.status] ?? site.status;
-        const place = [site.city, site.country].filter(Boolean).join(", ");
-        const progress = Number.isFinite(site.progress) ? " · Avancement : " + site.progress + "%" : "";
-        lines.push("- **" + site.name + "**" + (place ? " — " + place : "") + " · " + status + progress);
-      }
-    }
-  }
-  if (asksTasks) {
-    const remaining = snapshot.tasks.filter((task) => task.column !== "done").sort((a, b) => a.title.localeCompare(b.title, "fr"));
-    const projectsById = new Map(snapshot.projects.map((project) => [project.id, project.name]));
-    lines.push("## Tâches restant à terminer");
-    if (!remaining.length) lines.push("Aucune tâche non terminée n'est présente dans les données accessibles.");
-    else {
-      lines.push("**" + remaining.length + " tâche(s)** ne sont pas marquées comme terminées :");
-      const groups = new Map<string, typeof remaining>();
-      for (const task of remaining) {
-        const projectName = task.project || (task.projectId ? projectsById.get(task.projectId) : "") || "Projet non renseigné";
-        groups.set(projectName, [...(groups.get(projectName) ?? []), task]);
-      }
-      for (const [projectName, tasks] of groups) {
-        lines.push("### " + projectName);
-        for (const task of tasks) {
-          const state = ({ todo: "À faire", doing: "En cours", review: "En revue" } as Record<string, string>)[task.column] ?? task.column;
-          const owner = task.assignee ? " · Responsable : " + task.assignee : "";
-          lines.push("- " + task.title + " — " + state + owner);
-        }
-      }
-    }
-    if (asksSites) lines.push("\n**Précision :** les tâches sont liées aux projets dans les données actuelles, pas directement aux chantiers. Je ne les attribue donc pas artificiellement à un chantier.");
-  }
-  const answer = lines.join("\\n");
-  if (asksTasks) {
-    const rows = snapshot.tasks.filter((task) => task.column !== "done").map((task) => ({
-      task: task.title,
-      project: task.project || (task.projectId ? snapshot.projects.find((project) => project.id === task.projectId)?.name : "") || "Projet non renseigné",
-      status: ({ todo: "À faire", doing: "En cours", review: "En revue" } as Record<string, string>)[task.column] ?? task.column,
-      assignee: task.assignee || "Non assignée",
-      priority: task.priority || "Non renseignée",
-      dueAt: task.dueAt || "Non renseignée",
-      progress: Number.isFinite(task.progress) ? task.progress + " %" : "Non renseigné",
-    }));
-    const visualization = {
-      type: "interactiveTable",
-      title: "Vue opérationnelle des tâches restantes",
-      description: rows.length + " tâche(s) à terminer, issues des données de l'organisation.",
-      columns: [
-        { key: "task", label: "Tâche", type: "text" },
-        { key: "project", label: "Projet", type: "text" },
-        { key: "status", label: "Statut", type: "status" },
-        { key: "assignee", label: "Responsable", type: "text" },
-        { key: "priority", label: "Priorité", type: "text" },
-        { key: "dueAt", label: "Échéance", type: "date" },
-        { key: "progress", label: "Avancement", type: "text" }
-      ],
-      rows,
-      pageSize: 8
-    };
-    return answer + "\n\n<!--ARCHI_VIZ:" + JSON.stringify(visualization) + "-->";
-  }
-  return answer;
+function engineContext(role: string): EngineContext {
+  return {
+    today: new Date(), role,
+    canSee: (module) => canAccess(role as Parameters<typeof canAccess>[0], module as ModuleKey),
+    canWrite: WRITERS.includes(role),
+  };
 }
+
 export async function prepareArchiAI(prompt: string): Promise<{ text: string; plan: Plan | null }> {
   const session = readSession();
   if (!session?.organizationId) throw new Error("Aucune session ArchiPoint active.");
   const snapshot = await readSnapshot();
-  const groundedAnswer = buildGroundedPortfolioAnswer(prompt, snapshot);
-  if (groundedAnswer) return { text: groundedAnswer, plan: null };
+  const ctx = engineContext(session.role);
+
+  // 1. Lectures reconnues : réponse visuelle calculée sur les données réelles, sans appel au modèle.
+  const grounded = answerFromData(prompt, snapshot, ctx);
+  if (grounded) return { text: encodePayload(grounded), plan: null };
+
+  // 2. Question ouverte, formulaire ou action : le modèle raisonne, l'application vérifie ses visualisations.
   const context = JSON.stringify({
     user: { name: session.name, role: session.role, organizationId: session.organizationId, employeeId: session.employeeId },
+    today: ctx.today.toISOString().slice(0, 10),
     data: snapshot
   });
   const raw = await askGemini(SYSTEM_PROMPT + "\n\nContexte réel :\n" + context + "\n\nDemande :\n" + prompt);
   const plan = parsePlan(raw);
-  const visualSuffix = "\n\n<!--ARCHI_VIZ:" + JSON.stringify(plan.visualization) + "-->";
-  if (!plan.operations.length) return { text: plan.answer + (plan.visualization ? visualSuffix : ""), plan: null };
-  if (!WRITERS.includes(session.role)) return { text: "Ton rôle ne permet pas ces opérations.\n\n" + plan.answer, plan: null };
+  if (!plan.operations.length) return { text: encodePayload(composeOpenResponse(plan, snapshot, ctx)), plan: null };
+  if (!WRITERS.includes(session.role)) {
+    return { text: encodePayload(composeOpenResponse({ answer: "Ton rôle ne permet pas ces opérations.\n\n" + plan.answer }, snapshot, ctx)), plan: null };
+  }
   const summary = plan.operations.map((op, i) =>
     (i + 1) + ". " + (op.action === "create" ? "Créer " : "Modifier ") +
     ({ site: "un chantier", project: "un projet", task: "une tâche", event: "un événement" }[op.entity]) +
-    " : " + String(op.data.name ?? op.data.title ?? op.id ?? "")
+    " : " + String(op.data["name"] ?? op.data["title"] ?? op.id ?? "")
   ).join("\n");
-  return {
-    text: "**Préparation — aucune modification effectuée**\n\n" + plan.answer +
-      "\n\n" + summary + "\n\nPour exécuter ce plan, réponds exactement **CONFIRMER**. Toute autre demande annulera ce plan." + (plan.visualization ? visualSuffix : ""),
-    plan
-  };
+  const answer = "**Préparation — aucune modification effectuée**\n\n" + plan.answer + "\n\n" + summary +
+    "\n\nPour exécuter ce plan, réponds exactement **CONFIRMER**. Toute autre demande annulera ce plan.";
+  const response = composeOpenResponse({ ...plan, answer, spoken: "J'ai préparé " + plan.operations.length + (plan.operations.length > 1 ? " opérations" : " opération") + ". Rien n'est modifié tant que tu n'as pas dit confirmer." }, snapshot, ctx);
+  return { text: encodePayload(response), plan };
 }
 
 export async function executeArchiAI(plan: Plan): Promise<string> {
