@@ -27,7 +27,7 @@ export function useDeleteSite() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ site, user }: { site: Site; user?: string }) => {
+    mutationFn: async ({ site, user }: { site: Site; user?: string | undefined }) => {
       const orgId = organizationId();
       if (firebaseConfigured && orgId) {
         await deleteSite(requireFirebase().db, site.id);

@@ -54,7 +54,7 @@ function MapLayer({
   onSelect,
 }: {
   points: MapPoint[];
-  onSelect?: (id: string) => void;
+  onSelect?: ((id: string) => void) | undefined;
 }) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
@@ -167,7 +167,7 @@ export default function PointsMap({
 }: {
   points: MapPoint[];
   height?: number;
-  onSelect?: (id: string) => void;
+  onSelect?: ((id: string) => void) | undefined;
 }) {
   const first = points[0];
   const [view, setView] = useState<"map" | "list">("map");

@@ -475,6 +475,7 @@ function buildTasks(employees: Employee[]): Task[] {
       dueAt: dateKey(-(3 + i * 4)),
       tags,
       project: SITE_NAMES[i % SITE_NAMES.length]!,
+      progress: ({ todo: 0, doing: 50, review: 80, done: 100 } as const)[column],
     };
   });
 }

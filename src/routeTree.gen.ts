@@ -10,21 +10,25 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as GestionProjetRouteImport } from './routes/gestion-projet'
+import { Route as AideRouteImport } from './routes/aide'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
+import { Route as CguRouteImport } from './routes/cgu'
 import { Route as ChantiersRouteImport } from './routes/chantiers'
+import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as CongesRouteImport } from './routes/conges'
+import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ExportsRouteImport } from './routes/exports'
+import { Route as GestionProjetRouteImport } from './routes/gestion-projet'
 import { Route as ImportsRouteImport } from './routes/imports'
 import { Route as InvitationRouteImport } from './routes/invitation'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as MotDePasseRouteImport } from './routes/mot-de-passe'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PaieRouteImport } from './routes/paie'
 import { Route as ParametresRouteImport } from './routes/parametres'
-import { Route as PointeuseRouteImport } from './routes/pointeuse'
 import { Route as PresencesRouteImport } from './routes/presences'
 import { Route as ProfilRouteImport } from './routes/profil'
 import { Route as ProjetsRouteImport } from './routes/projets'
@@ -32,15 +36,16 @@ import { Route as RapportsRouteImport } from './routes/rapports'
 import { Route as TachesRouteImport } from './routes/taches'
 import { Route as EmployesIndexRouteImport } from './routes/employes.index'
 import { Route as EmployesIdRouteImport } from './routes/employes.$id'
+import { Route as PresencesConfigurationRouteImport } from './routes/presences.configuration'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GestionProjetRoute = GestionProjetRouteImport.update({
-  id: '/gestion-projet',
-  path: '/gestion-projet',
+const AideRoute = AideRouteImport.update({
+  id: '/aide',
+  path: '/aide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuditRoute = AuditRouteImport.update({
@@ -53,14 +58,29 @@ const CalendrierRoute = CalendrierRouteImport.update({
   path: '/calendrier',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CguRoute = CguRouteImport.update({
+  id: '/cgu',
+  path: '/cgu',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChantiersRoute = ChantiersRouteImport.update({
   id: '/chantiers',
   path: '/chantiers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
+  id: '/confidentialite',
+  path: '/confidentialite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CongesRoute = CongesRouteImport.update({
   id: '/conges',
   path: '/conges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookiesRoute = CookiesRouteImport.update({
+  id: '/cookies',
+  path: '/cookies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -71,6 +91,11 @@ const DocumentsRoute = DocumentsRouteImport.update({
 const ExportsRoute = ExportsRouteImport.update({
   id: '/exports',
   path: '/exports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GestionProjetRoute = GestionProjetRouteImport.update({
+  id: '/gestion-projet',
+  path: '/gestion-projet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImportsRoute = ImportsRouteImport.update({
@@ -86,6 +111,11 @@ const InvitationRoute = InvitationRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
+  id: '/mentions-legales',
+  path: '/mentions-legales',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MotDePasseRoute = MotDePasseRouteImport.update({
@@ -106,11 +136,6 @@ const PaieRoute = PaieRouteImport.update({
 const ParametresRoute = ParametresRouteImport.update({
   id: '/parametres',
   path: '/parametres',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PointeuseRoute = PointeuseRouteImport.update({
-  id: '/pointeuse',
-  path: '/pointeuse',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PresencesRoute = PresencesRouteImport.update({
@@ -148,179 +173,218 @@ const EmployesIdRoute = EmployesIdRouteImport.update({
   path: '/employes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PresencesConfigurationRoute = PresencesConfigurationRouteImport.update({
+  id: '/configuration',
+  path: '/configuration',
+  getParentRoute: () => PresencesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/aide': typeof AideRoute
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
+  '/cgu': typeof CguRoute
   '/chantiers': typeof ChantiersRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/conges': typeof CongesRoute
+  '/cookies': typeof CookiesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
-  '/gestion-projet': typeof GestionProjetRoute
-  '/gestion-projet': typeof GestionProjetRoute
   '/gestion-projet': typeof GestionProjetRoute
   '/imports': typeof ImportsRoute
   '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
   '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
-  '/pointeuse': typeof PointeuseRoute
-  '/presences': typeof PresencesRoute
+  '/presences': typeof PresencesRouteWithChildren
   '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
   '/employes/$id': typeof EmployesIdRoute
+  '/presences/configuration': typeof PresencesConfigurationRoute
   '/employes/': typeof EmployesIndexRoute
 }
 export interface FileRoutesByTo {
-  '/gestion-projet': typeof GestionProjetRoute
   '/': typeof IndexRoute
+  '/aide': typeof AideRoute
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
+  '/cgu': typeof CguRoute
   '/chantiers': typeof ChantiersRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/conges': typeof CongesRoute
+  '/cookies': typeof CookiesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
+  '/gestion-projet': typeof GestionProjetRoute
   '/imports': typeof ImportsRoute
   '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
   '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
-  '/pointeuse': typeof PointeuseRoute
-  '/presences': typeof PresencesRoute
+  '/presences': typeof PresencesRouteWithChildren
   '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
   '/employes/$id': typeof EmployesIdRoute
+  '/presences/configuration': typeof PresencesConfigurationRoute
   '/employes': typeof EmployesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/gestion-projet': typeof GestionProjetRoute
   '/': typeof IndexRoute
+  '/aide': typeof AideRoute
   '/audit': typeof AuditRoute
   '/calendrier': typeof CalendrierRoute
+  '/cgu': typeof CguRoute
   '/chantiers': typeof ChantiersRoute
+  '/confidentialite': typeof ConfidentialiteRoute
   '/conges': typeof CongesRoute
+  '/cookies': typeof CookiesRoute
   '/documents': typeof DocumentsRoute
   '/exports': typeof ExportsRoute
+  '/gestion-projet': typeof GestionProjetRoute
   '/imports': typeof ImportsRoute
   '/invitation': typeof InvitationRoute
   '/login': typeof LoginRoute
+  '/mentions-legales': typeof MentionsLegalesRoute
   '/mot-de-passe': typeof MotDePasseRoute
   '/notifications': typeof NotificationsRoute
   '/paie': typeof PaieRoute
   '/parametres': typeof ParametresRoute
-  '/pointeuse': typeof PointeuseRoute
-  '/presences': typeof PresencesRoute
+  '/presences': typeof PresencesRouteWithChildren
   '/profil': typeof ProfilRoute
   '/projets': typeof ProjetsRoute
   '/rapports': typeof RapportsRoute
   '/taches': typeof TachesRoute
   '/employes/$id': typeof EmployesIdRoute
+  '/presences/configuration': typeof PresencesConfigurationRoute
   '/employes/': typeof EmployesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/gestion-projet'
     | '/'
+    | '/aide'
     | '/audit'
     | '/calendrier'
+    | '/cgu'
     | '/chantiers'
+    | '/confidentialite'
     | '/conges'
+    | '/cookies'
     | '/documents'
     | '/exports'
+    | '/gestion-projet'
     | '/imports'
     | '/invitation'
     | '/login'
+    | '/mentions-legales'
     | '/mot-de-passe'
     | '/notifications'
     | '/paie'
     | '/parametres'
-    | '/pointeuse'
     | '/presences'
     | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
     | '/employes/$id'
+    | '/presences/configuration'
     | '/employes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/aide'
     | '/audit'
     | '/calendrier'
+    | '/cgu'
     | '/chantiers'
+    | '/confidentialite'
     | '/conges'
+    | '/cookies'
     | '/documents'
     | '/exports'
+    | '/gestion-projet'
     | '/imports'
     | '/invitation'
     | '/login'
+    | '/mentions-legales'
     | '/mot-de-passe'
     | '/notifications'
     | '/paie'
     | '/parametres'
-    | '/pointeuse'
     | '/presences'
     | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
     | '/employes/$id'
+    | '/presences/configuration'
     | '/employes'
   id:
     | '__root__'
     | '/'
+    | '/aide'
     | '/audit'
     | '/calendrier'
+    | '/cgu'
     | '/chantiers'
+    | '/confidentialite'
     | '/conges'
+    | '/cookies'
     | '/documents'
     | '/exports'
+    | '/gestion-projet'
     | '/imports'
     | '/invitation'
     | '/login'
+    | '/mentions-legales'
     | '/mot-de-passe'
     | '/notifications'
     | '/paie'
     | '/parametres'
-    | '/pointeuse'
     | '/presences'
     | '/profil'
     | '/projets'
     | '/rapports'
     | '/taches'
     | '/employes/$id'
+    | '/presences/configuration'
     | '/employes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  GestionProjetRoute: typeof GestionProjetRoute
+  AideRoute: typeof AideRoute
   AuditRoute: typeof AuditRoute
   CalendrierRoute: typeof CalendrierRoute
+  CguRoute: typeof CguRoute
   ChantiersRoute: typeof ChantiersRoute
+  ConfidentialiteRoute: typeof ConfidentialiteRoute
   CongesRoute: typeof CongesRoute
+  CookiesRoute: typeof CookiesRoute
   DocumentsRoute: typeof DocumentsRoute
   ExportsRoute: typeof ExportsRoute
+  GestionProjetRoute: typeof GestionProjetRoute
   ImportsRoute: typeof ImportsRoute
   InvitationRoute: typeof InvitationRoute
   LoginRoute: typeof LoginRoute
+  MentionsLegalesRoute: typeof MentionsLegalesRoute
   MotDePasseRoute: typeof MotDePasseRoute
   NotificationsRoute: typeof NotificationsRoute
   PaieRoute: typeof PaieRoute
   ParametresRoute: typeof ParametresRoute
-  PointeuseRoute: typeof PointeuseRoute
-  PresencesRoute: typeof PresencesRoute
+  PresencesRoute: typeof PresencesRouteWithChildren
   ProfilRoute: typeof ProfilRoute
   ProjetsRoute: typeof ProjetsRoute
   RapportsRoute: typeof RapportsRoute
@@ -331,18 +395,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/gestion-projet': {
-      id: '/gestion-projet'
-      path: '/gestion-projet'
-      fullPath: '/gestion-projet'
-      preLoaderRoute: typeof GestionProjetRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/': {
       id: '/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aide': {
+      id: '/aide'
+      path: '/aide'
+      fullPath: '/aide'
+      preLoaderRoute: typeof AideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/audit': {
@@ -359,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendrierRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cgu': {
+      id: '/cgu'
+      path: '/cgu'
+      fullPath: '/cgu'
+      preLoaderRoute: typeof CguRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chantiers': {
       id: '/chantiers'
       path: '/chantiers'
@@ -366,11 +437,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChantiersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/confidentialite': {
+      id: '/confidentialite'
+      path: '/confidentialite'
+      fullPath: '/confidentialite'
+      preLoaderRoute: typeof ConfidentialiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/conges': {
       id: '/conges'
       path: '/conges'
       fullPath: '/conges'
       preLoaderRoute: typeof CongesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookies': {
+      id: '/cookies'
+      path: '/cookies'
+      fullPath: '/cookies'
+      preLoaderRoute: typeof CookiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -385,6 +470,13 @@ declare module '@tanstack/react-router' {
       path: '/exports'
       fullPath: '/exports'
       preLoaderRoute: typeof ExportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gestion-projet': {
+      id: '/gestion-projet'
+      path: '/gestion-projet'
+      fullPath: '/gestion-projet'
+      preLoaderRoute: typeof GestionProjetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/imports': {
@@ -406,6 +498,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mentions-legales': {
+      id: '/mentions-legales'
+      path: '/mentions-legales'
+      fullPath: '/mentions-legales'
+      preLoaderRoute: typeof MentionsLegalesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mot-de-passe': {
@@ -434,13 +533,6 @@ declare module '@tanstack/react-router' {
       path: '/parametres'
       fullPath: '/parametres'
       preLoaderRoute: typeof ParametresRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pointeuse': {
-      id: '/pointeuse'
-      path: '/pointeuse'
-      fullPath: '/pointeuse'
-      preLoaderRoute: typeof PointeuseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/presences': {
@@ -492,27 +584,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/presences/configuration': {
+      id: '/presences/configuration'
+      path: '/configuration'
+      fullPath: '/presences/configuration'
+      preLoaderRoute: typeof PresencesConfigurationRouteImport
+      parentRoute: typeof PresencesRoute
+    }
   }
 }
 
+interface PresencesRouteChildren {
+  PresencesConfigurationRoute: typeof PresencesConfigurationRoute
+}
+
+const PresencesRouteChildren: PresencesRouteChildren = {
+  PresencesConfigurationRoute: PresencesConfigurationRoute,
+}
+
+const PresencesRouteWithChildren = PresencesRoute._addFileChildren(
+  PresencesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  GestionProjetRoute: GestionProjetRoute,
+  AideRoute: AideRoute,
   AuditRoute: AuditRoute,
   CalendrierRoute: CalendrierRoute,
+  CguRoute: CguRoute,
   ChantiersRoute: ChantiersRoute,
+  ConfidentialiteRoute: ConfidentialiteRoute,
   CongesRoute: CongesRoute,
+  CookiesRoute: CookiesRoute,
   DocumentsRoute: DocumentsRoute,
   ExportsRoute: ExportsRoute,
+  GestionProjetRoute: GestionProjetRoute,
   ImportsRoute: ImportsRoute,
   InvitationRoute: InvitationRoute,
   LoginRoute: LoginRoute,
+  MentionsLegalesRoute: MentionsLegalesRoute,
   MotDePasseRoute: MotDePasseRoute,
   NotificationsRoute: NotificationsRoute,
   PaieRoute: PaieRoute,
   ParametresRoute: ParametresRoute,
-  PointeuseRoute: PointeuseRoute,
-  PresencesRoute: PresencesRoute,
+  PresencesRoute: PresencesRouteWithChildren,
   ProfilRoute: ProfilRoute,
   ProjetsRoute: ProjetsRoute,
   RapportsRoute: RapportsRoute,

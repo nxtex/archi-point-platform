@@ -66,33 +66,33 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function parsePayload(value: unknown): ImportItem[] {
   if (!isObject(value)) throw new Error("Le contenu collé n'est pas un objet JSON.");
-  if (value.type === "archipoint_import") {
-    if (value.version !== ARCHIPOINT_JSON_VERSION) {
+  if (value["type"] === "archipoint_import") {
+    if (value["version"] !== ARCHIPOINT_JSON_VERSION) {
       throw new Error(`Version JSON non supportée. Attendu : "${ARCHIPOINT_JSON_VERSION}".`);
     }
-    if (!Array.isArray(value.items) || value.items.length === 0) {
+    if (!Array.isArray(value["items"]) || value["items"].length === 0) {
       throw new Error("Le lot ArchiPoint ne contient aucune entrée.");
     }
-    return value.items.map((item, index) => validateItem(item, index));
+    return value["items"].map((item, index) => validateItem(item, index));
   }
   return [validateItem(value, 0)];
 }
 
 function validateItem(value: unknown, index: number): ImportItem {
   if (!isObject(value)) throw new Error(`Entrée ${index + 1} invalide.`);
-  if (typeof value.type !== "string" || !Object.prototype.hasOwnProperty.call(ROUTES, value.type)) {
+  if (typeof value["type"] !== "string" || !Object.prototype.hasOwnProperty.call(ROUTES, value["type"])) {
     throw new Error(`Type inconnu à l'entrée ${index + 1}.`);
   }
-  if (value.version && value.version !== ARCHIPOINT_JSON_VERSION) {
+  if (value["version"] && value["version"] !== ARCHIPOINT_JSON_VERSION) {
     throw new Error(`Version non supportée à l'entrée ${index + 1}.`);
   }
-  if (!isObject(value.data)) {
+  if (!isObject(value["data"])) {
     throw new Error(`Les données de l'entrée ${index + 1} sont absentes ou invalides.`);
   }
   return {
-    type: value.type as ImportItem["type"],
-    version: String(value.version ?? ARCHIPOINT_JSON_VERSION),
-    data: value.data,
+    type: value["type"] as ImportItem["type"],
+    version: String(value["version"] ?? ARCHIPOINT_JSON_VERSION),
+    data: value["data"],
   };
 }
 
@@ -179,8 +179,8 @@ function normalizeTask(data: Record<string, unknown>, uid: string): Task {
     column: enumValue(stringValue(data, "column"), ["todo", "doing", "review", "done"] as const, "todo"),
     priority: enumValue(stringValue(data, "priority"), ["basse", "normale", "haute", "critique"] as const, "normale"),
     progress: Math.min(100, Math.max(0, numberValue(data, "progress"))),
-    assigneeId: typeof data.assigneeId === "string" ? data.assigneeId : null,
-    projectId: typeof data.projectId === "string" ? data.projectId : null,
+    assigneeId: typeof data["assigneeId"] === "string" ? data["assigneeId"] : null,
+    projectId: typeof data["projectId"] === "string" ? data["projectId"] : null,
     createdByUid: uid,
     updatedBy: uid,
     assignee: stringValue(data, "assignee"),
@@ -229,8 +229,8 @@ function resolveEmployee(data: Record<string, unknown>, employees: Employee[] | 
 }
 
 function normalizeAttendance(data: Record<string, unknown>): AttendanceRecord {
-  const checkIn = typeof data.checkIn === "string" ? data.checkIn : null;
-  const checkOut = typeof data.checkOut === "string" ? data.checkOut : null;
+  const checkIn = typeof data["checkIn"] === "string" ? data["checkIn"] : null;
+  const checkOut = typeof data["checkOut"] === "string" ? data["checkOut"] : null;
   const employeeId = stringValue(data, "employeeId");
   const date = stringValue(data, "date");
   const rawStatus = stringValue(data, "status", "present");
@@ -331,7 +331,7 @@ export function GlobalJsonImport() {
       if (!text.startsWith("{")) return;
       let parsed: unknown;
       try { parsed = JSON.parse(text); } catch { return; }
-      if (!isObject(parsed) || (parsed.type !== "archipoint_import" && !(typeof parsed.type === "string" && Object.prototype.hasOwnProperty.call(ROUTES, parsed.type)))) return;
+      if (!isObject(parsed) || (parsed["type"] !== "archipoint_import" && !(typeof parsed["type"] === "string" && Object.prototype.hasOwnProperty.call(ROUTES, parsed["type"])))) return;
       event.preventDefault();
       try {
         const items = parsePayload(parsed);

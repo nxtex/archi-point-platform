@@ -14,6 +14,7 @@ export interface Employee {
   photo: string;
   hiredAt: string;
   status: "active" | "leave" | "inactive";
+  leaveBalance?: number | undefined;
   site: string;
   monthHours: number;
   yearHours: number;
@@ -154,7 +155,7 @@ export type CalendarEventVisibility = "public" | "private" | "selected";
 export interface CalendarEvent {
   id: string;
   eventId: string;
-  organizationId?: string;
+  organizationId?: string | undefined;
   createdByUid: string;
   visibility: CalendarEventVisibility;
   participantIds: string[];
@@ -194,7 +195,7 @@ export interface AppSettings {
   weeklyReport: boolean;
   annualLeaveDays: number;
   orbForm?: "particles" | "planetary" | "spatial";
-  orbPalette?: "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white";
+  orbPalette?: "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white" | "earth";
   orbRing?: boolean;
 }
 

@@ -76,7 +76,7 @@ const PIN_GLYPHS: Record<MapPinStatus, string> = {
 };
 
 /** SVG natifs ArchiPoint : aucun chargement d'image externe. */
-export function pinIcon(options?: { status?: MapPinStatus; selected?: boolean; label?: string; pulse?: boolean }) {
+export function pinIcon(options?: { status?: MapPinStatus | undefined; selected?: boolean | undefined; label?: string | undefined; pulse?: boolean | undefined }) {
   const status = options?.selected ? "selection" : options?.status ?? "in_progress";
   const color = PIN_COLORS[status];
   const glyph = PIN_GLYPHS[status];

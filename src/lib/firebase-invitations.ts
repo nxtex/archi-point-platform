@@ -26,22 +26,22 @@ function toInvitation(snapshot: QueryDocumentSnapshot<DocumentData>): FirebaseIn
   const data = snapshot.data();
   return {
     token: snapshot.id,
-    employeeId: String(data.employeeId ?? ""),
-    employeeName: String(data.employeeName ?? ""),
-    email: String(data.email ?? ""),
-    role: data.role as Role,
-    organizationId: String(data.organizationId ?? ""),
-    invitedBy: String(data.invitedBy ?? ""),
-    createdAt: data.createdAt?.toDate?.() ?? new Date(0),
-    expiresAt: data.expiresAt?.toDate?.() ?? new Date(0),
-    acceptedAt: data.acceptedAt?.toDate?.() ?? null,
-    acceptedUid: typeof data.acceptedUid === "string" ? data.acceptedUid : null,
-    revokedAt: data.revokedAt?.toDate?.() ?? null,
+    employeeId: String(data["employeeId"] ?? ""),
+    employeeName: String(data["employeeName"] ?? ""),
+    email: String(data["email"] ?? ""),
+    role: data["role"] as Role,
+    organizationId: String(data["organizationId"] ?? ""),
+    invitedBy: String(data["invitedBy"] ?? ""),
+    createdAt: data["createdAt"]?.toDate?.() ?? new Date(0),
+    expiresAt: data["expiresAt"]?.toDate?.() ?? new Date(0),
+    acceptedAt: data["acceptedAt"]?.toDate?.() ?? null,
+    acceptedUid: typeof data["acceptedUid"] === "string" ? data["acceptedUid"] : null,
+    revokedAt: data["revokedAt"]?.toDate?.() ?? null,
   };
 }
 
 function publicAppOrigin(): string {
-  const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  const configuredOrigin = import.meta.env["VITE_PUBLIC_APP_URL"]?.trim().replace(/\/$/, "");
   if (configuredOrigin) return configuredOrigin;
   if (typeof window === "undefined") return "";
   const browserOrigin = window.location.origin;

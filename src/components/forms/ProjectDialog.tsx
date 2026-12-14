@@ -30,7 +30,7 @@ export function ProjectDialog({ project, open, onOpenChange }: { project?: Proje
   function set<K extends keyof Project>(key: K, value: Project[K]) { setForm((prev) => ({ ...prev, [key]: value })); }
   function submit() {
     const name = form.name.trim(), location = form.location.trim(), owner = form.owner.trim(), manager = form.manager.trim();
-    const missionRate = normalizeRate(form.missionRate), globalRate = normalizeRate(form.globalRate), previousGlobalRate = normalizeRate(form.previousGlobalRate ?? 0), objectiveMissionRate = normalizeRate(form.objectiveMissionRate ?? 0), objectiveGlobalRate = normalizeRate(form.objectiveGlobalRate ?? 0), requiredGlobalProgress = normalizeRate(form.requiredGlobalProgress ?? 0), monthProgress = Math.max(0, Number.isFinite(form.monthProgress) ? form.monthProgress : 0);
+    const missionRate = normalizeRate(form.missionRate), globalRate = normalizeRate(form.globalRate), previousGlobalRate = normalizeRate(form.previousGlobalRate ?? 0), objectiveMissionRate = normalizeRate(form.objectiveMissionRate ?? 0), objectiveGlobalRate = normalizeRate(form.objectiveGlobalRate ?? 0), requiredGlobalProgress = normalizeRate(form.requiredGlobalProgress ?? 0), monthProgress = Math.max(0, Number.isFinite(form.monthProgress) ? (form.monthProgress ?? 0) : 0);
     const budget = Math.max(0, Number.isFinite(form.budget) ? form.budget : 0), monthDone = Math.max(0, Number.isFinite(form.monthDone) ? form.monthDone : 0), nextMonth = Math.max(0, Number.isFinite(form.nextMonth) ? form.nextMonth : 0), dueAt = form.dueAt.slice(0, 10);
     if (!name) { toast.error("L'intitulé du projet est obligatoire"); return; }
     if (!location) { toast.error("La localisation du projet est obligatoire"); return; }

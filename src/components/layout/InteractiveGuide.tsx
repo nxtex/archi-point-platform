@@ -57,7 +57,7 @@ export function InteractiveGuide({
   forceOpen,
   onClose,
 }: {
-  uid?: string | null;
+  uid?: string | null | undefined;
   forceOpen: boolean;
   onClose: () => void;
 }) {
@@ -84,7 +84,7 @@ export function InteractiveGuide({
   React.useEffect(() => {
     if (!open || !PRESENCE_TOUR_INDICES.has(index)) return;
     const timer = window.setTimeout(() => {
-      const el = document.querySelector(STEPS[index].target ?? "");
+      const el = document.querySelector(STEPS[index]?.target ?? "");
       if (el instanceof HTMLElement) el.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 120);
     return () => window.clearTimeout(timer);

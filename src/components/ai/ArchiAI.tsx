@@ -418,10 +418,10 @@ function createOrb(canvas: HTMLCanvasElement, getSpeed: () => number, isReduced:
  const u3=(k:string,v:[number,number,number])=>{const u=uniforms[k];if(u)gl.uniform3fv(u,v);};
  const frame=(now:number)=>{raf=0;if(dead)return;const reduced=isReduced(),dt=reduced?0:Math.min(.05,Math.max(0,(now-last)/1000))*getSpeed();last=now;if(!reduced)simTime+=dt*(.55+Math.max(0,P.spin));if(reduced){mx=0;my=0;tx=0;ty=0;}else{mx+=(tx-mx)*.06;my+=(ty-my)*.06;}
  const targetVisual=ORB_VISUAL_STATES[visualState],visualBlend=reduced?1:1-Math.pow(.02,Math.max(dt,.001));for(const key of ["i","w","sp","a","c","p","g","r"] as const)visual[key]+=(targetVisual[key]-visual[key])*visualBlend;
- const cfg=ACTIVE_ORB_SETTINGS,target:[number,number,number]=cfg.form==="particles"?[1,0,0]:cfg.form==="planetary"?[0,1,0]:[0,0,1],formBlend=reduced?1:.06;for(let i=0;i<3;i++)form[i]+=(target[i]-form[i])*formBlend;
+ const cfg=ACTIVE_ORB_SETTINGS,target:[number,number,number]=cfg.form==="particles"?[1,0,0]:cfg.form==="planetary"?[0,1,0]:[0,0,1],formBlend=reduced?1:.06;for(let i=0;i<3;i++)form[i]=(form[i]??0)+((target[i]??0)-(form[i]??0))*formBlend;
  const pal=ORB_PALETTES[cfg.palette],r=canvas.getBoundingClientRect(),size=Math.max(1,Math.min(1000,Math.round(Math.max(r.width,220)*Math.min(window.devicePixelRatio||1,1.5))));if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size;}
  gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
- const ur=uniforms.res,um=uniforms.m;if(ur)gl.uniform2f(ur,size,size);if(um)gl.uniform2f(um,mx,my);
+ const ur=uniforms["res"],um=uniforms["m"];if(ur)gl.uniform2f(ur,size,size);if(um)gl.uniform2f(um,mx,my);
  const successPulse=visualState==="success"&&!reduced?Math.max(0,1-(now-successAt)/600):0;const breathe=reduced?0:visual.a*Math.sin(simTime*6.28318/Math.max(.1,visual.c));
  u1("T",simTime*visual.sp);u1("I",Math.min(1.6,Math.max(.05,visual.i+successPulse*.35)));u1("W",Math.min(1,Math.max(0,visual.w+successPulse*.3)));u1("G",visual.g);u1("S",Math.max(.72,Math.min(1.35,P.pop*(1+breathe+successPulse*.1))));u1("P",Math.max(0,Math.min(1,visual.p/70)));u1("sh",P.vortex*.12);u1("wv",successPulse>0?successPulse:Math.max(0,Math.min(.95,P.sweep)));u1("rg",visual.r>0?visual.r:(P.prog===1?2:P.prog===2?1:0));u1("pg",Math.max(0,Math.min(1,P.prog)));u1("dk",1);u3("A",pal.a);u3("B",pal.b);u3("D",pal.d);u3("F",form);u1("O",cfg.ring?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
  if(P.alpha>.002)raf=requestAnimationFrame(frame);else gl.clear(gl.COLOR_BUFFER_BIT);};
@@ -464,9 +464,9 @@ function sampleAt(h: Sample[], t: number, out: Sample) {
   const n = h.length;
   const copy = (s: Sample) => { out.x = s.x; out.y = s.y; out.d = s.d; };
   if (n === 0) { out.x = 0; out.y = 0; out.d = 0; return; }
-  if (t <= h[0].t) return copy(h[0]);
+  if (t <= h[0]!.t) return copy(h[0]!);
   for (let i = n - 1; i > 0; i--) {
-    const a = h[i - 1], b = h[i];
+    const a = h[i - 1]!, b = h[i]!;
     if (t >= a.t) {
       if (t >= b.t) return copy(b);
       const k = (t - a.t) / (b.t - a.t || 1);
@@ -474,7 +474,7 @@ function sampleAt(h: Sample[], t: number, out: Sample) {
       return;
     }
   }
-  copy(h[n - 1]);
+  copy(h[n - 1]!);
 }
 
 function createRuntime(env: Env): Runtime {
@@ -513,19 +513,20 @@ function createRuntime(env: Env): Runtime {
       sampleAt(hist, now - (i + 1) * 45, tmp);
       const k = (tmp.d * (1 - 0.08 * (i + 1))) / 100;
       const g = ghosts[i];
+      if (!g) continue;
       g.style.transform = `translate3d(${(tmp.x - curX).toFixed(2)}px,${(tmp.y - curY).toFixed(2)}px,0) translate(-50%,-50%) scale(${k.toFixed(3)})`;
       g.style.opacity = (0.28 * Math.pow(1 - i / 6, 1.5) * trailVis).toFixed(3);
     }
   };
 
   const applyPath = () => {
-    const u = vals.u ?? 0, H = geo.H;
+    const u = vals["u"] ?? 0, H = geo.H;
     curX = bez(u, 0, geo.dir * 0.3 * H, 0);
-    curY = bez(u, H, 0.6 * H, 0) + (vals.yOff ?? 0);
+    curY = bez(u, H, 0.6 * H, 0) + (vals["yOff"] ?? 0);
     mover.style.transform = `translate3d(${curX.toFixed(2)}px,${curY.toFixed(2)}px,0)`;
     const now = performance.now();
     hist.push({ t: now, x: curX, y: curY, d: curD });
-    while (hist.length > 2 && hist[0].t < now - 500) hist.shift();
+    while (hist.length > 2 && hist[0]!.t < now - 500) hist.shift();
     renderTrail();
   };
 
@@ -555,22 +556,22 @@ function createRuntime(env: Env): Runtime {
       if (n === "w") curD = v;
     };
   });
-  CH.inScale = (v) => {
+  CH["inScale"] = (v) => {
     actor.style.setProperty("--inScale", fmt(v));
     form.style.filter = v >= 0.999 ? "none" : `blur(${fmt((1 - v) * 15)}px)`;
   };
-  CH.sOp = (v) => status.style.setProperty("--sOp", fmt(v));
-  CH.sTy = (v) => status.style.setProperty("--sTy", fmt(v));
-  CH.cHalo = (v) => root.style.setProperty("--oCenter", fmt(v));
-  CH.u = () => applyPath();
-  CH.yOff = () => applyPath();
-  CH.trail = (v) => { trailVis = v; renderTrail(); };
-  CH.pulse = (v) => {
+  CH["sOp"] = (v) => status.style.setProperty("--sOp", fmt(v));
+  CH["sTy"] = (v) => status.style.setProperty("--sTy", fmt(v));
+  CH["cHalo"] = (v) => root.style.setProperty("--oCenter", fmt(v));
+  CH["u"] = () => applyPath();
+  CH["yOff"] = () => applyPath();
+  CH["trail"] = (v) => { trailVis = v; renderTrail(); };
+  CH["pulse"] = (v) => {
     if (v < 0) { pulse.style.opacity = "0"; return; }
     pulse.style.opacity = fmt(0.5 * (1 - v));
     pulse.style.transform = `scale(${fmt(1 + v)})`;
   };
-  CH.wp = applyWords;
+  CH["wp"] = applyWords;
   ORB_KEYS.forEach((name) => {
     CH["orb." + name] = (v) => {
       orb.P[name] = v;
@@ -579,11 +580,11 @@ function createRuntime(env: Env): Runtime {
   });
 
   const set = (ch: string, v: number) => { vals[ch] = v; dirty.add(ch); };
-  const flush = () => { dirty.forEach((ch) => CH[ch]?.(vals[ch])); dirty.clear(); };
+  const flush = () => { dirty.forEach((ch) => CH[ch]?.(vals[ch] ?? 0)); dirty.clear(); };
   const setNow = (ch: string, v: number) => { vals[ch] = v; CH[ch]?.(v); };
   const resetChannels = () => {
     setNow("w", geo.pw);
-    for (const ch of Object.keys(INIT)) setNow(ch, INIT[ch]);
+    for (const ch of Object.keys(INIT)) setNow(ch, INIT[ch] ?? 0);
   };
 
   /* ── timeline engine ── */
@@ -620,7 +621,7 @@ function createRuntime(env: Env): Runtime {
       if (sig.aborted || ctl.stop) return;
       i = (i + 1) % COPY.labels.length;
       orb.P.prog = i % 4;
-      env.ui.swapLabel(COPY.labels[i]);
+      env.ui.swapLabel(COPY.labels[i] ?? "");
     }
   };
 
@@ -653,7 +654,7 @@ function createRuntime(env: Env): Runtime {
       /* think — until the answer settled AND the minimum time elapsed */
       env.ui.setPhase("think");
       orb.setState("thinking");
-      env.ui.live(COPY.labels[0]);
+      env.ui.live(COPY.labels[0] ?? "");
       const ctl = { stop: false };
       void labelLoop(sig, ctl);
       const t0 = performance.now();
@@ -731,7 +732,7 @@ function createRuntime(env: Env): Runtime {
     const inMs = kind === "reset" ? 420 : 200;
     env.ui.setPhase("reset");
 
-    const out: Track[] = [T("cHalo", vals.cHalo ?? 0, 0, 0, outMs, E.out)];
+    const out: Track[] = [T("cHalo", vals["cHalo"] ?? 0, 0, 0, outMs, E.out)];
     for (const ch of FADE) {
       const v = vals[ch] ?? 0;
       if (v > 0.001) out.push(T(ch, v, 0, 0, outMs, E.out));
@@ -849,7 +850,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const voiceRequestRef = useRef(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
-  const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0], prev: null, n: 0 });
+  const [lbl, setLbl] = useState<{ cur: string; prev: string | null; n: number }>({ cur: COPY.labels[0] ?? "", prev: null, n: 0 });
   const [answer, setAnswer] = useState("");
   const [followUp, setFollowUp] = useState("");
   const [turns, setTurns] = useState<Array<{ id: number; question: string; answer: string }>>([]);
@@ -941,7 +942,7 @@ export default function ArchiAI(props: ArchiAIProps) {
       ui: {
         setPhase: (p) => { phaseRef.current = p; setPhaseState(p); },
         swapLabel: (name) => setLbl((l) => (l.cur === name ? l : { cur: name, prev: l.cur, n: l.n + 1 })),
-        resetLabel: () => setLbl((l) => ({ cur: COPY.labels[0], prev: null, n: l.n + 1 })),
+        resetLabel: () => setLbl((l) => ({ cur: COPY.labels[0] ?? "", prev: null, n: l.n + 1 })),
         setAnswer: (s) => setAnswer(s),
         clearInput: () => setValue(""),
         live: (s) => { if (liveRef.current) liveRef.current.textContent = s; },

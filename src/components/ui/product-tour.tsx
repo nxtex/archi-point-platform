@@ -119,7 +119,7 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
         : preferred === "right" ? ["left", "bottom", "top"]
         : ["right", "bottom", "top"];
       placement = alternatives.find(fits) ?? preferred;
-    } else if (!preferred || preferred === "auto") {
+    } else if (!preferred) {
       const alternatives: Array<"top" | "bottom" | "right" | "left"> =
         viewport.w < 640 ? ["bottom", "top", "right", "left"] : ["bottom", "top", "right", "left"];
       placement = alternatives.find(fits) ?? "bottom";
@@ -129,7 +129,7 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   let top = viewport.h / 2 - card.h / 2;
   if (rect) {
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    if (placement === "bottom") { left = cx - card.w / 2; top = rect.bottom + gap + pad; }
+    if (placement === "bottom") { left = cx - card.w / 2; top = rect.top + rect.height + gap + pad; }
     if (placement === "top") { left = cx - card.w / 2; top = rect.top - gap - pad - card.h; }
     if (placement === "right") { left = rect.left + rect.width + gap + pad; top = cy - card.h / 2; }
     if (placement === "left") { left = rect.left - gap - pad - card.w; top = cy - card.h / 2; }

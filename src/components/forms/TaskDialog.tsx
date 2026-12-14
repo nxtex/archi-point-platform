@@ -50,7 +50,7 @@ export function TaskDialog({
   task?: Task | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  defaultProject?: string;
+  defaultProject?: string | undefined;
 }) {
   const save = useSaveTask();
   const remove = useDeleteTask();

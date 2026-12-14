@@ -105,7 +105,7 @@ function Dashboard() {
     { name: "Livré", value: (projects ?? []).filter((p) => p.status === "livré").length },
   ].filter((item) => item.value > 0);
   const projectProgress = (projects ?? []).slice(0, 8).map((p) => ({ name: p.name, avancement: p.progress }));
-  const globalProjectProgress = projects?.length ? Math.round(projects.reduce((sum, p) => sum + p.progress, 0) / projects.length) : 0;
+  const globalProjectProgress = projects?.length ? Math.round((projects as ReadonlyArray<{ progress: number }>).reduce<number>((sum, p) => sum + p.progress, 0) / projects.length) : 0;
   const openTasks = (tasks ?? []).filter((task) => task.column !== "done");
   const overdueTasks = openTasks.filter((task) => task.dueAt && task.dueAt < todayKey);
   const pendingLeaves = (leaves ?? []).filter((leave) => leave.status === "en attente");
@@ -164,7 +164,7 @@ function Dashboard() {
                   <Download className="size-4" /> Rapport du mois
                 </Link>
               ) : (
-                <Link to="/pointeuse">Pointer maintenant</Link>
+                <Link to="/presences">Pointer maintenant</Link>
               )}
             </Button>
           </div>

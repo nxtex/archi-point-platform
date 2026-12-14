@@ -106,9 +106,9 @@ function AttendancePage() {
     try {
       targetUid = await resolveEmployeeUserId(requireFirebase().db, org, selectedEmployee.id);
     } catch {
-      return toast.error("Impossible de retrouver le compte de cet employé. Veuillez réessayer.");
+      { toast.error("Impossible de retrouver le compte de cet employé. Veuillez réessayer."); return; }
     }
-    if (!targetUid) return toast.error("Aucun compte utilisateur n'est lié à cet employé.");
+    if (!targetUid) { toast.error("Aucun compte utilisateur n'est lié à cet employé."); return; }
     const record: PresenceRecord = { id: `${selectedEmployee.id}_${date}`, organizationId: org, employeeId: selectedEmployee.id, userId: targetUid, createdByUid: current?.createdByUid ?? user.uid, date, checkIn: null, checkOut: null, mode: "site", state, siteId: null, siteName: "", latitude: null, longitude: null, accuracy: null, distanceMeters: null, geolocationUsed: false, authorization: "standard", refusalReason: null, comment: comment.trim() || (state === "absent" ? "Absence enregistrée par le responsable." : "Congé enregistré par le responsable."), createdAt: current?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), updatedBy: user.uid };
     const targetUserId = targetUid;
     saveRecord.mutate(record, { onSuccess: () => { if (firebaseConfigured && targetUserId !== user.uid) void notifyEmployee(requireFirebase().db, org, user.uid, selectedEmployee.id, targetUserId, { type: state === "absent" ? "absence" : "conge", severity: state === "absent" ? "warning" : "info", title: state === "absent" ? "Absence enregistrée" : "Congé enregistré", detail: state === "absent" ? `Une absence a été enregistrée pour le ${date}.` : `Un congé a été enregistré pour le ${date}.`, entityType: "attendances", entityId: record.id }); } });

@@ -122,9 +122,9 @@ export function DashboardLayout({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const childById = useMemo(() => new Map(DEFAULT_MODULES.map((module, index) => [module.id, childArray[index]])), [childArray]);
+  const childById = useMemo(() => new Map<string, (typeof childArray)[number] | undefined>(DEFAULT_MODULES.map((module, index) => [module.id, childArray[index]] as const)), [childArray]);
   const available = modules.filter((module) => childById.has(module.id));
-  const labels = new Map((moduleNames ?? DEFAULT_MODULES.map((module) => module.label)).map((label, index) => [DEFAULT_MODULES[index]?.id, label]));
+  const labels = new Map<string | undefined, string>((moduleNames ?? DEFAULT_MODULES.map((module) => module.label)).map((label, index) => [DEFAULT_MODULES[index]?.id, label]));
 
   const toggleModule = (id: string) => {
     setModules((current) =>

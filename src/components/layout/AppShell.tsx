@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pendingArchiPlan = useRef<Awaited<ReturnType<typeof prepareArchiAI>>["plan"]>(null);
   const { theme, toggle } = useTheme();
   const { settings, update: updateSettings } = useSettings();
-  const { user, setRole, signOut, can, canSee } = useAuth();
+  const { user, signOut, can, canSee } = useAuth();
   const { data: alerts } = useAlerts();
   const unreadAlerts = (alerts ?? []).filter((alert) => !alert.read).length;
   const navigate = useNavigate();
@@ -469,14 +469,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 "solar gold":"solar-gold", "emeraude":"emerald", "emerald":"emerald",
                 "blanc polaire":"polar-white", "polar white":"polar-white"
               };
-              updateSettings({ orbPalette: palettes[paletteMatch[0]] });
+              const chosenPalette = palettes[paletteMatch[0]];
+              if (chosenPalette) updateSettings({ orbPalette: chosenPalette });
               pendingArchiPlan.current = null;
               return "La palette de l’Orb a été changée. Tu peux aussi retrouver toutes ses options dans Paramètres, section Orb.";
             }
             if (openSettings || orbSettings || (!mentionsModule && /\b(ou se trouve|ou trouver|comment acceder|ouvrir)\b/.test(command))) {
               pendingArchiPlan.current = null;
               setArchiAiOpen(false);
-              await navigate({ to: "/parametres", hash: orbSettings ? "orb-settings" : undefined });
+              await navigate({ to: "/parametres", ...(orbSettings ? { hash: "orb-settings" } : {}) });
               return "Je t’ouvre les paramètres" + (orbSettings ? ", directement sur la section Orb." : ".");
             }
             if (/\b(dashboard|tableau de bord)\b/.test(command) && /\b(ouvrir|emmene|aller|affiche|montre)\b/.test(command)) {

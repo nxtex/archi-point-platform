@@ -131,17 +131,17 @@ export async function listDocuments(db: Firestore, organizationId: string, viewe
     rows = [...unique.values()];
   }
   return rows.map((data) => ({
-    id: String(data.id),
-    name: String(data.name ?? ""),
-    category: String(data.category ?? "Administratif") as DocumentEntry["category"],
-    linkedTo: String(data.linkedTo ?? "Général"),
-    size: Number(data.size ?? 0),
-    mime: String(data.mime ?? "application/octet-stream"),
-    addedBy: String(data.addedBy ?? data.addedByUid ?? ""),
-    addedAt: String(data.addedAt ?? ""),
-    note: typeof data.note === "string" && data.note ? data.note : undefined,
-    storagePath: typeof data.storagePath === "string" && data.storagePath ? data.storagePath : undefined,
-    downloadUrl: typeof data.downloadUrl === "string" && data.downloadUrl ? data.downloadUrl : null,
+    id: String(data["id"]),
+    name: String(data["name"] ?? ""),
+    category: String(data["category"] ?? "Administratif") as DocumentEntry["category"],
+    linkedTo: String(data["linkedTo"] ?? "Général"),
+    size: Number(data["size"] ?? 0),
+    mime: String(data["mime"] ?? "application/octet-stream"),
+    addedBy: String(data["addedBy"] ?? data["addedByUid"] ?? ""),
+    addedAt: String(data["addedAt"] ?? ""),
+    note: typeof data["note"] === "string" && data["note"] ? data["note"] : undefined,
+    storagePath: typeof data["storagePath"] === "string" && data["storagePath"] ? data["storagePath"] : undefined,
+    downloadUrl: typeof data["downloadUrl"] === "string" && data["downloadUrl"] ? data["downloadUrl"] : null,
   }));
 }
 
@@ -180,8 +180,8 @@ export async function saveSettingsRemote(db: Firestore, organizationId: string, 
 }
 
 export async function saveAttendanceRemote(db: Firestore, organizationId: string, record: Record<string, unknown>, actorUid: string): Promise<void> {
-  const employeeId = String(record.employeeId ?? "");
-  let userId = typeof record.userId === "string" && record.userId ? record.userId : "";
+  const employeeId = String(record["employeeId"] ?? "");
+  let userId = typeof record["userId"] === "string" && record["userId"] ? record["userId"] : "";
   if (!userId) {
     const userSnap = await getDocs(query(collection(db, "users"), where("organizationId", "==", organizationId), where("employeeId", "==", employeeId)));
     userId = userSnap.docs[0]?.id ?? actorUid;
@@ -190,27 +190,27 @@ export async function saveAttendanceRemote(db: Firestore, organizationId: string
     organizationId,
     employeeId,
     userId,
-    createdByUid: String(record.createdByUid ?? actorUid),
-    date: String(record.date ?? ""),
-    checkIn: record.checkIn ?? null,
-    checkOut: record.checkOut ?? null,
-    mode: String(record.mode ?? "site"),
-    state: String(record.state ?? (record.status === "justified" ? "leave" : record.status === "absent" ? "absent" : "present")),
-    siteId: record.siteId ?? null,
-    siteName: String(record.siteName ?? record.site ?? ""),
-    latitude: record.latitude ?? null,
-    longitude: record.longitude ?? null,
-    accuracy: record.accuracy ?? null,
-    distanceMeters: record.distanceMeters ?? null,
-    geolocationUsed: Boolean(record.geolocationUsed ?? false),
-    authorization: String(record.authorization ?? "standard"),
-    refusalReason: String(record.refusalReason ?? ""),
-    comment: String(record.comment ?? ""),
-    createdAt: record.createdAt ?? new Date().toISOString(),
+    createdByUid: String(record["createdByUid"] ?? actorUid),
+    date: String(record["date"] ?? ""),
+    checkIn: record["checkIn"] ?? null,
+    checkOut: record["checkOut"] ?? null,
+    mode: String(record["mode"] ?? "site"),
+    state: String(record["state"] ?? (record["status"] === "justified" ? "leave" : record["status"] === "absent" ? "absent" : "present")),
+    siteId: record["siteId"] ?? null,
+    siteName: String(record["siteName"] ?? record["site"] ?? ""),
+    latitude: record["latitude"] ?? null,
+    longitude: record["longitude"] ?? null,
+    accuracy: record["accuracy"] ?? null,
+    distanceMeters: record["distanceMeters"] ?? null,
+    geolocationUsed: Boolean(record["geolocationUsed"] ?? false),
+    authorization: String(record["authorization"] ?? "standard"),
+    refusalReason: String(record["refusalReason"] ?? ""),
+    comment: String(record["comment"] ?? ""),
+    createdAt: record["createdAt"] ?? new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     updatedBy: actorUid,
   };
-  await commitWrite(setDoc(doc(db, "attendances", String(record.id)), payload, { merge: true }), `upsert attendances/${String(record.id)}`);
+  await commitWrite(setDoc(doc(db, "attendances", String(record["id"])), payload, { merge: true }), `upsert attendances/${String(record["id"])}`);
 }
 
 export async function listAuditLogs(db: Firestore, organizationId: string): Promise<Array<Record<string, unknown> & { id: string }>> {
@@ -219,7 +219,7 @@ export async function listAuditLogs(db: Firestore, organizationId: string): Prom
 }
 
 export async function saveAuditLog(db: Firestore, organizationId: string, entry: Record<string, unknown>): Promise<void> {
-  await setDoc(doc(collection(db, "auditLogs")), { ...entry, organizationId, actorUid: String(entry.actorUid ?? "") });
+  await setDoc(doc(collection(db, "auditLogs")), { ...entry, organizationId, actorUid: String(entry["actorUid"] ?? "") });
 }
 export async function listSites(db: Firestore, organizationId: string): Promise<Site[]> {
   const [siteSnap, employeeSnap] = await Promise.all([
@@ -229,25 +229,25 @@ export async function listSites(db: Firestore, organizationId: string): Promise<
   const employees = new Map(employeeSnap.docs.map((item) => [item.id, item.data() as Record<string, unknown>]));
   return siteSnap.docs.map((item) => {
     const data = item.data() as Record<string, unknown>;
-    const managerId = typeof data.managerId === "string" ? data.managerId : "";
+    const managerId = typeof data["managerId"] === "string" ? data["managerId"] : "";
     const managerData = managerId ? employees.get(managerId) : undefined;
     const manager =
-      typeof data.manager === "string"
-        ? data.manager
+      typeof data["manager"] === "string"
+        ? data["manager"]
         : managerData
-          ? `${String(managerData.firstName ?? "")} ${String(managerData.lastName ?? "")}`.trim()
+          ? `${String(managerData["firstName"] ?? "")} ${String(managerData["lastName"] ?? "")}`.trim()
           : "";
-    const explicitTeamIds = Array.isArray(data.teamEmployeeIds) ? data.teamEmployeeIds.filter((id): id is string => typeof id === "string") : [];
+    const explicitTeamIds = Array.isArray(data["teamEmployeeIds"]) ? data["teamEmployeeIds"].filter((id): id is string => typeof id === "string") : [];
     // Backward compatibility: older employee assignments were stored on employees.site.
-    const siteName = String(data.name ?? "");
+    const siteName = String(data["name"] ?? "");
     const legacyTeamIds = employeeSnap.docs
-      .filter((employeeDoc) => String((employeeDoc.data() as Record<string, unknown>).site ?? "").trim().toLowerCase() === siteName.trim().toLowerCase())
+      .filter((employeeDoc) => String((employeeDoc.data() as Record<string, unknown>)["site"] ?? "").trim().toLowerCase() === siteName.trim().toLowerCase())
       .map((employeeDoc) => employeeDoc.id);
     const team = Array.from(new Set([...explicitTeamIds, ...legacyTeamIds]));
     const teamMembers = team.map((employeeId) => {
       const employee = employees.get(employeeId);
       if (!employee) return "";
-      return `${String(employee.firstName ?? "")} ${String(employee.lastName ?? "")}`.trim();
+      return `${String(employee["firstName"] ?? "")} ${String(employee["lastName"] ?? "")}`.trim();
     }).filter(Boolean);
     return {
       id: item.id,
@@ -279,19 +279,19 @@ export async function listTasks(db: Firestore, organizationId: string): Promise<
       typeof data.assignee === "string" && data.assignee
         ? data.assignee
         : employee
-          ? `${String(employee.firstName ?? "")} ${String(employee.lastName ?? "")}`.trim()
+          ? `${String(employee["firstName"] ?? "")} ${String(employee["lastName"] ?? "")}`.trim()
           : "";
     const projectName =
       typeof data.project === "string" && data.project
         ? data.project
         : project
-          ? String(project.name ?? "")
+          ? String(project["name"] ?? "")
           : "";
     return {
       ...data,
       id: item.id,
       assignee,
-      assigneePhoto: typeof data.assigneePhoto === "string" ? data.assigneePhoto : String(employee?.photo ?? ""),
+      assigneePhoto: typeof data.assigneePhoto === "string" ? data.assigneePhoto : String(employee?.["photo"] ?? ""),
       project: projectName,
       assigneeId: typeof data.assigneeId === "string" ? data.assigneeId : null,
       projectId: typeof data.projectId === "string" ? data.projectId : null,
@@ -303,14 +303,14 @@ export async function listEmployees(db: Firestore, organizationId: string): Prom
     getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId))),
     getDocs(query(collection(db, "sites"), where("organizationId", "==", organizationId))),
   ]);
-  const sites = new Map(siteSnap.docs.map((item) => [item.id, String(item.data().name ?? "")]));
+  const sites = new Map(siteSnap.docs.map((item) => [item.id, String(item.data()["name"] ?? "")]));
   return employeeSnap.docs.map((item) => {
     const data = item.data() as Record<string, unknown>;
-    const siteId = typeof data.siteId === "string" ? data.siteId : "";
+    const siteId = typeof data["siteId"] === "string" ? data["siteId"] : "";
     return {
       id: item.id,
       ...(data as Omit<Employee, "id" | "site">),
-      site: typeof data.site === "string" ? data.site : (sites.get(siteId) ?? ""),
+      site: typeof data["site"] === "string" ? data["site"] : (sites.get(siteId) ?? ""),
     };
   });
 }
@@ -344,7 +344,7 @@ export async function saveSite(db: Firestore, organizationId: string, item: Site
   const employeeSnap = await getDocs(query(collection(db, "employees"), where("organizationId", "==", organizationId)));
   const managerEntry = employeeSnap.docs.find((entry) => {
     const value = entry.data() as Record<string, unknown>;
-    return `${String(value.firstName ?? "")} ${String(value.lastName ?? "")}`.trim() === manager.trim();
+    return `${String(value["firstName"] ?? "")} ${String(value["lastName"] ?? "")}`.trim() === manager.trim();
   });
   const payload = {
     ...data,
@@ -375,11 +375,11 @@ export async function saveTask(
   const assigneeEntry =
     item.assigneeId
       ? employees.find((entry) => entry.id === item.assigneeId)
-      : employees.find((entry) => `${String(entry.data.firstName ?? "")} ${String(entry.data.lastName ?? "")}`.trim() === item.assignee.trim());
+      : employees.find((entry) => `${String(entry.data["firstName"] ?? "")} ${String(entry.data["lastName"] ?? "")}`.trim() === item.assignee.trim());
   const projectEntry =
     item.projectId
       ? projects.find((entry) => entry.id === item.projectId)
-      : projects.find((entry) => String(entry.data.name ?? "") === item.project.trim());
+      : projects.find((entry) => String(entry.data["name"] ?? "") === item.project.trim());
   const payload = {
     ...item,
     organizationId,

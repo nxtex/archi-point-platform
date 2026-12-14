@@ -21,22 +21,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function parsePlan(raw: string): Plan {
   const cleaned = raw.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
   const parsed = JSON.parse(cleaned) as unknown;
-  if (!isRecord(parsed) || typeof parsed.answer !== "string" || !Array.isArray(parsed.operations)) {
+  if (!isRecord(parsed) || typeof parsed["answer"] !== "string" || !Array.isArray(parsed["operations"])) {
     throw new Error("La réponse de l'IA n'a pas le format d'action attendu. Reformule la demande.");
   }
-  if (parsed.operations.length > 20) throw new Error("Une demande peut contenir au maximum 20 opérations.");
-  for (const item of parsed.operations) {
-    if (!isRecord(item) || !["create", "update"].includes(String(item.action)) ||
-      !["site", "project", "task", "event"].includes(String(item.entity)) || !isRecord(item.data)) {
+  if (parsed["operations"].length > 20) throw new Error("Une demande peut contenir au maximum 20 opérations.");
+  for (const item of parsed["operations"]) {
+    if (!isRecord(item) || !["create", "update"].includes(String(item["action"])) ||
+      !["site", "project", "task", "event"].includes(String(item["entity"])) || !isRecord(item["data"])) {
       throw new Error("Le plan contient une opération invalide. Aucune donnée n'a été modifiée.");
     }
-    if (item.action === "update" && typeof item.id !== "string") throw new Error("Une modification doit cibler un identifiant existant.");
+    if (item["action"] === "update" && typeof item["id"] !== "string") throw new Error("Une modification doit cibler un identifiant existant.");
   }
   return {
-    answer: parsed.answer, operations: parsed.operations as Operation[],
-    ...(isRecord(parsed.visualization) ? { visualization: parsed.visualization } : {}),
-    ...(typeof parsed.spoken === "string" && parsed.spoken.trim() ? { spoken: parsed.spoken } : {}),
-    ...(Array.isArray(parsed.recommendations) ? { recommendations: parsed.recommendations } : {}),
+    answer: parsed["answer"], operations: parsed["operations"] as Operation[],
+    ...(isRecord(parsed["visualization"]) ? { visualization: parsed["visualization"] } : {}),
+    ...(typeof parsed["spoken"] === "string" && parsed["spoken"].trim() ? { spoken: parsed["spoken"] } : {}),
+    ...(Array.isArray(parsed["recommendations"]) ? { recommendations: parsed["recommendations"] } : {}),
   };
 }
 async function readSnapshot() {
@@ -129,53 +129,53 @@ export async function executeArchiAI(plan: Plan): Promise<string> {
     if (operation.action === "update") {
       if (!operation.id) throw new Error("Identifiant manquant pour la modification.");
       const existing = await getDoc(doc(db, collectionName, operation.id));
-      if (!existing.exists() || existing.data().organizationId !== session.organizationId) {
+      if (!existing.exists() || existing.data()["organizationId"] !== session.organizationId) {
         throw new Error("Modification refusée : l'élément n'existe pas dans ton organisation.");
       }
     }
     const data: Record<string, unknown> = { ...operation.data, organizationId: session.organizationId };
-    if (typeof data.projectRef === "string") {
-      const linkedProjectId = createdRefs.get(data.projectRef);
-      if (!linkedProjectId) throw new Error("Projet lié introuvable dans le plan : " + data.projectRef);
-      data.projectId = linkedProjectId;
-      delete data.projectRef;
+    if (typeof data["projectRef"] === "string") {
+      const linkedProjectId = createdRefs.get(data["projectRef"]);
+      if (!linkedProjectId) throw new Error("Projet lié introuvable dans le plan : " + data["projectRef"]);
+      data["projectId"] = linkedProjectId;
+      delete data["projectRef"];
     }
     if ((operation.entity === "site" || operation.entity === "project") && !MANAGERS.includes(session.role)) {
       throw new Error("Seuls les responsables peuvent gérer les chantiers et projets.");
     }
     if (operation.entity === "site") {
-      if (typeof data.lat !== "number" || typeof data.lng !== "number" ||
-        data.lat < -90 || data.lat > 90 || data.lng < -180 || data.lng > 180) {
+      if (typeof data["lat"] !== "number" || typeof data["lng"] !== "number" ||
+        data["lat"] < -90 || data["lat"] > 90 || data["lng"] < -180 || data["lng"] > 180) {
         throw new Error("Coordonnées GPS manquantes ou invalides : chantier non enregistré.");
       }
-      data.radius = 20;
-      data.teamEmployeeIds = Array.isArray(data.team) ? data.team : [];
-      delete data.team;
+      data["radius"] = 20;
+      data["teamEmployeeIds"] = Array.isArray(data["team"]) ? data["team"] : [];
+      delete data["team"];
     }
     if (operation.entity === "task") {
-      if (typeof data.title !== "string" || !data.title.trim() ||
-        !["todo", "doing", "review", "done"].includes(String(data.column)) ||
-        !["basse", "normale", "haute", "critique"].includes(String(data.priority)) ||
-        !Array.isArray(data.tags)) throw new Error("Tâche incomplète : titre, statut, priorité et tags sont requis.");
-      data.createdByUid = operation.action === "create" ? session.uid : data.createdByUid ?? session.uid;
-      data.updatedBy = session.uid;
-      data.assigneeId = data.assigneeId ?? null;
-      data.projectId = data.projectId ?? null;
+      if (typeof data["title"] !== "string" || !data["title"].trim() ||
+        !["todo", "doing", "review", "done"].includes(String(data["column"])) ||
+        !["basse", "normale", "haute", "critique"].includes(String(data["priority"])) ||
+        !Array.isArray(data["tags"])) throw new Error("Tâche incomplète : titre, statut, priorité et tags sont requis.");
+      data["createdByUid"] = operation.action === "create" ? session.uid : data["createdByUid"] ?? session.uid;
+      data["updatedBy"] = session.uid;
+      data["assigneeId"] = data["assigneeId"] ?? null;
+      data["projectId"] = data["projectId"] ?? null;
     }
     if (operation.entity === "event") {
       Object.assign(data, {
-        eventId: id, createdByUid: operation.action === "create" ? session.uid : data.createdByUid ?? session.uid,
-        visibility: data.visibility ?? "public", participantIds: data.participantIds ?? []
+        eventId: id, createdByUid: operation.action === "create" ? session.uid : data["createdByUid"] ?? session.uid,
+        visibility: data["visibility"] ?? "public", participantIds: data["participantIds"] ?? []
       });
     }
     await setDoc(doc(db, collectionName, id), data, { merge: operation.action === "update" });
     const saved = await getDoc(doc(db, collectionName, id));
-    if (!saved.exists() || saved.data().organizationId !== session.organizationId) {
+    if (!saved.exists() || saved.data()["organizationId"] !== session.organizationId) {
       throw new Error("La vérification de l'enregistrement a échoué pour " + id + ".");
     }
     if (operation.action === "create" && operation.ref) createdRefs.set(operation.ref, id);
     results.push((operation.action === "create" ? "Créé" : "Modifié") + " : " +
-      String(data.name ?? data.title ?? id) + " (ID " + id + ")");
+      String(data["name"] ?? data["title"] ?? id) + " (ID " + id + ")");
   }
   return "**Écritures confirmées par Firestore :**\n" + results.map((item) => "• " + item).join("\n") +
     "\n\nLes règles Firestore ont été appliquées. Consulte le module concerné pour retrouver les éléments.";

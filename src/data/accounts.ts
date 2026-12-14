@@ -127,7 +127,7 @@ export function createInvitation(input: NewInvitation): Invitation {
 }
 
 function publicAppOrigin(): string {
-  const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  const configuredOrigin = import.meta.env["VITE_PUBLIC_APP_URL"]?.trim().replace(/\/$/, "");
   if (configuredOrigin) return configuredOrigin;
   if (typeof window === "undefined") return "";
   const browserOrigin = window.location.origin;

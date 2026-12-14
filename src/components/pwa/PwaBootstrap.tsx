@@ -16,6 +16,7 @@ export function PwaBootstrap() {
     }
 
     register();
+    return undefined;
   }, []);
 
   return null;
