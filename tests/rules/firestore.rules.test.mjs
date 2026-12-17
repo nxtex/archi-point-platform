@@ -164,6 +164,115 @@ describe("AUTH-03 — lecture des invitations", () => {
   });
 });
 
+describe("AUTH-04 — prévention de l'escalade de privilèges", () => {
+  const invitation = (role) => ({
+    token: "invite-role-test",
+    email: "new-user@example.com",
+    employeeId: "e-new",
+    employeeName: "New User",
+    role,
+    organizationId: ORG,
+    invitedBy: "rh",
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    acceptedAt: null,
+    acceptedUid: null,
+    revokedAt: null,
+  });
+
+  it("refuse à RH de créer une invitation Direction", async () => {
+    await assertFails(as("rh").doc("invitations/invite-rh-direction").set(invitation("Direction")));
+  });
+
+  it("autorise la Direction à inviter un autre compte Direction", async () => {
+    await assertSucceeds(as("direction").doc("invitations/invite-direction-direction").set({
+      ...invitation("Direction"),
+      invitedBy: "direction",
+    }));
+  });
+
+  it("refuse à RH de promouvoir directement un membre", async () => {
+    await assertFails(as("rh").doc("users/emp").update({ role: "Direction" }));
+  });
+});
+
+describe("AUTH-05 — attribution des rôles", () => {
+  it("autorise la Direction à attribuer un rôle valide à un membre de son organisation", async () => {
+    await assertSucceeds(as("direction").doc("users/emp").update({ role: "RH" }));
+  });
+
+  it("refuse à RH de modifier le rôle d'un membre", async () => {
+    await assertFails(as("rh").doc("users/emp").update({ role: "Chef de projet" }));
+  });
+
+  it("refuse un rôle qui ne figure pas dans la liste autorisée", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ role: "Super Admin" }));
+  });
+});
+
+describe("AUTH-06 — prévention de l'auto-élévation", () => {
+  it("un employé ne peut pas modifier son propre rôle", async () => {
+    await assertFails(as("emp").doc("users/emp").update({ role: "Direction" }));
+  });
+
+  it("RH ne peut pas s'attribuer le rôle Direction", async () => {
+    await assertFails(as("rh").doc("users/rh").update({ role: "Direction" }));
+  });
+
+  it("un utilisateur ne peut pas modifier son propre organizationId", async () => {
+    await assertFails(as("emp").doc("users/emp").update({ organizationId: "org2" }));
+  });
+});
+
+describe("AUTH-07 — protection des attributs sensibles du profil", () => {
+  it("la Direction ne peut pas ajouter isSuperAdmin", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ isSuperAdmin: true }));
+  });
+
+  it("la Direction ne peut pas injecter une liste permissions", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ permissions: ["admin", "payroll"] }));
+  });
+
+  it("la Direction ne peut pas modifier l'adresse e-mail du profil", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ email: "attacker@example.com" }));
+  });
+
+  it("la Direction ne peut pas modifier l'identifiant de l'organisation", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ organizationId: "org2" }));
+  });
+
+  it("un utilisateur ne peut pas modifier son employeeId", async () => {
+    await assertFails(as("emp").doc("users/emp").update({ employeeId: "e-dir" }));
+  });
+});
+
+describe("AUTH-08 — cohérence des permissions côté serveur", () => {
+  it("un champ permissions ajouté au profil ne donne pas de droits supplémentaires", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("users/emp").update({ permissions: ["admin", "payroll", "write"] });
+    });
+    await assertFails(as("emp").doc("documents/contrat").get());
+  });
+
+  it("un rôle Consultation ne peut pas créer une tâche même avec des permissions déclarées", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("users/lecteur").update({ permissions: ["admin", "write"] });
+    });
+    await assertFails(as("lecteur").doc("tasks/auth-08").set({
+      organizationId: ORG,
+      title: "Tentative",
+      column: "todo",
+      priority: "normale",
+      assigneeId: null,
+      dueAt: "2026-12-17",
+      tags: [],
+      projectId: null,
+      createdByUid: "lecteur",
+      updatedBy: "lecteur",
+    }));
+  });
+});
+
 describe("Documents confidentiels", () => {
   it("un employé ne lit pas un contrat", async () => { await assertFails(as("emp").doc("documents/contrat").get()); });
   it("les RH lisent un contrat", async () => { await assertSucceeds(as("rh").doc("documents/contrat").get()); });
