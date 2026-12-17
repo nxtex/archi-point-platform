@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 type GuideStep = TourStep & { module?: ModuleKey; permission?: string; roles?: Role[] };
 
 const INTRO: Record<Role, string> = {
-  Direction: "Vous avez accès à tous les modules. La visite met l’accent sur le pilotage, l’équipe et le contrôle.",
+  Direction: "La visite est centrée sur le pilotage, le suivi de l’équipe et le contrôle.",
   RH: "Votre visite couvre les employés, les présences, les imports, les congés et les rapports.",
   "Chef de projet": "Votre visite suit vos missions : projets, tâches, chantiers, équipe et rapports.",
   "Conducteur de travaux": "Votre visite est centrée sur le terrain : pointage, chantiers et tâches du jour.",
@@ -34,16 +34,22 @@ const punch = (id: string, title: string, content: string): GuideStep => ({
 
 function buildSteps(role: Role): GuideStep[] {
   const everyone = dataScope(role) === "all";
+  // La Direction ne pointe pas : elle suit seulement les présences de l'équipe.
+  const punches = role !== "Direction";
   return [
     { chapter: "Démarrer", title: `Bienvenue, profil ${role}`, content: INTRO[role], placement: "center" },
     page("Démarrer", "dashboard", "Votre cockpit", everyone ? "Les indicateurs et alertes de toute l’entreprise sont réunis ici." : "Vos indicateurs, alertes et raccourcis sont réunis ici."),
-    page("Pointage", "presences", "Présences", everyone ? "Suivez les présences du personnel et pointez les vôtres." : "Enregistrez ici vos arrivées et vos sorties."),
-    punch("mode", "1. Choisir le mode", "Chantier fixe, Mobile, Sans géolocalisation ou Télétravail, selon ce que votre compte autorise."),
-    punch("location", "2. Choisir le lieu", "Sélectionnez le chantier ou le Bureau Archimed."),
-    punch("map", "3. Vérifier votre position", "Pour un pointage sur site, vous devez être dans la zone autorisée."),
-    punch("punch", "4. Pointer l’arrivée", "Une fois la visite fermée, cliquez sur « Pointer l’arrivée »."),
+    punches
+      ? page("Pointage", "presences", "Présences", everyone ? "Suivez les présences du personnel et pointez les vôtres." : "Enregistrez ici vos arrivées et vos sorties.")
+      : page("Équipe", "presences", "Suivi des présences", "Consultez les présences de votre personnel."),
+    ...(punches ? [
+      punch("mode", "1. Choisir le mode", "Chantier fixe, Mobile, Sans géolocalisation ou Télétravail, selon ce que votre compte autorise."),
+      punch("location", "2. Choisir le lieu", "Sélectionnez le chantier ou le Bureau Archimed."),
+      punch("map", "3. Vérifier votre position", "Pour un pointage sur site, vous devez être dans la zone autorisée."),
+      punch("punch", "4. Pointer l’arrivée", "Une fois la visite fermée, cliquez sur « Pointer l’arrivée »."),
+    ] : []),
     page("Équipe", "employes", "Employés", canInvite(role) ? "Gérez les fiches, invitez des collaborateurs et administrez les comptes." : "Consultez l’annuaire de l’équipe."),
-    page("Équipe", "imports", "Import des pointages", "Importez des pointages en lot au lieu de les saisir un par un.", { permission: "write" }),
+    page("Équipe", "imports", "Import des pointages", "Importez en lot les pointages de l’équipe.", { permission: "write" }),
     page("Équipe", "conges", "Congés", everyone ? "Suivez les demandes et absences du personnel." : "Consultez vos congés et préparez vos demandes."),
     page("Travail", "chantiers", "Chantiers", "Localisation, équipes et avancement de chaque site."),
     page("Travail", "projets", "Projets", role === "Consultation" ? "Suivez l’avancement des missions." : "Structurez les missions et suivez leur avancement."),
@@ -73,9 +79,7 @@ export function InteractiveGuide({ uid, forceOpen, onClose }: { uid?: string | n
   const role: Role = user?.role ?? "Consultation";
   const steps = buildSteps(role).filter((s) =>
     (!s.module || canSee(s.module)) && (!s.permission || can(s.permission as Parameters<typeof can>[0])) && (!s.roles || s.roles.includes(role)));
-  // Une clé par rôle : un changement de rôle ne reprend pas l'ancien parcours.
   const stepKey = `${STEP_PREFIX}${uid ?? ""}:${role}`;
-  // Les étapes sont reconstruites à chaque rendu : on garde la même référence pour la mesure.
   const stable = React.useMemo(() => steps, [role, steps.length]);
 
   const changeStep = (nextIndex: number) => {
