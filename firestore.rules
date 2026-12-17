@@ -101,6 +101,7 @@ service cloud.firestore {
         );
 
       allow create: if signedIn()
+        && request.auth.token.email_verified == true
         && uid == request.auth.uid
         && request.resource.data.organizationId is string
         && request.resource.data.organizationId != ''
@@ -142,10 +143,25 @@ service cloud.firestore {
             'updatedAt'
           ]);
 
+      // La Direction ne peut modifier que les champs de profil explicitement autorisés.
+      // Les attributs de privilège inconnus (ex. isSuperAdmin) restent immuables.
       allow update: if admin()
         && resource.data.organizationId == organizationId()
         && request.resource.data.organizationId == resource.data.organizationId
-        && validRole(request.resource.data.role);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'role',
+          'employeeId',
+          'displayName',
+          'photoURL',
+          'phone',
+          'updatedAt'
+        ])
+        && validRole(request.resource.data.role)
+        && (request.resource.data.employeeId == null || request.resource.data.employeeId is string)
+        && (request.resource.data.displayName == null || request.resource.data.displayName is string)
+        && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
+        && (request.resource.data.phone == null || request.resource.data.phone is string)
+        && (request.resource.data.updatedAt == null || request.resource.data.updatedAt is timestamp);
 
       allow delete: if admin()
         && sameOrg(resource.data);
@@ -212,7 +228,11 @@ service cloud.firestore {
 
     match /invitations/{invitationId} {
 
-      allow get: if true;
+      // Une invitation complète n'est lisible qu'après authentification
+      // par le compte dont l'adresse correspond à celle invitée.
+      allow get: if signedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email == resource.data.email;
 
       allow list: if manager()
         && resource.data.organizationId == organizationId();
@@ -246,6 +266,7 @@ service cloud.firestore {
       // Acceptation par la personne invitée : seuls acceptedAt et
       // acceptedUid changent, l'invitation doit être valide et non expirée.
       allow update: if signedIn()
+        && request.auth.token.email_verified == true
         && resource.data.email == request.auth.token.email
         && resource.data.acceptedAt == null
         && resource.data.revokedAt == null

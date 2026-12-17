@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, ImagePlus, KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut as firebaseSignOut, updateProfile } from "firebase/auth";
 import { getDoc, serverTimestamp, doc, setDoc } from "firebase/firestore";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -63,6 +63,15 @@ function InvitationPage() {
         const createCode = error instanceof Error && "code" in error ? String((error as Error & { code?: string }).code) : "";
         if (createCode !== "auth/email-already-in-use") throw error;
         credential = await signInWithEmailAndPassword(auth, invitation.email, password);
+      }
+
+      if (!credential.user.emailVerified) {
+        await sendEmailVerification(credential.user, { url: window.location.href });
+        await firebaseSignOut(auth);
+        toast.success("Vérifiez votre adresse e-mail", {
+          description: "Ouvrez le lien envoyé par e-mail, puis revenez sur cette invitation et connectez-vous pour finaliser la création du compte.",
+        });
+        return;
       }
 
       const name = displayName.trim() || invitation.employeeName;

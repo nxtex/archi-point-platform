@@ -59,6 +59,100 @@ before(async () => {
 after(async () => env.cleanup());
 beforeEach(seed);
 
+describe("AUTH-01 — vérification de l'adresse e-mail à l'acceptation", () => {
+  async function seedInvitation() {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("invitations/invite-auth-01").set({
+        token: "invite-auth-01",
+        email: "invitee@example.com",
+        employeeId: "e-invitee",
+        employeeName: "Invitee",
+        role: "Employé",
+        organizationId: ORG,
+        invitedBy: "direction",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        acceptedAt: null,
+        acceptedUid: null,
+        revokedAt: null,
+      });
+    });
+  }
+
+  it("refuse l'acceptation si l'e-mail du compte n'est pas vérifié", async () => {
+    await seedInvitation();
+    const db = env.authenticatedContext("invitee-unverified", {
+      email: "invitee@example.com",
+      email_verified: false,
+    }).firestore();
+    await assertFails(db.doc("invitations/invite-auth-01").update({
+      acceptedAt: new Date(),
+      acceptedUid: "invitee-unverified",
+    }));
+  });
+
+  it("autorise l'acceptation si l'e-mail du compte est vérifié", async () => {
+    await seedInvitation();
+    const db = env.authenticatedContext("invitee-verified", {
+      email: "invitee@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertSucceeds(db.doc("invitations/invite-auth-01").update({
+      acceptedAt: new Date(),
+      acceptedUid: "invitee-verified",
+    }));
+  });
+});
+
+describe("AUTH-02 — restrictions de modification des profils par la Direction", () => {
+  it("refuse l'ajout d'un champ de privilège non autorisé", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ isSuperAdmin: true }));
+  });
+
+  it("autorise la modification du rôle dans la liste des rôles valides", async () => {
+    await assertSucceeds(as("direction").doc("users/emp").update({ role: "RH" }));
+  });
+
+  it("interdit à la Direction de déplacer un profil vers une autre organisation", async () => {
+    await assertFails(as("direction").doc("users/emp").update({ organizationId: "org2" }));
+  });
+});
+
+describe("AUTH-03 — lecture des invitations", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("invitations/invite-auth-03").set({
+        token: "invite-auth-03",
+        email: "invitee@example.com",
+        employeeId: "e-invitee",
+        employeeName: "Invitee",
+        role: "Employé",
+        organizationId: ORG,
+        invitedBy: "direction",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        acceptedAt: null,
+        acceptedUid: null,
+        revokedAt: null,
+      });
+    });
+  });
+
+  it("refuse la lecture anonyme d'une invitation", async () => {
+    await assertFails(env.unauthenticatedContext().firestore().doc("invitations/invite-auth-03").get());
+  });
+
+  it("autorise la lecture au compte authentifié correspondant à l'e-mail invité", async () => {
+    const db = env.authenticatedContext("invitee", { email: "invitee@example.com" }).firestore();
+    await assertSucceeds(db.doc("invitations/invite-auth-03").get());
+  });
+
+  it("refuse la lecture à un compte authentifié avec une autre adresse", async () => {
+    const db = env.authenticatedContext("other", { email: "other@example.com" }).firestore();
+    await assertFails(db.doc("invitations/invite-auth-03").get());
+  });
+});
+
 describe("Documents confidentiels", () => {
   it("un employé ne lit pas un contrat", async () => { await assertFails(as("emp").doc("documents/contrat").get()); });
   it("les RH lisent un contrat", async () => { await assertSucceeds(as("rh").doc("documents/contrat").get()); });
