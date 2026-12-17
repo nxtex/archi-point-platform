@@ -13,12 +13,14 @@ export type TourProps = {
 };
 
 type Rect = { top: number; left: number; width: number; height: number };
-const SPRING = { type: "spring" as const, stiffness: 260, damping: 24, mass: 0.8 };
+const SPRING = { type: "spring" as const, stiffness: 260, damping: 28, mass: 0.8 };
+// Déplacement sans rebond pour la zone mise en évidence et la carte.
+const GLIDE = { type: "tween" as const, duration: 0.45, ease: "easeInOut" as const };
 const NO_SCROLLBAR = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const SLIDE = {
-  enter: (d: number) => ({ opacity: 0, x: d * 70, scale: 0.94, filter: "blur(8px)" }),
-  center: { opacity: 1, x: 0, scale: 1, filter: "blur(0px)" },
-  exit: (d: number) => ({ opacity: 0, x: d * -70, scale: 0.94, filter: "blur(8px)" }),
+  enter: (d: number) => ({ opacity: 0, x: d * 32 }),
+  center: { opacity: 1, x: 0 },
+  exit: (d: number) => ({ opacity: 0, x: d * -32 }),
 };
 
 function findVisible(selector?: string) {
@@ -27,18 +29,6 @@ function findVisible(selector?: string) {
     const r = el.getBoundingClientRect();
     return window.getComputedStyle(el).visibility !== "hidden" && r.width > 0 && r.height > 0;
   }) ?? null;
-}
-
-// Orbe animé pour les étapes sans cible (accueil et fin).
-function Orb({ still }: { still: boolean }) {
-  return (
-    <div aria-hidden className="relative mx-auto mb-4 mt-2 size-20">
-      {[0, 1, 2].map((i) => (
-        <motion.span key={i} className="absolute inset-0 rounded-full border border-primary" style={{ opacity: 0.3 }} {...(still ? {} : { animate: { scale: [0.6, 1.25], opacity: [0.8, 0] }, transition: { duration: 2.4, delay: i * 0.8, repeat: Infinity, ease: "easeOut" } })} />
-      ))}
-      <motion.span className="absolute inset-5 rounded-full bg-primary shadow-[0_0_32px_var(--primary)]" {...(still ? {} : { animate: { scale: [1, 1.18, 1] }, transition: { duration: 2.4, repeat: Infinity } })} />
-    </div>
-  );
 }
 
 export function Tour({ steps, open, onOpenChange, index: controlledIndex, onIndexChange, onFinish, onSkip, showProgress = true, clickToNext = false, dark }: TourProps) {
@@ -69,13 +59,13 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   const back = React.useCallback(() => { if (!first) setIndex(index - 1); }, [first, setIndex, index]);
 
   React.useEffect(() => {
-    if (!open) return;
-    setRect(null);
+    // On garde l'ancienne zone tant que la nouvelle cible n'est pas trouvée : elle glisse de l'une à l'autre.
+    if (!open || !step?.target) { setRect(null); return; }
     let scrolled = false;
-    const measure = () => {
+    const measure = (giveUp = false) => {
       setViewport({ w: window.innerWidth, h: window.innerHeight });
-      const el = findVisible(step?.target);
-      if (!el) { setRect(null); return; }
+      const el = findVisible(step.target);
+      if (!el) { if (giveUp) setRect(null); return; }
       if (!scrolled) {
         scrolled = true;
         const small = window.innerWidth < 768;
@@ -85,10 +75,11 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
       const r = el.getBoundingClientRect();
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
-    const timers = Array.from({ length: 11 }, (_, i) => window.setTimeout(measure, 60 + i * 150));
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => { timers.forEach((t) => window.clearTimeout(t)); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+    const update = () => measure();
+    const timers = Array.from({ length: 11 }, (_, i) => window.setTimeout(() => measure(i === 10), 60 + i * 150));
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => { timers.forEach((t) => window.clearTimeout(t)); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
   }, [open, step, reduce]);
 
   React.useEffect(() => {
@@ -139,18 +130,17 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
     <motion.div className="pointer-events-auto fixed inset-0 z-[100] overflow-hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduce ? 0 : 0.3 }} role="dialog" aria-modal="true" aria-label={step.title}>
       {clickToNext && <button type="button" aria-label="Étape suivante" className="absolute inset-0" onClick={next} />}
       {spot ? (
-        <motion.div className="pointer-events-none absolute rounded-2xl" initial={reduce ? false : { top: 0, left: 0, width: viewport.w, height: viewport.h }} animate={spot} transition={reduce ? { duration: 0 } : SPRING} style={{ boxShadow: `0 0 0 9999px ${ink}`, outline: "2px solid var(--primary)", outlineOffset: 3 }}>
-          {!reduce && [0, 1].map((i) => <motion.span key={`${index}-${i}`} className="absolute inset-0 rounded-2xl shadow-[0_0_24px_var(--primary)]" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0], scale: [1, 1.12 + i * 0.08] }} transition={{ duration: 1.8, delay: i * 0.6, repeat: Infinity }} />)}
+        <motion.div className="pointer-events-none absolute rounded-2xl" initial={false} animate={spot} transition={reduce ? { duration: 0 } : GLIDE} style={{ boxShadow: `0 0 0 9999px ${ink}`, outline: "2px solid var(--primary)", outlineOffset: 3 }}>
+          {!reduce && <motion.span key={index} className="absolute inset-0 rounded-2xl shadow-[0_0_20px_var(--primary)]" initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0] }} transition={{ duration: 2, delay: 0.45, repeat: Infinity }} />}
         </motion.div>
-      ) : <div className="pointer-events-none absolute inset-0 backdrop-blur-sm" style={{ background: ink }} />}
+      ) : <div className="pointer-events-none absolute inset-0" style={{ background: ink }} />}
       <motion.div
         key={mobile ? (atTop ? "top" : "bottom") : "desktop"}
         ref={setCardEl}
         className={`absolute max-h-[75dvh] overflow-y-auto overflow-x-hidden border border-border bg-card p-4 text-card-foreground shadow-2xl ${NO_SCROLLBAR} ${mobile ? `inset-x-2 rounded-3xl ${atTop ? "top-[calc(8px+env(safe-area-inset-top))]" : "bottom-[calc(8px+env(safe-area-inset-bottom))]"}` : "w-[340px] rounded-2xl"}`}
-        style={{ transformPerspective: 900 }}
-        initial={reduce ? false : mobile ? { y: atTop ? "-120%" : "120%", scale: 0.85, rotateX: atTop ? -25 : 25 } : { opacity: 0, scale: 0.85, rotateX: 18, left, top }}
-        animate={mobile ? { y: 0, scale: 1, rotateX: 0 } : { opacity: 1, scale: 1, rotateX: 0, left, top }}
-        transition={reduce ? { duration: 0 } : SPRING}
+        initial={reduce ? false : mobile ? { y: atTop ? "-120%" : "120%" } : { opacity: 0, scale: 0.96, left, top }}
+        animate={mobile ? { y: 0 } : { opacity: 1, scale: 1, left, top }}
+        transition={reduce ? { duration: 0 } : GLIDE}
       >
         {chapters.length > 1 && (
           <nav aria-label="Chapitres de la visite" className="mb-3 flex flex-wrap gap-1">
@@ -170,28 +160,27 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: reduce ? 0 : 0.22 }}
+            transition={{ duration: reduce ? 0 : 0.2, ease: "easeInOut" }}
             {...(mobile ? { drag: "x" as const, dragConstraints: { left: 0, right: 0 }, dragElastic: 0.5, onDragEnd: (_: unknown, info: { offset: { x: number } }) => { if (info.offset.x < -60 && !last) next(); else if (info.offset.x > 60) back(); } } : {})}
           >
-            {!step.target && <Orb still={reduce} />}
             <div className="flex items-start justify-between gap-3">
               <h3 className="text-base font-semibold md:text-sm">{step.title}</h3>
               <button type="button" onClick={() => close(false)} className="min-h-9 min-w-9 rounded-md text-muted-foreground hover:bg-secondary" aria-label="Fermer la visite">×</button>
             </div>
-            <motion.div className="mt-1.5 text-sm leading-relaxed text-muted-foreground md:text-[13px]" aria-live="polite" initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : 0.14 }}>{step.content}</motion.div>
+            <div className="mt-1.5 text-sm leading-relaxed text-muted-foreground md:text-[13px]" aria-live="polite">{step.content}</div>
           </motion.div>
         </AnimatePresence>
         {showProgress && (
           <div className="mt-4 flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-              <motion.div className="h-full rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" initial={false} animate={{ width: `${((index + 1) / steps.length) * 100}%` }} transition={reduce ? { duration: 0 } : SPRING} />
+              <motion.div className="h-full rounded-full bg-primary" initial={false} animate={{ width: `${((index + 1) / steps.length) * 100}%` }} transition={reduce ? { duration: 0 } : GLIDE} />
             </div>
             <span className="text-[11px] tabular-nums text-muted-foreground">{index + 1} / {steps.length}</span>
           </div>
         )}
         <div className="mt-3 flex justify-end gap-2">
           {!first && <button type="button" onClick={back} className="min-h-11 rounded-lg px-4 text-xs text-muted-foreground hover:bg-secondary">Retour</button>}
-          <motion.button ref={primaryRef} type="button" onClick={next} data-tour-primary {...(reduce ? {} : { whileHover: { scale: 1.04 }, whileTap: { scale: 0.92 } })} className="min-h-11 rounded-lg bg-primary px-5 text-xs font-medium text-primary-foreground max-md:flex-1">{last ? "Terminer" : "Suivant"}</motion.button>
+          <motion.button ref={primaryRef} type="button" onClick={next} data-tour-primary {...(reduce ? {} : { whileTap: { scale: 0.96 } })} className="min-h-11 rounded-lg bg-primary px-5 text-xs font-medium text-primary-foreground max-md:flex-1">{last ? "Terminer" : "Suivant"}</motion.button>
         </div>
       </motion.div>
     </motion.div>,
