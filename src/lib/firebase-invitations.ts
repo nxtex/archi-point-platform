@@ -52,7 +52,7 @@ function publicAppOrigin(): string {
 export function invitationStatus(invitation: FirebaseInvitation): InvitationStatus {
   if (invitation.revokedAt) return "révoquée";
   if (invitation.acceptedAt) return "acceptée";
-  if (invitation.expiresAt.getTime() < Date.now()) return "expirée";
+  if (invitation.expiresAt.getTime() <= Date.now()) return "expirée";
   return "en attente";
 }
 
