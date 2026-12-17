@@ -142,8 +142,19 @@ describe("AUTH-03 — lecture des invitations", () => {
     await assertFails(env.unauthenticatedContext().firestore().doc("invitations/invite-auth-03").get());
   });
 
-  it("autorise la lecture au compte authentifié correspondant à l'e-mail invité", async () => {
-    const db = env.authenticatedContext("invitee", { email: "invitee@example.com" }).firestore();
+  it("refuse la lecture au compte correspondant tant que son e-mail n'est pas vérifié", async () => {
+    const db = env.authenticatedContext("invitee-unverified", {
+      email: "invitee@example.com",
+      email_verified: false,
+    }).firestore();
+    await assertFails(db.doc("invitations/invite-auth-03").get());
+  });
+
+  it("autorise la lecture au compte vérifié correspondant à l'e-mail invité", async () => {
+    const db = env.authenticatedContext("invitee-verified", {
+      email: "invitee@example.com",
+      email_verified: true,
+    }).firestore();
     await assertSucceeds(db.doc("invitations/invite-auth-03").get());
   });
 

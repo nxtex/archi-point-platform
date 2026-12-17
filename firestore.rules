@@ -157,11 +157,11 @@ service cloud.firestore {
           'updatedAt'
         ])
         && validRole(request.resource.data.role)
-        && (request.resource.data.employeeId == null || request.resource.data.employeeId is string)
-        && (request.resource.data.displayName == null || request.resource.data.displayName is string)
-        && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
-        && (request.resource.data.phone == null || request.resource.data.phone is string)
-        && (request.resource.data.updatedAt == null || request.resource.data.updatedAt is timestamp);
+        && (request.resource.data.get('employeeId', null) == null || request.resource.data.get('employeeId', null) is string)
+        && (request.resource.data.get('displayName', null) == null || request.resource.data.get('displayName', null) is string)
+        && (request.resource.data.get('photoURL', null) == null || request.resource.data.get('photoURL', null) is string)
+        && (request.resource.data.get('phone', null) == null || request.resource.data.get('phone', null) is string)
+        && (request.resource.data.get('updatedAt', null) == null || request.resource.data.get('updatedAt', null) is timestamp);
 
       allow delete: if admin()
         && sameOrg(resource.data);
@@ -231,6 +231,7 @@ service cloud.firestore {
       // Une invitation complète n'est lisible qu'après authentification
       // par le compte dont l'adresse correspond à celle invitée.
       allow get: if signedIn()
+        && request.auth.token.email_verified == true
         && request.auth.token.email is string
         && request.auth.token.email == resource.data.email;
 
