@@ -341,6 +341,87 @@ describe("AUTH-09 — expiration des invitations", () => {
   });
 });
 
+describe("AUTH-10 — intégrité du profil lors de sa création", () => {
+  const profile = (uid, over = {}) => ({
+    uid,
+    email: "invitee-auth-10@example.com",
+    displayName: "Nouvel utilisateur",
+    photoURL: null,
+    organizationId: ORG,
+    employeeId: "e-auth-10",
+    role: "Employé",
+    invitationId: "invite-auth-10",
+    phone: "",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...over,
+  });
+
+  async function seedAcceptedInvitation() {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("invitations/invite-auth-10").set({
+        token: "invite-auth-10",
+        email: "invitee-auth-10@example.com",
+        employeeId: "e-auth-10",
+        employeeName: "Nouvel utilisateur",
+        role: "Employé",
+        organizationId: ORG,
+        invitedBy: "direction",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        acceptedAt: new Date(),
+        acceptedUid: "new-user-auth-10",
+        revokedAt: null,
+      });
+    });
+  }
+
+  it("refuse l'injection de isSuperAdmin lors de la création", async () => {
+    await seedAcceptedInvitation();
+    const db = env.authenticatedContext("new-user-auth-10", {
+      email: "invitee-auth-10@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertFails(db.doc("users/new-user-auth-10").set(profile("new-user-auth-10", { isSuperAdmin: true })));
+  });
+
+  it("refuse l'injection d'une liste permissions lors de la création", async () => {
+    await seedAcceptedInvitation();
+    const db = env.authenticatedContext("new-user-auth-10", {
+      email: "invitee-auth-10@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertFails(db.doc("users/new-user-auth-10").set(profile("new-user-auth-10", { permissions: ["admin", "payroll"] })));
+  });
+
+  it("refuse un uid de profil différent de l'utilisateur authentifié", async () => {
+    await seedAcceptedInvitation();
+    const db = env.authenticatedContext("new-user-auth-10", {
+      email: "invitee-auth-10@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertFails(db.doc("users/new-user-auth-10").set(profile("another-uid")));
+  });
+
+  it("refuse une adresse e-mail de profil différente du jeton Auth", async () => {
+    await seedAcceptedInvitation();
+    const db = env.authenticatedContext("new-user-auth-10", {
+      email: "invitee-auth-10@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertFails(db.doc("users/new-user-auth-10").set(profile("new-user-auth-10", { email: "attacker@example.com" })));
+  });
+
+  it("autorise la création d'un profil conforme à l'invitation", async () => {
+    await seedAcceptedInvitation();
+    const db = env.authenticatedContext("new-user-auth-10", {
+      email: "invitee-auth-10@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertSucceeds(db.doc("users/new-user-auth-10").set(profile("new-user-auth-10")));
+  });
+});
+
 describe("Documents confidentiels", () => {
   it("un employé ne lit pas un contrat", async () => { await assertFails(as("emp").doc("documents/contrat").get()); });
   it("les RH lisent un contrat", async () => { await assertSucceeds(as("rh").doc("documents/contrat").get()); });
