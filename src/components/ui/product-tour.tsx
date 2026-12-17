@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 
 export type TourPlacement = "top" | "bottom" | "left" | "right" | "auto" | "center";
-export type TourStep = { target?: string; path?: string; title: string; content: React.ReactNode; placement?: TourPlacement; padding?: number };
+export type TourStep = { target?: string; path?: string; chapter?: string; title: string; content: React.ReactNode; placement?: TourPlacement; padding?: number };
 export type TourProps = {
   steps: TourStep[]; open: boolean; onOpenChange?: (open: boolean) => void;
   index?: number; onIndexChange?: (index: number) => void; onFinish?: () => void; onSkip?: () => void;
@@ -13,7 +13,17 @@ export type TourProps = {
 };
 
 type Rect = { top: number; left: number; width: number; height: number };
+type Side = "top" | "bottom" | "left" | "right";
 const SPRING = { type: "spring" as const, stiffness: 320, damping: 32, mass: 0.7 };
+
+function findVisible(selector?: string) {
+  if (!selector) return null;
+  return Array.from(document.querySelectorAll<HTMLElement>(selector)).find((el) => {
+    const r = el.getBoundingClientRect();
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" && r.width > 0 && r.height > 0;
+  }) ?? null;
+}
 
 export function Tour({ steps, open, onOpenChange, index: controlledIndex, onIndexChange, onFinish, onSkip, showProgress = true, clickToNext = false, dark, className }: TourProps) {
   const reduce = useReducedMotion();
@@ -21,13 +31,15 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   const [localIndex, setLocalIndex] = React.useState(0);
   const [rect, setRect] = React.useState<Rect | null>(null);
   const [viewport, setViewport] = React.useState({ w: 1024, h: 768 });
-  const [card, setCard] = React.useState({ w: 320, h: 180 });
+  const [card, setCard] = React.useState({ w: 340, h: 220 });
   const cardRef = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const primaryRef = React.useRef<HTMLButtonElement>(null);
   const index = controlledIndex ?? localIndex;
   const step = steps[index];
   const first = index === 0;
   const last = index === steps.length - 1;
+  const chapters = Array.from(new Set(steps.flatMap((s) => (s.chapter ? [s.chapter] : []))));
 
   React.useEffect(() => setMounted(true), []);
   const setIndex = React.useCallback((i: number) => { onIndexChange?.(i); setLocalIndex(i); }, [onIndexChange]);
@@ -36,59 +48,45 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
     onOpenChange?.(false); setLocalIndex(0);
   }, [onFinish, onSkip, onOpenChange]);
 
-  const next = React.useCallback(() => last ? close(true) : setIndex(index + 1), [last, close, setIndex, index]);
-  const back = React.useCallback(() => !first && setIndex(index - 1), [first, setIndex, index]);
+  const next = React.useCallback(() => (last ? close(true) : setIndex(index + 1)), [last, close, setIndex, index]);
+  const back = React.useCallback(() => { if (!first) setIndex(index - 1); }, [first, setIndex, index]);
 
   React.useEffect(() => {
     if (!open) return;
-    let cancelled = false;
+    setRect(null);
+    let scrolled = false;
     const measure = () => {
-      if (cancelled) return;
       setViewport({ w: window.innerWidth, h: window.innerHeight });
-      const candidates = step?.target ? Array.from(document.querySelectorAll(step.target)) as HTMLElement[] : [];
-      const el = candidates.find((candidate) => {
-        const r = candidate.getBoundingClientRect();
-        const style = window.getComputedStyle(candidate);
-        return style.display !== "none" && style.visibility !== "hidden" && r.width > 0 && r.height > 0;
-      }) ?? null;
+      const el = findVisible(step?.target);
       if (!el) { setRect(null); return; }
+      if (!scrolled) {
+        scrolled = true;
+        el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
+      }
       const r = el.getBoundingClientRect();
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
     };
-    const timers: number[] = [];
-    const focusTarget = () => {
-      const candidates = step?.target ? Array.from(document.querySelectorAll(step.target)) as HTMLElement[] : [];
-      const el = candidates.find((candidate) => {
-        const r = candidate.getBoundingClientRect();
-        const style = window.getComputedStyle(candidate);
-        return style.display !== "none" && style.visibility !== "hidden" && r.width > 0 && r.height > 0;
-      }) ?? null;
-      if (el) {
-        el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "center" });
-        measure();
-        return true;
-      }
-      measure();
-      return false;
-    };
-    timers.push(window.setTimeout(focusTarget, 60));
-    for (let attempt = 1; attempt <= 10; attempt += 1) {
-      timers.push(window.setTimeout(focusTarget, attempt * 150));
-    }
+    // La page cible peut se charger après la navigation : on mesure plusieurs fois.
+    const timers = Array.from({ length: 11 }, (_, i) => window.setTimeout(measure, 60 + i * 150));
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
-    return () => { cancelled = true; timers.forEach((timer) => window.clearTimeout(timer)); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
-  }, [open, step, reduce, index]);
+    return () => { timers.forEach((t) => window.clearTimeout(t)); window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+  }, [open, step, reduce]);
 
   React.useLayoutEffect(() => {
-    if (cardRef.current) { const r = cardRef.current.getBoundingClientRect(); setCard({ w: r.width, h: r.height }); }
-  }, [open, index, rect]);
+    if (cardRef.current) setCard({ w: cardRef.current.offsetWidth, h: cardRef.current.offsetHeight });
+  }, [open, index, rect, mounted]);
+
+  React.useEffect(() => {
+    if (open && mounted) primaryRef.current?.focus({ preventScroll: true });
+  }, [open, mounted, index]);
 
   React.useEffect(() => {
     if (!open) return;
+    // Entrée n'est pas interceptée : elle active le bouton qui a le focus.
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); close(false); }
-      else if (e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); next(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); back(); }
     };
     window.addEventListener("keydown", key);
@@ -100,29 +98,18 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   const isDark = dark ?? !!rootRef.current?.closest(".dark");
   const pad = step.padding ?? 8;
   const gap = 14;
-  let placement = step.placement ?? "auto";
-  if (!rect) placement = "center";
-  if (rect) {
+  let placement: TourPlacement = rect ? step.placement ?? "auto" : "center";
+  if (rect && placement !== "center") {
     const space = {
       top: rect.top - gap - pad,
       bottom: viewport.h - (rect.top + rect.height) - gap - pad,
       left: rect.left - gap - pad,
       right: viewport.w - (rect.left + rect.width) - gap - pad,
     };
-    const preferred = placement === "auto" ? null : placement;
-    const fits = (side: "top" | "bottom" | "left" | "right") =>
-      side === "top" || side === "bottom" ? space[side] >= card.h : space[side] >= card.w;
-    if (preferred && preferred !== "center" && !fits(preferred)) {
-      const alternatives: Array<"top" | "bottom" | "left" | "right"> =
-        preferred === "bottom" ? ["top", "right", "left"]
-        : preferred === "top" ? ["bottom", "right", "left"]
-        : preferred === "right" ? ["left", "bottom", "top"]
-        : ["right", "bottom", "top"];
-      placement = alternatives.find(fits) ?? preferred;
-    } else if (!preferred) {
-      const alternatives: Array<"top" | "bottom" | "right" | "left"> =
-        viewport.w < 640 ? ["bottom", "top", "right", "left"] : ["bottom", "top", "right", "left"];
-      placement = alternatives.find(fits) ?? "bottom";
+    const fits = (side: Side) => space[side] >= (side === "top" || side === "bottom" ? card.h : card.w);
+    if (placement === "auto" || !fits(placement)) {
+      const sides: Side[] = ["bottom", "top", "right", "left"];
+      placement = sides.find(fits) ?? "bottom";
     }
   }
   let left = viewport.w / 2 - card.w / 2;
@@ -142,23 +129,35 @@ export function Tour({ steps, open, onOpenChange, index: controlledIndex, onInde
   return createPortal(
     <div ref={rootRef} className={`${isDark ? "dark" : ""} ${className ?? ""}`}>
       <AnimatePresence>
-        <motion.div className="fixed inset-0 z-[100]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : .2 }} role="dialog" aria-modal="true" aria-label={step.title}>
-          {clickToNext && <button aria-label="Next tour step" className="absolute inset-0 cursor-default" onClick={next} />}
+        <motion.div className="pointer-events-auto fixed inset-0 z-[100]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.2 }} role="dialog" aria-modal="true" aria-label={step.title}>
+          {clickToNext && <button type="button" aria-label="Étape suivante" className="absolute inset-0 cursor-default" onClick={next} />}
           {spot ? (
-            <motion.div className="pointer-events-none absolute rounded-xl" initial={false} animate={spot} transition={reduce ? { duration: 0 } : SPRING} style={{ boxShadow: `0 0 0 9999px ${ink}`, outline: "1px solid rgba(255,255,255,.2)", outlineOffset: 2 }} />
+            <motion.div className="pointer-events-none absolute rounded-xl" initial={false} animate={spot} transition={reduce ? { duration: 0 } : SPRING} style={{ boxShadow: `0 0 0 9999px ${ink}`, outline: "2px solid var(--primary)", outlineOffset: 2 }} />
           ) : <div className="pointer-events-none absolute inset-0" style={{ background: ink }} />}
-          <motion.div ref={cardRef} className="absolute w-[320px] max-w-[calc(100vw-24px)] max-md:w-[calc(100vw-24px)] rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900" initial={reduce ? false : { opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1, left, top }} transition={reduce ? { duration: 0 } : SPRING} style={{ left, top }} onClick={e => e.stopPropagation()}>
+          <motion.div ref={cardRef} className="absolute max-h-[calc(100dvh-24px)] w-[340px] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl max-md:w-[calc(100vw-24px)]" initial={reduce ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1, left, top }} transition={reduce ? { duration: 0 } : SPRING} style={{ left, top }} onClick={(e) => e.stopPropagation()}>
+            {chapters.length > 1 && (
+              <nav aria-label="Chapitres de la visite" className="mb-3 flex flex-wrap gap-1">
+                {chapters.map((chapter) => (
+                  <button key={chapter} type="button" aria-current={chapter === step.chapter ? "step" : undefined} onClick={() => setIndex(steps.findIndex((s) => s.chapter === chapter))} className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${chapter === step.chapter ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{chapter}</button>
+                ))}
+              </nav>
+            )}
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">{step.title}</h3>
-              <button type="button" onClick={() => close(false)} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Close tour">×</button>
+              <h3 className="text-sm font-semibold">{step.title}</h3>
+              <button type="button" onClick={() => close(false)} className="rounded-md px-2 py-0.5 text-muted-foreground hover:bg-secondary" aria-label="Fermer la visite">×</button>
             </div>
-            <div className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">{step.content}</div>
-            <div className="mt-4 flex items-center justify-between">
-              {showProgress ? <div className="flex gap-1.5">{steps.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === index ? "w-4 bg-zinc-900 dark:bg-zinc-100" : "w-1.5 bg-zinc-200 dark:bg-zinc-700"}`} />)}</div> : <span className="text-[11px] text-zinc-400">{index + 1} / {steps.length}</span>}
-              <div className="flex gap-1.5">
-                {!first && <button type="button" onClick={back} className="min-h-10 rounded-lg px-3 py-2 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Back</button>}
-                <button type="button" onClick={next} data-tour-primary className="min-h-10 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">{last ? "Done" : "Next"} {!last && "→"}</button>
+            <div className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">{step.content}</div>
+            {showProgress && (
+              <div className="mt-4 flex items-center gap-2">
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+                </div>
+                <span className="text-[11px] tabular-nums text-muted-foreground">{index + 1} / {steps.length}</span>
               </div>
+            )}
+            <div className="mt-3 flex justify-end gap-1.5">
+              {!first && <button type="button" onClick={back} className="min-h-10 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary">Retour</button>}
+              <button ref={primaryRef} type="button" onClick={next} data-tour-primary className="min-h-10 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:opacity-90">{last ? "Terminer" : "Suivant"}</button>
             </div>
           </motion.div>
         </motion.div>
