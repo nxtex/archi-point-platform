@@ -273,6 +273,74 @@ describe("AUTH-08 — cohérence des permissions côté serveur", () => {
   });
 });
 
+describe("AUTH-09 — expiration des invitations", () => {
+  const makeInvitation = (expiresAt) => ({
+    token: "invite-auth-09",
+    email: "invitee@example.com",
+    employeeId: "e-invitee",
+    employeeName: "Invitee",
+    role: "Employé",
+    organizationId: ORG,
+    invitedBy: "rh",
+    createdAt: new Date(),
+    expiresAt,
+    acceptedAt: null,
+    acceptedUid: null,
+    revokedAt: null,
+  });
+
+  async function seedInvitation(expiresAt) {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("invitations/invite-auth-09").set(makeInvitation(expiresAt));
+    });
+  }
+
+  it("refuse la création d'une invitation déjà expirée", async () => {
+    await assertFails(as("rh").doc("invitations/auth-09-expired-create").set({
+      ...makeInvitation(new Date(Date.now() - 60_000)),
+      token: "auth-09-expired-create",
+    }));
+  });
+
+  it("refuse une invitation dont la validité dépasse sept jours", async () => {
+    await assertFails(as("rh").doc("invitations/auth-09-too-long").set({
+      ...makeInvitation(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000)),
+      token: "auth-09-too-long",
+    }));
+  });
+
+  it("autorise la création d'une invitation valide dans la limite de sept jours", async () => {
+    await assertSucceeds(as("rh").doc("invitations/auth-09-valid-create").set({
+      ...makeInvitation(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
+      token: "auth-09-valid-create",
+    }));
+  });
+
+  it("refuse l'acceptation d'une invitation expirée, même avec un e-mail vérifié", async () => {
+    await seedInvitation(new Date(Date.now() - 60_000));
+    const db = env.authenticatedContext("invitee-expired", {
+      email: "invitee@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertFails(db.doc("invitations/invite-auth-09").update({
+      acceptedAt: new Date(),
+      acceptedUid: "invitee-expired",
+    }));
+  });
+
+  it("autorise l'acceptation d'une invitation encore valide", async () => {
+    await seedInvitation(new Date(Date.now() + 60 * 60 * 1000));
+    const db = env.authenticatedContext("invitee-valid", {
+      email: "invitee@example.com",
+      email_verified: true,
+    }).firestore();
+    await assertSucceeds(db.doc("invitations/invite-auth-09").update({
+      acceptedAt: new Date(),
+      acceptedUid: "invitee-valid",
+    }));
+  });
+});
+
 describe("Documents confidentiels", () => {
   it("un employé ne lit pas un contrat", async () => { await assertFails(as("emp").doc("documents/contrat").get()); });
   it("les RH lisent un contrat", async () => { await assertSucceeds(as("rh").doc("documents/contrat").get()); });
