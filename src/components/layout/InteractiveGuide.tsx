@@ -4,71 +4,89 @@ import * as React from "react";
 import { BookOpen, PlayCircle } from "lucide-react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Tour, type TourStep } from "@/components/ui/product-tour";
-import { useAuth } from "@/lib/auth";
-import type { ModuleKey } from "@/lib/access";
+import { useAuth, type Role } from "@/lib/auth";
+import { canInvite, dataScope, type ModuleKey } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
-type GuideStep = TourStep & { module?: ModuleKey };
+type GuideStep = TourStep & { module?: ModuleKey; permission?: string; roles?: Role[] };
 
-// Ordinateur : menu latéral. Mobile : barre du bas, sinon bouton « Plus ».
-const MORE = "button[aria-label='Ouvrir les autres modules']";
-const nav = (id: string, href?: string) =>
-  `[data-guide='sidebar-${id}'], ${href ? `nav[aria-label='Navigation principale'] a[href='${href}']` : MORE}`;
+const INTRO: Record<Role, string> = {
+  Direction: "Vous avez accès à tous les modules. La visite met l’accent sur le pilotage, l’équipe et le contrôle.",
+  RH: "Votre visite couvre les employés, les présences, les imports, les congés et les rapports.",
+  "Chef de projet": "Votre visite suit vos missions : projets, tâches, chantiers, équipe et rapports.",
+  "Conducteur de travaux": "Votre visite est centrée sur le terrain : pointage, chantiers et tâches du jour.",
+  Employé: "Votre visite montre l’essentiel : pointer, consulter vos tâches et gérer vos congés.",
+  Consultation: "Votre visite montre comment suivre les chantiers, les projets et les rapports.",
+};
 
-const START = "Démarrer";
-const PUNCH = "Pointage";
-const WORK = "Travail";
-const TOOLS = "Outils";
+// Menu latéral sur ordinateur ; barre du bas ou bouton « Plus » sur mobile.
+const MOBILE_BAR = ["/presences", "/projets", "/taches"];
+const nav = (href: string) =>
+  `aside a[href='${href}'], ${MOBILE_BAR.includes(href) ? `nav[aria-label='Navigation principale'] a[href='${href}']` : "button[aria-label='Ouvrir les autres modules']"}`;
 
-const STEPS: GuideStep[] = [
-  { chapter: START, title: "Bienvenue dans ArchiPoint", content: "Cette visite vous montre où aller et quoi faire. Choisissez un chapitre ci-dessus ou suivez l’ordre. Au clavier : flèches pour naviguer, Échap pour fermer.", placement: "center" },
-  { chapter: START, module: "dashboard", target: nav("dashboard"), path: "/", title: "Votre cockpit", content: "Le Dashboard réunit les indicateurs, les alertes et les raccourcis vers les actions importantes.", placement: "right" },
-  { chapter: PUNCH, module: "presences", target: nav("presences", "/presences"), path: "/presences", title: "Présences", content: "C’est ici que vous enregistrez vos arrivées et vos sorties.", placement: "right" },
-  { chapter: PUNCH, module: "presences", target: "[data-guide='presence-mode']", path: "/presences", title: "1. Choisir le mode", content: "Chantier fixe, Mobile, Sans géolocalisation ou Télétravail, selon les options autorisées pour votre compte.", placement: "bottom" },
-  { chapter: PUNCH, module: "presences", target: "[data-guide='presence-location']", path: "/presences", title: "2. Choisir le lieu", content: "Sélectionnez le chantier ou le Bureau Archimed. En mode mobile, choisissez le chantier du jour.", placement: "bottom" },
-  { chapter: PUNCH, module: "presences", target: "[data-guide='presence-map']", path: "/presences", title: "3. Vérifier votre position", content: "La carte affiche le chantier et votre position GPS. Pour un pointage sur site, vous devez être dans la zone autorisée.", placement: "top" },
-  { chapter: PUNCH, module: "presences", target: "[data-guide='presence-punch']", path: "/presences", title: "4. Pointer l’arrivée", content: "Cliquez sur « Pointer l’arrivée » une fois la visite fermée. L’heure et la localisation disponible sont enregistrées.", placement: "top" },
-  { chapter: WORK, module: "chantiers", target: nav("chantiers"), path: "/chantiers", title: "Chantiers", content: "Localisation, équipes et avancement de chaque site.", placement: "right" },
-  { chapter: WORK, module: "projets", target: nav("projets", "/projets"), path: "/projets", title: "Projets", content: "Structurez les missions et suivez leur avancement.", placement: "right" },
-  { chapter: WORK, module: "taches", target: nav("taches", "/taches"), path: "/taches", title: "Tâches", content: "Créez des actions, attribuez-les et suivez leur progression.", placement: "right" },
-  { chapter: TOOLS, target: "button[aria-label='Ouvrir Archi IA']", title: "Archi IA", content: "Posez une question (« Quelles tâches restent à terminer ? ») ou demandez d’ouvrir un module. Raccourci : Ctrl ou ⌘ + Maj + Espace.", placement: "bottom" },
-  { chapter: TOOLS, target: "[data-guide='search']", title: "Recherche express", content: "Accédez à un module depuis la recherche, ou avec ⌘K / Ctrl+K.", placement: "bottom" },
-  { chapter: TOOLS, module: "notifications", target: "[data-guide='notifications']", title: "Notifications", content: "Ce qui demande votre attention se trouve ici.", placement: "bottom" },
-  { chapter: TOOLS, target: "[data-guide='profile']", title: "Votre espace", content: "Accédez à votre profil et à vos paramètres.", placement: "bottom" },
-  { chapter: TOOLS, title: "Vous êtes prêt", content: "Relancez la visite à tout moment avec le bouton « Guide ».", placement: "center" },
-];
+const page = (chapter: string, module: ModuleKey, title: string, content: string, extra: Partial<GuideStep> = {}): GuideStep => {
+  const path = module === "dashboard" ? "/" : `/${module}`;
+  return { chapter, module, title, content, path, target: nav(path), placement: "right", ...extra };
+};
+const punch = (id: string, title: string, content: string): GuideStep => ({
+  chapter: "Pointage", module: "presences", path: "/presences", target: `[data-guide='presence-${id}']`, title, content, placement: "bottom",
+});
+
+function buildSteps(role: Role): GuideStep[] {
+  const everyone = dataScope(role) === "all";
+  return [
+    { chapter: "Démarrer", title: `Bienvenue, profil ${role}`, content: INTRO[role], placement: "center" },
+    page("Démarrer", "dashboard", "Votre cockpit", everyone ? "Les indicateurs et alertes de toute l’entreprise sont réunis ici." : "Vos indicateurs, alertes et raccourcis sont réunis ici."),
+    page("Pointage", "presences", "Présences", everyone ? "Suivez les présences du personnel et pointez les vôtres." : "Enregistrez ici vos arrivées et vos sorties."),
+    punch("mode", "1. Choisir le mode", "Chantier fixe, Mobile, Sans géolocalisation ou Télétravail, selon ce que votre compte autorise."),
+    punch("location", "2. Choisir le lieu", "Sélectionnez le chantier ou le Bureau Archimed."),
+    punch("map", "3. Vérifier votre position", "Pour un pointage sur site, vous devez être dans la zone autorisée."),
+    punch("punch", "4. Pointer l’arrivée", "Une fois la visite fermée, cliquez sur « Pointer l’arrivée »."),
+    page("Équipe", "employes", "Employés", canInvite(role) ? "Gérez les fiches, invitez des collaborateurs et administrez les comptes." : "Consultez l’annuaire de l’équipe."),
+    page("Équipe", "imports", "Import des pointages", "Importez des pointages en lot au lieu de les saisir un par un.", { permission: "write" }),
+    page("Équipe", "conges", "Congés", everyone ? "Suivez les demandes et absences du personnel." : "Consultez vos congés et préparez vos demandes."),
+    page("Travail", "chantiers", "Chantiers", "Localisation, équipes et avancement de chaque site."),
+    page("Travail", "projets", "Projets", role === "Consultation" ? "Suivez l’avancement des missions." : "Structurez les missions et suivez leur avancement."),
+    page("Travail", "taches", "Tâches", role === "Employé" ? "Retrouvez ce que vous avez à faire et suivez votre progression." : "Suivez les actions et leur progression."),
+    { chapter: "Travail", module: "projets", roles: ["Direction", "Chef de projet"], path: "/gestion-projet", target: nav("/gestion-projet"), title: "Pilotage des missions", content: "Gardez une vue d’ensemble sur la conduite des missions.", placement: "right" },
+    page("Travail", "calendrier", "Calendrier", "Visualisez les dates importantes et organisez votre semaine."),
+    page("Pilotage", "rapports", "Rapports", "Analysez l’activité à partir des données de la plateforme."),
+    page("Pilotage", "exports", "Exports PDF", "Produisez des documents PDF à partager."),
+    page("Pilotage", "audit", "Journal d’audit", "Vérifiez qui a fait quoi et à quel moment.", { permission: "export" }),
+    { chapter: "Outils", target: "button[aria-label='Ouvrir Archi IA']", title: "Archi IA", content: "Posez une question ou demandez d’ouvrir un module. Raccourci : Ctrl ou ⌘ + Maj + Espace.", placement: "bottom" },
+    { chapter: "Outils", target: "[data-guide='search']", title: "Recherche express", content: "Ouvrez un module depuis la recherche, ou avec ⌘K / Ctrl+K.", placement: "bottom" },
+    { chapter: "Outils", module: "notifications", target: "[data-guide='notifications']", title: "Notifications", content: "Ce qui demande votre attention se trouve ici.", placement: "bottom" },
+    { chapter: "Outils", target: "[data-guide='profile']", title: "Votre espace", content: "Accédez à votre profil et à vos paramètres, dont l’apparence de l’Orb.", placement: "bottom" },
+    { chapter: "Outils", title: "Vous êtes prêt", content: "Relancez la visite à tout moment avec le bouton « Guide ». Sur mobile, il se trouve dans « Plus ».", placement: "center" },
+  ];
+}
 
 const DONE_PREFIX = "archipoint:guide-completed:";
 const STEP_PREFIX = "archipoint:guide-step:";
 
-export function InteractiveGuide({
-  uid,
-  forceOpen,
-  onClose,
-}: {
-  uid?: string | null | undefined;
-  forceOpen: boolean;
-  onClose: () => void;
-}) {
+export function InteractiveGuide({ uid, forceOpen, onClose }: { uid?: string | null | undefined; forceOpen: boolean; onClose: () => void }) {
   const [open, setOpen] = React.useState(false);
   const [index, setIndex] = React.useState(0);
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { canSee } = useAuth();
-  const steps = STEPS.filter((step) => !step.module || canSee(step.module));
-  const stepKey = `${STEP_PREFIX}${uid ?? ""}`;
+  const { user, can, canSee } = useAuth();
+  const role: Role = user?.role ?? "Consultation";
+  const steps = buildSteps(role).filter((s) =>
+    (!s.module || canSee(s.module)) && (!s.permission || can(s.permission as Parameters<typeof can>[0])) && (!s.roles || s.roles.includes(role)));
+  // Une clé par rôle : un changement de rôle ne reprend pas l'ancien parcours.
+  const stepKey = `${STEP_PREFIX}${uid ?? ""}:${role}`;
+  // Les étapes sont reconstruites à chaque rendu : on garde la même référence pour la mesure.
+  const stable = React.useMemo(() => steps, [role, steps.length]);
 
   const changeStep = (nextIndex: number) => {
-    const step = steps[nextIndex];
+    const step = stable[nextIndex];
     if (!step) return;
     setIndex(nextIndex);
-    if (step.path && step.path !== pathname) void navigate({ to: step.path });
+    if (step.path && step.path !== pathname) void navigate({ to: step.path as never });
   };
-
-  // Reprend là où la visite a été interrompue.
   const start = () => {
     const saved = window.localStorage.getItem(stepKey);
-    changeStep(Math.max(0, steps.findIndex((step) => step.title === saved)));
+    changeStep(Math.max(0, stable.findIndex((s) => s.title === saved)));
     setOpen(true);
   };
   const startRef = React.useRef(start);
@@ -77,7 +95,6 @@ export function InteractiveGuide({
   React.useEffect(() => {
     if (forceOpen) startRef.current();
   }, [forceOpen, uid]);
-
   React.useEffect(() => {
     const openGuide = () => startRef.current();
     window.addEventListener("archipoint:open-guide", openGuide);
@@ -88,36 +105,22 @@ export function InteractiveGuide({
 
   return (
     <Tour
-      steps={steps}
+      steps={stable}
       open={open}
       index={index}
       onIndexChange={changeStep}
-      onOpenChange={(value) => {
-        setOpen(value);
-        if (!value) onClose();
-      }}
-      onFinish={() => {
-        markDone();
-        window.localStorage.removeItem(stepKey);
-      }}
+      onOpenChange={(value) => { setOpen(value); if (!value) onClose(); }}
+      onFinish={() => { markDone(); window.localStorage.removeItem(stepKey); }}
       onSkip={() => {
         markDone();
-        const current = steps[index];
+        const current = stable[index];
         if (current) window.localStorage.setItem(stepKey, current.title);
       }}
     />
   );
 }
 
-export function GuideButton({
-  collapsed,
-  onGuideClick,
-  onHelpClick,
-}: {
-  collapsed: boolean;
-  onGuideClick: () => void;
-  onHelpClick: () => void;
-}) {
+export function GuideButton({ collapsed, onGuideClick, onHelpClick }: { collapsed: boolean; onGuideClick: () => void; onHelpClick: () => void }) {
   const button = cn(
     "flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary",
     collapsed ? "w-10 justify-center px-0" : "min-w-0 flex-1",
