@@ -103,6 +103,27 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.auth.token.email_verified == true
         && uid == request.auth.uid
+        // Le profil initial ne peut contenir que les champs créés par le flux
+        // d'invitation. Aucun champ de privilège ou rôle parallèle n'est accepté.
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'organizationId',
+          'employeeId',
+          'role',
+          'invitationId',
+          'phone',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string
+        && (request.resource.data.photoURL == null || request.resource.data.photoURL is string)
+        && (request.resource.data.employeeId == null || request.resource.data.employeeId is string)
+        && request.resource.data.phone is string
         && request.resource.data.organizationId is string
         && request.resource.data.organizationId != ''
         && validRole(request.resource.data.role)
