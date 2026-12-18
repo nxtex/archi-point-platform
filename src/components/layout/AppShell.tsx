@@ -4,6 +4,8 @@ import {
   BrainCircuit,
   Minimize2,
   Maximize2,
+  Plus,
+  Minus,
   CalendarDays,
   Construction,
   CalendarOff,
@@ -125,13 +127,16 @@ function NavLinks({
   onConstruction,
   can,
   canSee,
+  collapsible = false,
 }: {
   collapsed: boolean;
   onNavigate?: () => void;
   onConstruction?: (label: string) => void;
   can: (permission: string) => boolean;
   canSee: (module: ModuleKey) => boolean;
+  collapsible?: boolean;
 }) {
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({ Pilotage: true });
   const groups = NAV.map((group) => ({
     ...group,
     items: group.items.filter((item) => canSee(item.module) && (!item.permission || can(item.permission))),
@@ -141,12 +146,13 @@ function NavLinks({
     <nav className="space-y-6">
       {groups.map((group) => (
         <div key={group.group}>
-          {!collapsed && (
-            <p className="px-3 pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-              {group.group}
-            </p>
-          )}
-          <ul className="space-y-0.5">
+          {!collapsed && (collapsible ? (
+            <button type="button" onClick={() => setExpandedGroups((current) => ({ ...current, [group.group]: !current[group.group] }))} aria-expanded={!!expandedGroups[group.group]} className="mb-1 flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-left font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground">
+              <span>{group.group}</span>
+              {expandedGroups[group.group] ? <Minus className="size-3.5" /> : <Plus className="size-3.5" />}
+            </button>
+          ) : <p className="px-3 pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">{group.group}</p>)}
+          {(!collapsible || collapsed || expandedGroups[group.group]) && <ul className="space-y-0.5">
             {group.items.map((item) => (
               <li key={item.to}>
                 <Link
@@ -171,7 +177,7 @@ function NavLinks({
                 </Link>
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
       ))}
     </nav>
@@ -299,6 +305,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <div className="flex-1 overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
                     <NavLinks
                       collapsed={false}
+                      collapsible
                       onNavigate={() => setMobileOpen(false)}
                       onConstruction={setConstructionModule}
                       can={can}
@@ -367,8 +374,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <BrainCircuit className="size-4" />
                 <span className="text-xs font-medium">Orb</span>
               </Button>
-              <Button variant="ghost" size="icon" onClick={toggle} aria-label="Basculer le thème">
-                {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
+              <Button type="button" variant="outline" size="sm" onClick={toggle} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"} title={theme === "dark" ? "Passer en mode clair" : "Passer en mode sombre"} className="h-9 gap-2 rounded-full border-border/80 bg-card/70 px-3 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5">
+                {theme === "dark" ? <Sun className="size-4 text-amber-500" /> : <Moon className="size-4 text-indigo-500" />}
+                <span className="hidden text-xs font-medium sm:inline">{theme === "dark" ? "Clair" : "Sombre"}</span>
               </Button>
               <Link
                 data-guide="notifications"
