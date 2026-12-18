@@ -2,8 +2,8 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   BrainCircuit,
-  Minimize2,
-  Maximize2,
+  Focus,
+  PanelsTopLeft,
   Plus,
   Minus,
   CalendarDays,
@@ -352,7 +352,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-3 [&>button]:min-h-10 [&>button]:min-w-10 [&>a]:min-h-10 [&>a]:min-w-10">
-              <Button type="button" variant="outline" size="sm" onClick={toggleDisplayMode} className="h-9 gap-1.5 px-2.5" aria-label={dumbMode ? "Activer Full Mode" : "Activer Dumb Mode"} title={dumbMode ? "Revenir à Full Mode" : "Passer en Dumb Mode"}>{dumbMode ? <Maximize2 className="size-4"/> : <Minimize2 className="size-4"/>}<span className="hidden text-xs sm:inline">{dumbMode ? "Full Mode" : "Dumb Mode"}</span></Button>
+              <Button type="button" variant="outline" size="sm" onClick={toggleDisplayMode} className="h-9 gap-1.5 px-2.5" aria-label={dumbMode ? "Activer Full Mode" : "Activer Dumb Mode"} title={dumbMode ? "Revenir à Full Mode" : "Passer en Dumb Mode"}>{dumbMode ? <PanelsTopLeft className="size-4"/> : <Focus className="size-4"/>}<span className="hidden text-xs sm:inline">{dumbMode ? "Full Mode" : "Dumb Mode"}</span></Button>
               <Button
                 data-guide="search"
                 variant="ghost"
