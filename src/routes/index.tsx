@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
+import DumbDashboard from "@/components/dashboard/DumbDashboard";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -91,6 +92,8 @@ function Dashboard() {
   const [mapReady, setMapReady] = useState(false);
   useEffect(() => setMapReady(true), []);
   const { user, scope, canSee } = useAuth();
+  const [dumbMode, setDumbMode] = useState(false);
+  useEffect(() => { const sync = () => setDumbMode(window.localStorage.getItem("archipoint:display-mode") === "dumb"); sync(); window.addEventListener("archipoint:display-mode", sync); return () => window.removeEventListener("archipoint:display-mode", sync); }, []);
   const personal = scope === "self";
   const firstName = (user?.name ?? "").split(" ")[0] || "";
   const greeting = useMemo(() => greetingFor(), []);
@@ -125,6 +128,8 @@ function Dashboard() {
       const employee = (employees ?? []).find((item) => item.id === entry.employeeId);
       return employee ? [{ ...employee, attendanceRate: entry.rate ?? 0, presentDays: entry.presentDays, observedDays: entry.observedDays }] : [];
     });
+
+  if (dumbMode) return <DumbDashboard />;
 
   return (
     <DashboardLayout>

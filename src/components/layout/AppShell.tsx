@@ -2,6 +2,8 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   BrainCircuit,
+  Minimize2,
+  Maximize2,
   CalendarDays,
   Construction,
   CalendarOff,
@@ -178,6 +180,9 @@ function NavLinks({
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [dumbMode, setDumbMode] = useState(false);
+  useEffect(() => { setDumbMode(window.localStorage.getItem("archipoint:display-mode") === "dumb"); }, []);
+  const toggleDisplayMode = () => { const next = !dumbMode; setDumbMode(next); window.localStorage.setItem("archipoint:display-mode", next ? "dumb" : "full"); window.dispatchEvent(new CustomEvent("archipoint:display-mode", { detail: next ? "dumb" : "full" })); if (next) void navigate({ to: "/" }); };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [archiAiOpen, setArchiAiOpen] = useState(false);
@@ -229,7 +234,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background">
-      <aside
+      {!dumbMode && <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-300 lg:flex",
           collapsed ? "w-[76px]" : "w-[264px]",
@@ -257,7 +262,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!collapsed && "Réduire"}
           </button>
         </div>
-      </aside>
+      </aside>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
@@ -322,6 +327,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              <Button type="button" variant="outline" size="sm" onClick={toggleDisplayMode} className="h-9 gap-1.5 px-2.5" aria-label={dumbMode ? "Activer Full Mode" : "Activer Dumb Mode"} title={dumbMode ? "Revenir à Full Mode" : "Passer en Dumb Mode"}>{dumbMode ? <Maximize2 className="size-4"/> : <Minimize2 className="size-4"/>}<span className="hidden text-xs sm:inline">{dumbMode ? "Full Mode" : "Dumb Mode"}</span></Button>
               <Button
                 data-guide="search"
                 variant="ghost"
@@ -396,9 +402,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-6 lg:pb-8">{children}</main>
+        <main className={cn("mx-auto w-full flex-1 px-4 pt-6 sm:px-6 sm:pt-8", dumbMode ? "max-w-4xl pb-10" : "max-w-[1440px] pb-24 lg:pb-8")}>{children}</main>
 
-        <footer className="border-t border-border px-4 py-6 text-center text-xs text-muted-foreground sm:px-6">
+        <footer className={cn("border-t border-border px-4 py-6 text-center text-xs text-muted-foreground sm:px-6", dumbMode && "hidden")}>
           <div>ArchiPoint — plateforme centrale des projets, des équipes et des opérations · by Archimed</div>
           <nav className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1" aria-label="Informations légales">
             <Link to="/mentions-legales" className="underline-offset-4 hover:text-foreground hover:underline">Mentions légales</Link>
@@ -410,7 +416,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </footer>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/95 px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden" aria-label="Navigation principale">
+      {!dumbMode && <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/95 px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden" aria-label="Navigation principale">
         {[
           { to: "/projets", label: "Projets", icon: FolderKanban, module: "projets" as ModuleKey },
           { to: "/presences", label: "Présence", icon: ClipboardList, module: "presences" as ModuleKey },
@@ -428,7 +434,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Menu className="size-5" strokeWidth={1.75} />
           <span>Plus</span>
         </button>
-      </nav>
+      </nav>}
 
       <InteractiveGuide uid={user?.uid} forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
       <GlobalJsonImport />
