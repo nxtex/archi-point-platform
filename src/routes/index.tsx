@@ -154,7 +154,7 @@ function Dashboard() {
               {greeting.note}{" "}
               {personal
                 ? "Votre espace personnel réunit vos pointages, vos heures et votre taux de présence."
-                : "Vue consolidée des présences, des heures et des alertes RH sur l'ensemble des chantiers Archimed."}
+                : "Vue consolidée des équipes, des chantiers, des projets et des alertes opérationnelles Archimed."}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap">
@@ -163,37 +163,39 @@ function Dashboard() {
                 <Link to="/imports">Importer</Link>
               </Button>
             )}
-            <Button asChild className="min-h-11">
-              {canSee("rapports") ? (
-                <Link to="/rapports">
-                  <Download className="size-4" /> Rapport du mois
-                </Link>
-              ) : (
-                <Link to="/presences">Pointer maintenant</Link>
-              )}
-            </Button>
+            {personal ? (
+              <Button asChild className="min-h-11"><Link to="/presences">Pointer maintenant</Link></Button>
+            ) : canSee("rapports") ? (
+              <Button asChild className="min-h-11"><Link to="/rapports"><Download className="size-4" /> Rapport du mois</Link></Button>
+            ) : null}
           </div>
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-4 sm:gap-5 xl:grid-cols-4">
-        <KpiCard label={personal ? "Ma présence du jour" : "Présents aujourd'hui"} value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
-        <KpiCard label={personal ? "Mes absences" : "Absents aujourd'hui"} value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
-        <KpiCard label={personal ? "Mes retards" : "Retards aujourd'hui"} value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
-        <KpiCard label={personal ? "Mes absences justifiées" : "Présents justifiés"} value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
+      {!personal && <section className="grid grid-cols-2 gap-4 sm:gap-5 xl:grid-cols-4">
+        <KpiCard label="Présents aujourd'hui" value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
+        <KpiCard label="Absents aujourd'hui" value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
+        <KpiCard label="Retards aujourd'hui" value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
+        <KpiCard label="Présents justifiés" value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
+      </section>}
+      {personal && <section className="grid grid-cols-2 gap-4 sm:gap-5 xl:grid-cols-4">
+        <KpiCard label="Ma présence du jour" value={metrics?.present ?? 0} icon={Users} loading={isLoading} accent />
+        <KpiCard label="Mes absences" value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
+        <KpiCard label="Mes retards" value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
+        <KpiCard label="Mes absences justifiées" value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
       </section>
 
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
+      {!personal && <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
         <KpiCard label="Employés actifs" value={metrics?.activeEmployees ?? 0} icon={Users} loading={isLoading} />
         <KpiCard label="Chantiers actifs" value={metrics?.activeSites ?? 0} icon={Building2} loading={isLoading} />
         <KpiCard label="Projets en cours" value={metrics?.activeProjects ?? 0} icon={FolderKanban} loading={isLoading} />
         <KpiCard label="Tâches ouvertes" value={metrics?.openTasks ?? 0} icon={ListChecks} loading={isLoading} />
       </section>
 
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5">
-        <KpiCard label={personal ? "Mes heures du mois" : "Heures totales du mois"} value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} />
+      {personal && <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5">
+        <KpiCard label="Mes heures du mois" value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
-        <KpiCard label={personal ? "Mon taux de présence" : "Taux de présence global"} value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} />
+        <KpiCard label="Mon taux de présence" value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} />
       </section>
 
 

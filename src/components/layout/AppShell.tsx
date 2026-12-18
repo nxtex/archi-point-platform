@@ -248,29 +248,38 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex-1 overflow-y-auto px-3 py-6">
           <NavLinks collapsed={collapsed} onConstruction={setConstructionModule} can={can} canSee={canSee} />
         </div>
-        <div className="border-t border-sidebar-border p-3 space-y-1">
-          <GuideButton
-            collapsed={collapsed}
-            onGuideClick={() => setGuideOpen(true)}
-            onHelpClick={() => { void navigate({ to: "/aide" as never }); }}
-          />
-          <button
-            onClick={() => setCollapsed((v) => !v)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-          >
-            {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
-            {!collapsed && "Réduire"}
+        <div className="mt-auto border-t border-sidebar-border p-3 space-y-2">
+          <GuideButton collapsed={collapsed} onGuideClick={() => setGuideOpen(true)} onHelpClick={() => { void navigate({ to: "/aide" as never }); }} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button data-guide="profile" className={cn("flex min-h-12 w-full items-center gap-3 rounded-xl border border-sidebar-border/80 px-2.5 py-2 text-left transition-colors hover:bg-sidebar-accent", collapsed && "justify-center px-1")} aria-label="Ouvrir le menu du compte">
+                <Avatar className="size-9 shrink-0"><AvatarImage src={user?.photo} alt="" /><AvatarFallback>{(user?.name ?? "AR").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                {!collapsed && <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-sidebar-foreground">{user?.name ?? "Utilisateur"}</span><span className="block truncate text-xs text-muted-foreground">{user?.role ?? "Compte"}</span></span>}
+                {!collapsed && <ChevronsRight className="size-4 shrink-0 text-muted-foreground" />}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top" className="mb-2 w-60">
+              <DropdownMenuLabel className="pb-0 text-sm font-medium">{user?.name}</DropdownMenuLabel>
+              <DropdownMenuLabel className="pt-0 text-xs font-normal text-muted-foreground">{user?.email}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate({ to: "/profil" })}><UserCog className="size-4" /> Mon profil</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate({ to: "/parametres" })}><Settings className="size-4" /> Paramètres</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { signOut(); navigate({ to: "/login", replace: true }); }}><LogOut className="size-4" /> Se déconnecter</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button onClick={() => setCollapsed((v) => !v)} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
+            {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}{!collapsed && "Réduire"}
           </button>
         </div>
       </aside>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-          <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 pb-2 sm:px-6">
+          <div className="flex min-h-16 w-full items-center justify-between gap-3 px-3 pb-2 sm:gap-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="mt-1 lg:hidden" aria-label="Ouvrir le menu">
+                  <Button variant="ghost" size="icon" className="mt-1 size-11 shrink-0 lg:hidden" aria-label="Ouvrir le menu">
                     <Menu className="size-5" />
                   </Button>
                 </SheetTrigger>
@@ -295,17 +304,26 @@ export function AppShell({ children }: { children: ReactNode }) {
                       can={can}
                       canSee={canSee}
                     />
-                    <div className="border-t border-sidebar-border pt-3">
-                      <GuideButton
-                        collapsed={false}
-                        onGuideClick={() => setGuideOpen(true)}
-                        onHelpClick={() => {
-                          setMobileOpen(false);
-                          void navigate({ to: "/aide" as never });
-                        }}
-                      />
+                    <div className="mt-auto border-t border-sidebar-border pt-3">
+                      <GuideButton collapsed={false} onGuideClick={() => setGuideOpen(true)} onHelpClick={() => { setMobileOpen(false); void navigate({ to: "/aide" as never }); }} />
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button data-guide="profile" className="mt-2 flex min-h-14 w-full items-center gap-3 rounded-xl border border-sidebar-border/80 px-3 py-2 text-left">
+                            <Avatar className="size-10 shrink-0"><AvatarImage src={user?.photo} alt="" /><AvatarFallback>{(user?.name ?? "AR").slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{user?.name ?? "Utilisateur"}</span><span className="block truncate text-xs text-muted-foreground">{user?.role ?? "Compte"}</span></span>
+                            <ChevronsRight className="size-4 text-muted-foreground" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" side="top" className="w-60">
+                          <DropdownMenuLabel className="pb-0 text-sm font-medium">{user?.name}</DropdownMenuLabel>
+                          <DropdownMenuLabel className="pt-0 text-xs font-normal text-muted-foreground">{user?.email}</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => { setMobileOpen(false); navigate({ to: "/profil" }); }}><UserCog className="size-4" /> Mon profil</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => { setMobileOpen(false); navigate({ to: "/parametres" }); }}><Settings className="size-4" /> Paramètres</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => { setMobileOpen(false); signOut(); navigate({ to: "/login", replace: true }); }}><LogOut className="size-4" /> Se déconnecter</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
-                    <div className="h-6" />
                   </div>
                 </SheetContent>
               </Sheet>
@@ -318,7 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 data-guide="search"
                 onClick={() => setPaletteOpen(true)}
-                className="ml-4 hidden h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 md:flex"
+                className="ml-1 hidden h-10 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 lg:flex"
               >
                 <Search className="size-4 shrink-0" />
                 <span className="truncate">Rechercher un employé, un chantier…</span>
@@ -326,7 +344,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3 [&>button]:min-h-10 [&>button]:min-w-10 [&>a]:min-h-10 [&>a]:min-w-10">
               <Button type="button" variant="outline" size="sm" onClick={toggleDisplayMode} className="h-9 gap-1.5 px-2.5" aria-label={dumbMode ? "Activer Full Mode" : "Activer Dumb Mode"} title={dumbMode ? "Revenir à Full Mode" : "Passer en Dumb Mode"}>{dumbMode ? <Maximize2 className="size-4"/> : <Minimize2 className="size-4"/>}<span className="hidden text-xs sm:inline">{dumbMode ? "Full Mode" : "Dumb Mode"}</span></Button>
               <Button
                 data-guide="search"
@@ -362,42 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {unreadAlerts > 0 && <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-semibold leading-4 text-destructive-foreground">{unreadAlerts > 9 ? "9+" : unreadAlerts}</span>}
               </Link>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button data-guide="profile" className="ml-1 flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 transition-colors hover:border-primary/30">
-                    <Avatar className="size-7">
-                      <AvatarImage src={user?.photo} alt="" />
-                      <AvatarFallback>{(user?.name ?? "AR").slice(0, 2).toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                    <span className="hidden text-xs sm:block">{user?.role ?? "Invité"}</span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="pb-0 text-sm font-medium">{user?.name}</DropdownMenuLabel>
-                  <DropdownMenuLabel className="pt-0 text-xs font-normal text-muted-foreground">
-                    {user?.email}
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    Rôle : {user?.role}
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate({ to: "/profil" })}>
-                    <UserCog className="size-4" /> Mon profil
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate({ to: "/parametres" })}>
-                    <Settings className="size-4" /> Paramètres
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      signOut();
-                      navigate({ to: "/login", replace: true });
-                    }}
-                  >
-                    <LogOut className="size-4" /> Se déconnecter
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+
             </div>
           </div>
         </header>
