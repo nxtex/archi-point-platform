@@ -183,20 +183,20 @@ function Dashboard() {
         <KpiCard label="Mes absences" value={metrics?.absent ?? 0} icon={UserMinus} loading={isLoading} />
         <KpiCard label="Mes retards" value={metrics?.late ?? 0} icon={Clock} loading={isLoading} />
         <KpiCard label="Mes absences justifiées" value={metrics?.justified ?? 0} icon={CheckCircle2} loading={isLoading} />
-      </section>
+      </section>}
 
       {!personal && <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
         <KpiCard label="Employés actifs" value={metrics?.activeEmployees ?? 0} icon={Users} loading={isLoading} />
         <KpiCard label="Chantiers actifs" value={metrics?.activeSites ?? 0} icon={Building2} loading={isLoading} />
         <KpiCard label="Projets en cours" value={metrics?.activeProjects ?? 0} icon={FolderKanban} loading={isLoading} />
         <KpiCard label="Tâches ouvertes" value={metrics?.openTasks ?? 0} icon={ListChecks} loading={isLoading} />
-      </section>
+      </section>}
 
       {personal && <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5">
         <KpiCard label="Mes heures du mois" value={metrics?.monthHours ?? 0} unit="h" icon={Timer} loading={isLoading} />
         <KpiCard label="Moyenne quotidienne" value={metrics?.dailyAverage ?? 0} unit="h / jour" icon={CalendarClock} loading={isLoading} />
         <KpiCard label="Mon taux de présence" value={`${metrics?.attendanceRate ?? 0} %`} icon={Gauge} loading={isLoading} />
-      </section>
+      </section>}
 
 
       {!personal && (
