@@ -1253,6 +1253,18 @@ export default function ArchiAI(props: ArchiAIProps) {
     setHandsFree(true);
     const session = new GeminiLiveSession({
       onStatus: (status) => setLiveStatus(status),
+      onInterrupted: () => {
+        // Invalide immédiatement toute réponse métier en cours et libère la parole à l’utilisateur.
+        liveRequestRef.current++;
+        liveVerifiedAnswerRef.current = "";
+        liveOutputRef.current = "";
+        savedAnswerRef.current = "";
+        stopLiveProgress();
+        setLiveProgress(0);
+        setLiveSpeechText("");
+        setLiveAnswerReady(false);
+        setLiveStatus("listening");
+      },
       onInputTranscript: (text) => {
         const question = text.trim();
         if (!question || !handsFreeRef.current) return;

@@ -1,5 +1,5 @@
 export type GeminiLiveStatus = "connecting" | "listening" | "speaking" | "closed";
-type Callbacks = { onStatus?: (status: GeminiLiveStatus) => void; onInputTranscript?: (text: string) => void; onOutputTranscript?: (text: string) => void; onTurnComplete?: () => void; onError?: (message: string) => void };
+type Callbacks = { onStatus?: (status: GeminiLiveStatus) => void; onInputTranscript?: (text: string) => void; onOutputTranscript?: (text: string) => void; onTurnComplete?: () => void; onInterrupted?: () => void; onError?: (message: string) => void };
 type TokenResponse = { name?: string; error?: { message?: string; status?: string; details?: unknown[] } };
 type LiveMessage = { setupComplete?: unknown; serverContent?: { inputTranscription?: { text?: string }; outputTranscription?: { text?: string }; modelTurn?: { parts?: Array<{ inlineData?: { data?: string } }> }; interrupted?: boolean; turnComplete?: boolean }; error?: { message?: string } };
 const MODEL = "models/gemini-3.8-live";
@@ -139,7 +139,7 @@ export class GeminiLiveSession {
 
           const content = message.serverContent;
           if (!content) return;
-          if (content.interrupted) this.stopPlayback();
+          if (content.interrupted) { this.allowOutputAudio = false; this.stopPlayback(); this.callbacks.onInterrupted?.(); }
           if (content.inputTranscription?.text) {
             this.pendingInputTranscript += content.inputTranscription.text;
             this.allowOutputAudio = false;
