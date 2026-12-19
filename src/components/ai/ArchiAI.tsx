@@ -892,7 +892,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     const synth = window.speechSynthesis;
     const run = ++speechRunRef.current;
     synth.cancel();
-    const clean = plainSpeech(stripPayload(text), 6000).replace(/\s+/g, " ").trim();
+    const clean = plainSpeech(stripPayload(text), 6000).replace(/\\s+/g, " ").trim();
     if (!clean) return;
     const voices = synth.getVoices();
     const frenchVoice = voices.find((voice) => /^fr[-_]/i.test(voice.lang) && /natural|premium|enhanced|google|microsoft/i.test(voice.name))
@@ -909,7 +909,7 @@ export default function ArchiAI(props: ArchiAIProps) {
         if (current) chunks.push(current);
         if (part.length <= 220) current = part;
         else {
-          const words = part.split(/\s+/);
+          const words = part.split(/\\s+/);
           current = "";
           for (const word of words) {
             if ((current + " " + word).trim().length > 220) { if (current) chunks.push(current); current = word; }
@@ -1134,10 +1134,10 @@ export default function ArchiAI(props: ArchiAIProps) {
     const session = new GeminiTranscriptionSession({
       onTranscript: (text, final) => {
         if (final) {
-          voiceFinalRef.current = [voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+          voiceFinalRef.current = [voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
           setValue(voiceFinalRef.current);
         } else {
-          setValue([voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\s+/g, " ").trim());
+          setValue([voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim());
         }
       },
       onError: (message) => {
