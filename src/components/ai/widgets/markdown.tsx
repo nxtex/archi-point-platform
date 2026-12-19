@@ -17,15 +17,9 @@ function InlineText({ value }: { value: string }) {
 export function MarkdownContent({ text }: { text: string }) {
   const clean = text.replace(/\r/g, "").replace(/^\s*```[a-z]*\s*$/gim, "");
   const blocks = clean.split(/\n\s*\n/).filter((block) => block.trim());
-  // Masque les titres isolés qui annoncent une section vide.
-  const visibleBlocks = blocks.filter((block, index) => {
-    const headingOnly = /^#{1,4}\\s+\\S[^\\n]*$/.test(block.trim());
-    const next = blocks[index + 1]?.trim() ?? "";
-    return !(headingOnly && /^#{1,4}\\s+/.test(next));
-  });
   return (
     <div className="archi-markdown">
-      {visibleBlocks.map((block, i) => {
+      {blocks.map((block, i) => {
         const lines = block.split("\n");
         const first = lines[0] ?? "";
         if (/^#{1,4} /.test(first)) {
