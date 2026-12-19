@@ -880,11 +880,17 @@ export default function ArchiAI(props: ArchiAIProps) {
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
   const ghostRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const conversationEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSpeechSupported("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
     return () => { if (liveProgressTimer.current !== null) window.clearInterval(liveProgressTimer.current); transcriptionRef.current?.disconnect(); transcriptionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, []);
+
+  useEffect(() => {
+    if (!activeQuestionRef.current || phase === "idle") return;
+    conversationEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns.length, phase, answer]);
 
   const speechRunRef = useRef(0);
   const speakAnswer = (text: string) => {
@@ -1521,6 +1527,7 @@ export default function ArchiAI(props: ArchiAIProps) {
           )}
         </section>
       )}
+      <div ref={conversationEndRef} aria-hidden="true" />
 
       {phase === "answered" && (
         <form className="ai-followup" onSubmit={onFollowUpSubmit}>
