@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, FileArchive, FilePlus2, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { Cloud, Download, ExternalLink, FileArchive, FilePlus2, FolderOpen, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -26,6 +26,7 @@ import { useAuth } from "@/lib/auth";
 import { fileContentType, getDocumentUrl, validateDocument } from "@/lib/firebase-storage";
 import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
+import { connectPersonalDrive, listPersonalDriveFiles, type PersonalDriveFile } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/documents")({
   head: () => ({
@@ -87,6 +88,46 @@ function DocumentsPage() {
   const [category, setCategory] = useState("all");
   const [draft, setDraft] = useState<DocumentEntry | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [driveFiles, setDriveFiles] = useState<PersonalDriveFile[]>([]);
+  const [driveEmail, setDriveEmail] = useState("");
+  const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [driveError, setDriveError] = useState("");
+
+  async function loadPersonalDrive() {
+    setDriveBusy(true);
+    setDriveError("");
+    try {
+      const connection = await connectPersonalDrive();
+      const files = await listPersonalDriveFiles(connection.accessToken);
+      setDriveToken(connection.accessToken);
+      setDriveEmail(connection.email);
+      setDriveFiles(files);
+      toast.success("Google Drive synchronisé", { description: `${files.length} fichiers chargés.` });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Connexion Google Drive impossible.";
+      setDriveError(message);
+      toast.error("Google Drive indisponible", { description: message });
+    } finally {
+      setDriveBusy(false);
+    }
+  }
+
+  async function refreshPersonalDrive() {
+    if (!driveToken) return loadPersonalDrive();
+    setDriveBusy(true);
+    setDriveError("");
+    try {
+      const files = await listPersonalDriveFiles(driveToken);
+      setDriveFiles(files);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Impossible de rafraîchir Google Drive.";
+      setDriveError(message);
+      toast.error("Actualisation impossible", { description: message });
+    } finally {
+      setDriveBusy(false);
+    }
+  }
 
   const links = useMemo(
     () => [
@@ -169,6 +210,45 @@ function DocumentsPage() {
           e.target.value = "";
         }}
       />
+
+      <Panel
+        title="Google Drive personnel"
+        description="Retrouvez les fichiers de votre compte Google dans votre espace documentaire ArchiPoint."
+        actions={<Cloud className="size-4 text-muted-foreground" />}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{driveEmail || "Aucun compte Drive chargé"}</p>
+              <p className="text-xs text-muted-foreground">Accès en lecture seule · Les fichiers restent dans votre Google Drive.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={loadPersonalDrive} disabled={driveBusy}>
+                <Cloud className="size-4" /> {driveBusy ? "Connexion…" : driveToken ? "Changer de compte" : "Connecter Google Drive"}
+              </Button>
+              {driveToken && <Button type="button" variant="outline" onClick={refreshPersonalDrive} disabled={driveBusy}><RefreshCw className="size-4" /> Actualiser</Button>}
+            </div>
+          </div>
+          {driveError && <p role="alert" className="text-sm text-destructive">{driveError}</p>}
+          {driveFiles.length > 0 ? (
+            <div className="divide-y divide-border rounded-lg border border-border">
+              {driveFiles.map((file) => (
+                <div key={file.id} className="flex min-w-0 items-center gap-3 px-3 py-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface"><FileArchive className="size-4 text-primary" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{file.name}</span>
+                    <span className="block text-xs text-muted-foreground">{file.size ? humanSize(Number(file.size)) : file.mimeType} {file.modifiedTime ? `· Modifié le ${new Date(file.modifiedTime).toLocaleDateString("fr-FR")}` : ""}</span>
+                  </span>
+                  {file.webViewLink && <Button type="button" variant="ghost" size="icon" aria-label={`Ouvrir ${file.name} dans Google Drive`} onClick={() => window.open(file.webViewLink, "_blank", "noopener,noreferrer")}><ExternalLink className="size-4" /></Button>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">Connectez votre compte pour afficher vos 50 fichiers Drive les plus récents.</p>
+          )}
+          <p className="text-xs leading-5 text-muted-foreground">Cette vue affiche les fichiers Drive et les ouvre dans Google Drive. Elle ne copie, ne déplace et ne partage aucun document avec l’organisation.</p>
+        </div>
+      </Panel>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard label="Documents" value={rows.length} icon={FolderOpen} accent loading={!documents} />
