@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Cloud, Download, ExternalLink, FileArchive, FilePlus2, FolderOpen, Pencil, RefreshCw, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, KpiCard, PageHeader, Panel, TableSkeleton } from "@/components/kit";
@@ -26,7 +26,7 @@ import { useAuth } from "@/lib/auth";
 import { fileContentType, getDocumentUrl, validateDocument } from "@/lib/firebase-storage";
 import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { connectPersonalDrive, listPersonalDriveFiles, type PersonalDriveFile } from "@/lib/google-drive";
+import { completePersonalDriveRedirect, connectPersonalDrive, listPersonalDriveFiles, type PersonalDriveFile } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/documents")({
   head: () => ({
@@ -93,6 +93,31 @@ function DocumentsPage() {
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
   const [driveError, setDriveError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void completePersonalDriveRedirect()
+      .then(async (connection) => {
+        if (!connection || !active) return;
+        setDriveBusy(true);
+        setDriveEmail(connection.email);
+        setDriveToken(connection.accessToken);
+        const files = await listPersonalDriveFiles(connection.accessToken);
+        if (!active) return;
+        setDriveFiles(files);
+        toast.success("Google Drive synchronisé", { description: `${files.length} fichiers chargés.` });
+      })
+      .catch((error) => {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : "La reprise de la connexion Google a échoué.";
+        setDriveError(message);
+        toast.error("Google Drive indisponible", { description: message });
+      })
+      .finally(() => {
+        if (active) setDriveBusy(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   async function loadPersonalDrive() {
     setDriveBusy(true);

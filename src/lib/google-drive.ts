@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, linkWithPopup, reauthenticateWithPopup, unlink } from "firebase/auth";
+import { GoogleAuthProvider, getRedirectResult, linkWithPopup, linkWithRedirect, reauthenticateWithPopup, reauthenticateWithRedirect, unlink } from "firebase/auth";
 import { requireFirebase } from "@/lib/firebase";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
@@ -26,9 +26,35 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
   provider.addScope(DRIVE_SCOPE);
   provider.setCustomParameters({ prompt: "consent", access_type: "offline" });
   const linked = currentUser.providerData.some((item) => item.providerId === "google.com");
-  const result = linked
-    ? await reauthenticateWithPopup(currentUser, provider)
-    : await linkWithPopup(currentUser, provider);
+  try {
+    const result = linked
+      ? await reauthenticateWithPopup(currentUser, provider)
+      : await linkWithPopup(currentUser, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error("Google n'a pas fourni de jeton Drive. Vérifiez le consentement au partage de fichiers.");
+    }
+    return {
+      email: result.user.providerData.find((item) => item.providerId === "google.com")?.email ?? result.user.email ?? "",
+      accessToken: credential.accessToken,
+    };
+  } catch (error) {
+    // Certains navigateurs bloquent les popups même lorsque l'action vient d'un clic.
+    // La redirection utilise le même consentement Google et reprend au retour sur /documents.
+    if (error instanceof Error && "code" in error && (error as { code?: string }).code === "auth/popup-blocked") {
+      if (linked) await reauthenticateWithRedirect(currentUser, provider);
+      else await linkWithRedirect(currentUser, provider);
+      throw new Error("Redirection vers Google en cours…");
+    }
+    throw error;
+  }
+}
+
+/** Récupère le résultat OAuth après le retour de Google sur l'application. */
+export async function completePersonalDriveRedirect(): Promise<{ email: string; accessToken: string } | null> {
+  const { auth } = requireFirebase();
+  const result = await getRedirectResult(auth);
+  if (!result) return null;
   const credential = GoogleAuthProvider.credentialFromResult(result);
   if (!credential?.accessToken) {
     throw new Error("Google n'a pas fourni de jeton Drive. Vérifiez le consentement au partage de fichiers.");
