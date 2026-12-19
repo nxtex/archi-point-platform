@@ -1259,6 +1259,7 @@ export default function ArchiAI(props: ArchiAIProps) {
     setHandsFree(true);
     const session = new GeminiLiveSession({
       onStatus: (status) => setLiveStatus(status),
+      onAudioLevel: (level) => rootRef.current?.style.setProperty("--ai-audio-level", level.toFixed(3)),
       onInterrupted: () => {
         // Invalide immédiatement toute réponse métier en cours et libère la parole à l’utilisateur.
         liveRequestRef.current++;
@@ -1270,6 +1271,7 @@ export default function ArchiAI(props: ArchiAIProps) {
         setLiveSpeechText("");
         setLiveAnswerReady(false);
         setLiveStatus("listening");
+        rootRef.current?.style.setProperty("--ai-audio-level", "0");
       },
       onInputTranscript: (text) => {
         const question = text.trim();
