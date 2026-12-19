@@ -376,6 +376,10 @@ float d=length(w-rd*tt);col+=uB*.00016/(d*d+.00003)*min(uP*2.,1.);}
 float lum=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(lum)*vec3(.52,.55,.6)*1.4,uG);
 col=1.-exp(-col*1.5);
 al=max(clamp(al,0.,1.),clamp(max(col.r,max(col.g,col.b))*1.25,0.,1.));
+/* Fade the final canvas perimeter in the shader itself: transparent pixels stay transparent, including the corners. */
+float canvasEdge=max(abs((gl_FragCoord.x/ures.x)-.5),abs((gl_FragCoord.y/ures.y)-.5));
+float edgeFade=1.-smoothstep(.405,.495,canvasEdge);
+col*=edgeFade;al*=edgeFade;
 gl_FragColor=vec4(min(col,vec3(al)),al);}
 `;
 const ORB_VERTEX_SHADER = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
