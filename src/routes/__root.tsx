@@ -37,6 +37,58 @@ function useArchiConsole() {
     console.log("%c easter egg //", "color:#E04444;font-weight:700;", "If you are reading this, you know where the real interface begins.");
     console.log("%c 01000001 01110010 01100011 01101000 01101001", "color:#6e7681;font-family:monospace;");
     console.log("%cNo secrets here. Just good engineering.", "color:#8b949e;font-style:italic;");
+    type ArchiCTF = {
+      start: () => void;
+      hint: () => void;
+      submit: (flag: string) => boolean;
+      status: () => void;
+    };
+    const stages = [
+      { flag: "ARCHI{blueprint_is_the_map}", clue: "Un architecte commence toujours par lire le plan. Dans le DOM, cherche le commentaire qui porte le nom d'un plan.", hint: "Inspecte les commentaires HTML de la page : le premier indice est dans le plan de fondation." },
+      { flag: "ARCHI{foundation_before_walls}", clue: "Une structure tient grâce à ce qu'on ne voit pas. Explore les attributs data-* des éléments de navigation.", hint: "Cherche un attribut data-* qui évoque une fondation." },
+      { flag: "ARCHI{every_pixel_has_a_purpose}", clue: "Le détail fait la différence. Dans les styles chargés, retrouve la règle qui donne sa forme à l'Orb.", hint: "Inspecte les styles de .ai-orb et repère le mot-clé de découpe circulaire." },
+      { flag: "ARCHI{coordinates_reveal_truth}", clue: "Un chantier est un point dans l'espace. Regarde les informations géographiques exposées par la carte de démonstration.", hint: "Les coordonnées sont souvent rangées dans des attributs data-lat et data-lng." },
+      { flag: "ARCHI{build_with_precision}", clue: "Dernière étape : assemble les quatre principes d'un projet réussi. Le flag final est dans le manifeste de l'application.", hint: "Ouvre le manifeste web et lis son champ description." },
+    ];
+    let stage = 0;
+    let started = false;
+    const ctf: ArchiCTF = {
+      start() {
+        started = true;
+        stage = 0;
+        console.log("%cARCHI CTF // THE ARCHITECT'S TRACE", "color:#E04444;font-size:16px;font-weight:900;");
+        console.log("%c5 épreuves · 5 flags · 1 code final", value);
+        console.log("%cRègles : explore l'interface et les ressources publiques, puis saisis archiCTF.submit('ARCHI{...}').", value);
+        console.log("%cÉPREUVE 01/05 — PLAN DE MASSE", label, stages[0].clue);
+      },
+      hint() {
+        if (!started) return console.warn("Lance d'abord archiCTF.start()");
+        console.log("%cINDICE //", label, stages[stage].hint);
+      },
+      submit(flag) {
+        if (!started) { console.warn("Lance d'abord archiCTF.start()"); return false; }
+        if (typeof flag !== "string" || flag.trim() !== stages[stage].flag) {
+          console.warn("Flag incorrect. Relis les indices ; archiCTF.hint() peut t'aider.");
+          return false;
+        }
+        console.log("%cFLAG VALIDÉ // " + stages[stage].flag, "color:#3fb950;font-weight:900;");
+        stage += 1;
+        if (stage === stages.length) {
+          console.log("%cCHANTIER TERMINÉ", "color:#3fb950;font-size:18px;font-weight:900;");
+          console.log("%cCODE FINAL : ARCHI-2027-FOUNDATION", "color:#E04444;font-size:18px;font-weight:900;letter-spacing:2px;");
+          console.log("%cTu as suivi les plans, inspecté la structure et livré le projet.", value);
+          started = false;
+          return true;
+        }
+        console.log("%cÉPREUVE " + String(stage + 1).padStart(2, "0") + "/05", label, stages[stage].clue);
+        return true;
+      },
+      status() {
+        console.log("ARCHI CTF · " + (started ? "Épreuve " + (stage + 1) + "/5" : "Non démarré / terminé"));
+      },
+    };
+    (window as Window & { archiCTF?: ArchiCTF }).archiCTF = ctf;
+    console.log("%cCTF ARCHITECTE // Tape archiCTF.start() pour commencer.", "color:#E04444;font-weight:800;");
   }, []);
 }
 function RootComponent() { const { queryClient } = Route.useRouteContext(); useArchiConsole(); return <QueryClientProvider client={queryClient}><ThemeProvider><SettingsProvider><AuthProvider><PwaBootstrap /><SplashScreen /><AuthGate /><OfflineSyncStatus /><Toaster position="top-right" /></AuthProvider></SettingsProvider></ThemeProvider></QueryClientProvider>; }
