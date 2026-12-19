@@ -18,7 +18,8 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
 import { readGeminiConfig, saveGeminiConfig } from "@/lib/gemini";
-import { KeyRound, LockKeyhole, UserRound } from "lucide-react";
+import { KeyRound, LockKeyhole, UserRound, HardDrive, Link2Off } from "lucide-react";
+import { connectPersonalDrive, disconnectPersonalDrive, hasPersonalDriveConnection } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/parametres")({
   head: () => ({ meta: [
@@ -48,6 +49,8 @@ function Page() {
   const [geminiModel, setGeminiModel] = useState(() => readGeminiConfig().model);
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [testingGemini, setTestingGemini] = useState(false);
+  const [driveConnected, setDriveConnected] = useState(() => { try { return hasPersonalDriveConnection(); } catch { return false; } });
+  const [driveBusy, setDriveBusy] = useState(false);
 
   useEffect(() => {
     setStartAt(settings.startAt); setEndAt(settings.endAt); setTolerance(String(settings.toleranceMinutes));
@@ -79,6 +82,33 @@ function Page() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Informations personnelles" description="Informations du compte actuellement connecté" actions={<UserRound className="size-4 text-muted-foreground" />}>
           <div className="grid gap-3 sm:grid-cols-2"><div><Label>Nom complet</Label><p className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">{user?.name ?? "—"}</p></div><div><Label>Adresse e-mail</Label><p className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">{user?.email ?? "—"}</p></div><div><Label>Rôle</Label><p className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">{user?.role ?? "—"}</p></div></div>
+        </Panel>
+        <Panel title="Google Drive personnel" description="Connectez votre propre compte Google pour retrouver vos documents Drive dans ArchiPoint." actions={<HardDrive className="size-4 text-muted-foreground" />}>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{driveConnected ? "Compte Google associé" : "Aucun compte Google associé"}</p>
+                <p className="text-xs text-muted-foreground">{driveConnected ? "La connexion Google est liée à votre compte ArchiPoint." : "Chaque utilisateur connecte son propre Google Drive."}</p>
+              </div>
+              <Badge variant={driveConnected ? "secondary" : "outline"}>{driveConnected ? "Associé" : "Déconnecté"}</Badge>
+            </div>
+            {driveConnected ? (
+              <Button type="button" variant="outline" disabled={driveBusy} onClick={async () => {
+                setDriveBusy(true);
+                try { await disconnectPersonalDrive(); setDriveConnected(false); toast.success("Compte Google personnel déconnecté."); }
+                catch (error) { toast.error("Déconnexion impossible", { description: error instanceof Error ? error.message : "Erreur inconnue" }); }
+                finally { setDriveBusy(false); }
+              }}><Link2Off className="size-4" /> Déconnecter Google Drive</Button>
+            ) : (
+              <Button type="button" disabled={driveBusy} onClick={async () => {
+                setDriveBusy(true);
+                try { await connectPersonalDrive(); setDriveConnected(true); toast.success("Compte Google associé à ArchiPoint."); }
+                catch (error) { toast.error("Connexion Google impossible", { description: error instanceof Error ? error.message : "Vérifiez que Google est activé dans Firebase Authentication." }); }
+                finally { setDriveBusy(false); }
+              }}><HardDrive className="size-4" /> {driveBusy ? "Connexion en cours…" : "Connecter mon Google Drive"}</Button>
+            )}
+            <p className="text-xs leading-5 text-muted-foreground">ArchiPoint demande un accès en lecture seule à Google Drive. Votre compte Google reste personnel et n'est pas partagé avec l'organisation. L'activation du fournisseur Google dans Firebase Authentication est nécessaire.</p>
+          </div>
         </Panel>
         <Panel title="API & IA — Google Gemini" description="Connecte Archi IA à ton compte Google AI Studio via la nouvelle Interactions API. Modèle gratuit par défaut : Gemini 3.5 Flash-Lite." actions={<KeyRound className="size-4 text-muted-foreground" />}>
           <div className="space-y-4"><div className="space-y-2"><Label htmlFor="gemini-key">Clé API Gemini</Label><div className="flex gap-2"><Input id="gemini-key" type={showGeminiKey ? "text" : "password"} autoComplete="off" value={geminiKey} onChange={(e) => setGeminiKey(e.target.value)} placeholder="Colle ta clé API Google AI Studio" /><Button type="button" variant="outline" onClick={() => setShowGeminiKey((v) => !v)}>{showGeminiKey ? "Masquer" : "Afficher"}</Button></div></div><div className="space-y-2"><Label htmlFor="gemini-model">Modèle</Label><select id="gemini-model" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)}><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite — gratuit selon quota</option></select></div><div className="flex flex-wrap gap-2"><Button onClick={() => { saveGeminiConfig({ apiKey: geminiKey.trim(), model: geminiModel }); toast.success("Configuration Gemini enregistrée sur cet appareil."); }}>Enregistrer la configuration</Button><Button variant="outline" disabled={testingGemini || !geminiKey.trim()} onClick={async () => { setTestingGemini(true); try { saveGeminiConfig({ apiKey: geminiKey.trim(), model: geminiModel }); const { askGemini } = await import("@/lib/gemini"); const answer = await askGemini("Réponds uniquement : Connexion Gemini réussie."); toast.success(answer); } catch (error) { toast.error("Test Gemini échoué", { description: error instanceof Error ? error.message : "Erreur inconnue" }); } finally { setTestingGemini(false); } }}>{testingGemini ? "Test en cours…" : "Tester la connexion"}</Button></div><p className="text-xs text-muted-foreground">La clé est stockée uniquement dans le stockage local de ce navigateur. Ne la partage pas. L'offre gratuite a des quotas et des conditions d'utilisation propres à Google.</p><a className="text-xs text-primary underline underline-offset-4" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Créer une clé API dans Google AI Studio ↗</a></div>
