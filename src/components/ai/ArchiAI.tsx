@@ -1182,7 +1182,7 @@ export default function ArchiAI(props: ArchiAIProps) {
    */
   /** Contexte conversationnel court, gardé uniquement en mémoire pendant cette session UI. */
   function withConversationContext(question: string) {
-    const recent = turns.slice(-6);
+    const recent = turns.slice(-10);
     if (!recent.length) return question;
     const history = recent.map((turn, index) =>
       "Échange " + (index + 1) + "\nUtilisateur : " + turn.question.slice(0, 500) +
