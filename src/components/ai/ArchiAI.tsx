@@ -880,7 +880,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
   const ghostRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const conversationEndRef = useRef<HTMLDivElement>(null);
+  const latestQuestionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setSpeechSupported("speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
@@ -889,7 +889,7 @@ export default function ArchiAI(props: ArchiAIProps) {
 
   useEffect(() => {
     if (!activeQuestionRef.current || phase === "idle") return;
-    conversationEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    latestQuestionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [turns.length, phase, answer]);
 
   const speechRunRef = useRef(0);
@@ -1518,16 +1518,15 @@ export default function ArchiAI(props: ArchiAIProps) {
               <div className="ai-conversation-answer">{turn.content ?? <p>{turn.answer}</p>}</div>
             </article>
           ))}
-          {currentPending && conversation.length === 0 && <div className="ai-conversation-answer">{richAnswer}</div>}
+          {currentPending && conversation.length === 0 && <article className="ai-conversation-turn" ref={latestQuestionRef as React.RefObject<HTMLElement>}><header className="ai-conversation-question"><span>01</span><p>{lastTextRef.current}</p></header><div className="ai-conversation-answer">{richAnswer}</div></article>}
           {currentPending && conversation.length > 0 && (
-            <article className="ai-conversation-turn">
+            <article className="ai-conversation-turn" ref={latestQuestionRef as React.RefObject<HTMLElement>}>
               <header className="ai-conversation-question"><span>{String(conversation.length + 1).padStart(2, "0")}</span><p>{lastTextRef.current}</p></header>
               <div className="ai-conversation-answer">{richAnswer}</div>
             </article>
           )}
         </section>
       )}
-      <div ref={conversationEndRef} aria-hidden="true" />
 
       {phase === "answered" && (
         <form className="ai-followup" onSubmit={onFollowUpSubmit}>
