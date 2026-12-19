@@ -891,3 +891,9 @@
   .ai-root[data-hands-free] .ai-halo-core,
   .ai-root[data-hands-free] .ai-underglow { transition: none; }
 }
+
+/* Fondu circulaire du canvas : supprime le carré autour de l'Orb */
+.ai-root .ai-orb {
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 50%, rgba(0,0,0,.45) 78%, transparent 96%);
+  mask-image: radial-gradient(circle closest-side, #000 50%, rgba(0,0,0,.45) 78%, transparent 96%);
+}
