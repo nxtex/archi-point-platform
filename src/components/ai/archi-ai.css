@@ -34,16 +34,8 @@
   mask-image: radial-gradient(ellipse at center, black, transparent 75%);
 }
 .ai-halo {
-  position: absolute;
-  z-index: -2;
-  left: 50%;
-  top: 46%;
-  width: min(78vw, 760px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle, rgba(110, 112, 116, .07), rgba(25, 26, 28, .035) 36%, transparent 70%);
-  filter: blur(18px);
+  /* Le grand disque flouté créait une démarcation circulaire derrière l’Orb. */
+  display: none;
 }
 .ai-mover {
   position: absolute;
