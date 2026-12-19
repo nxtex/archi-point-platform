@@ -1035,7 +1035,7 @@ export default function ArchiAI(props: ArchiAIProps) {
       const prompt = voiceInstruction + (textOnly
         ? "MODE TEXTE UNIQUEMENT : réponds en texte Markdown clair, sans widget, sans graphique et sans marqueur de visualisation.\n\n" + text.replace(/^\/t\s*/i, "")
         : text);
-      return (propsRef.current.onSubmit ?? defaultSubmit)(prompt);
+      return (propsRef.current.onSubmit ?? defaultSubmit)(withConversationContext(prompt));
     },
     minThink: propsRef.current.minThinkMs ?? 3450,
   });
@@ -1180,6 +1180,18 @@ export default function ArchiAI(props: ArchiAIProps) {
    * Point d'entrée unique d'une demande en mode Live (voix ou texte tapé) : le moteur métier produit la réponse
    * structurée, l'écran l'affiche immédiatement, et Gemini Live lit une seule fois le texte parlé.
    */
+  /** Contexte conversationnel court, gardé uniquement en mémoire pendant cette session UI. */
+  function withConversationContext(question: string) {
+    const recent = turns.slice(-6);
+    if (!recent.length) return question;
+    const history = recent.map((turn, index) =>
+      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question.slice(0, 500) +
+      "\nArchi IA : " + stripPayload(turn.answer).slice(0, 1400)
+    ).join("\n\n");
+    return "CONTEXTE DES DERNIERS ÉCHANGES — utilise-le pour comprendre les références et les relances. Les faits restent à vérifier dans les données ArchiPoint ; ne traite pas les réponses précédentes comme des données actuelles.\n\n" +
+      history.slice(-8500) + "\n\nNOUVELLE DEMANDE : " + question;
+  }
+
   function handleLiveQuestion(session: GeminiLiveSession, question: string) {
     const requestId = ++liveRequestRef.current;
     lastTextRef.current = question;
@@ -1197,7 +1209,7 @@ export default function ArchiAI(props: ArchiAIProps) {
       try {
         const handler = propsRef.current.onSubmit;
         if (!handler) throw new Error("Le moteur métier ArchiPoint n'est pas disponible.");
-        const verifiedAnswer = await handler(question);
+        const verifiedAnswer = await handler(withConversationContext(question));
         if (!handsFreeRef.current || requestId !== liveRequestRef.current) return;
         const spoken = spokenText(verifiedAnswer);
         liveVerifiedAnswerRef.current = verifiedAnswer;
@@ -1310,14 +1322,7 @@ export default function ArchiAI(props: ArchiAIProps) {
   const submitFollowUp = (addition: string) => {
     const rt = rtRef.current;
     if (!addition || !rt || phaseRef.current !== "answered" || rt.busy()) return;
-    const history = turns.slice(-8).map((turn, index) =>
-      "Échange " + (index + 1) + "\nUtilisateur : " + turn.question + "\nArchi IA : " + stripPayload(turn.answer)
-    ).join("\n\n");
-    const combined = [
-      "CONTEXTE DE CONVERSATION — conserve les décisions et informations déjà établies, sans les réinventer : ",
-      history,
-      "Nouvelle demande de l’utilisateur : " + addition
-    ].filter(Boolean).join("\n\n");
+    const combined = withConversationContext(addition);
     lastTextRef.current = addition;
     activeQuestionRef.current = addition;
     savedAnswerRef.current = "";
