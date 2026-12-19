@@ -81,16 +81,16 @@ export class GeminiLiveSession {
             model: MODEL,
             generationConfig: {
               responseModalities: ["AUDIO"],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+              speechConfig: { languageCode: "fr-FR", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
             },
-            inputAudioTranscription: {},
+            inputAudioTranscription: { languageCodes: ["fr-FR"] },
             outputAudioTranscription: {},
             realtimeInputConfig: {
               automaticActivityDetection: {
                 startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
                 endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
                 prefixPaddingMs: 180,
-                silenceDurationMs: 650,
+                silenceDurationMs: 780,
               },
             },
             systemInstruction: { parts: [{ text: INSTRUCTIONS }] },

@@ -886,19 +886,53 @@ export default function ArchiAI(props: ArchiAIProps) {
     return () => { if (liveProgressTimer.current !== null) window.clearInterval(liveProgressTimer.current); transcriptionRef.current?.disconnect(); transcriptionRef.current = null; liveSessionRef.current?.disconnect(); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
   }, []);
 
+  const speechRunRef = useRef(0);
   const speakAnswer = (text: string) => {
     if (!("speechSynthesis" in window) || !text.trim()) { setVoiceError("La lecture vocale n’est pas disponible dans ce navigateur."); return; }
-    window.speechSynthesis.cancel();
-    const clean = plainSpeech(stripPayload(text), 1200);
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "fr-FR"; utterance.rate = 1; utterance.pitch = 1;
-    const voices = window.speechSynthesis.getVoices();
-    const frenchVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("fr") && /natural|premium|enhanced|google|microsoft/i.test(voice.name)) ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("fr"));
-    if (frenchVoice) utterance.voice = frenchVoice;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    window.speechSynthesis.speak(utterance);
+    const synth = window.speechSynthesis;
+    const run = ++speechRunRef.current;
+    synth.cancel();
+    const clean = plainSpeech(stripPayload(text), 6000).replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const voices = synth.getVoices();
+    const frenchVoice = voices.find((voice) => /^fr[-_]/i.test(voice.lang) && /natural|premium|enhanced|google|microsoft/i.test(voice.name))
+      ?? voices.find((voice) => /^fr[-_]/i.test(voice.lang))
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith("fr"));
+    const sentences = clean.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) ?? [clean];
+    const chunks: string[] = [];
+    let current = "";
+    for (const sentence of sentences) {
+      const part = sentence.trim();
+      if (!part) continue;
+      if ((current + " " + part).trim().length <= 220) current = (current + " " + part).trim();
+      else {
+        if (current) chunks.push(current);
+        if (part.length <= 220) current = part;
+        else {
+          const words = part.split(/\s+/);
+          current = "";
+          for (const word of words) {
+            if ((current + " " + word).trim().length > 220) { if (current) chunks.push(current); current = word; }
+            else current = (current + " " + word).trim();
+          }
+        }
+      }
+    }
+    if (current) chunks.push(current);
+    setIsSpeaking(true);
+    const playChunk = (index: number) => {
+      if (run !== speechRunRef.current) return;
+      if (index >= chunks.length) { setIsSpeaking(false); return; }
+      const utterance = new SpeechSynthesisUtterance(chunks[index] ?? "");
+      utterance.lang = "fr-FR";
+      utterance.rate = 0.96;
+      utterance.pitch = 1;
+      if (frenchVoice) utterance.voice = frenchVoice;
+      utterance.onend = () => playChunk(index + 1);
+      utterance.onerror = () => { if (run === speechRunRef.current) setIsSpeaking(false); };
+      synth.speak(utterance);
+    };
+    playChunk(0);
   };
 
   useEffect(() => {
@@ -1100,10 +1134,10 @@ export default function ArchiAI(props: ArchiAIProps) {
     const session = new GeminiTranscriptionSession({
       onTranscript: (text, final) => {
         if (final) {
-          voiceFinalRef.current = [voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+          voiceFinalRef.current = [voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
           setValue(voiceFinalRef.current);
         } else {
-          setValue([voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim());
+          setValue([voiceFinalRef.current, text].filter(Boolean).join(" ").replace(/\s+/g, " ").trim());
         }
       },
       onError: (message) => {
@@ -1438,7 +1472,7 @@ export default function ArchiAI(props: ArchiAIProps) {
             <div className="ai-a-head">
               <i className="ai-a-dot" aria-hidden="true" />
               <span>{COPY.answerTitle}</span>
-              {speechSupported && answer.trim() && <button type="button" className={`ai-speak ${isSpeaking ? "is-speaking" : ""}`} onClick={() => isSpeaking ? (window.speechSynthesis.cancel(), setIsSpeaking(false)) : speakAnswer(answer)} aria-label={isSpeaking ? "Arrêter la lecture" : "Écouter la réponse"} title={isSpeaking ? "Arrêter" : "Écouter la réponse"}>
+              {speechSupported && answer.trim() && <button type="button" className={`ai-speak ${isSpeaking ? "is-speaking" : ""}`} onClick={() => isSpeaking ? (speechRunRef.current++, window.speechSynthesis.cancel(), setIsSpeaking(false)) : speakAnswer(answer)} aria-label={isSpeaking ? "Arrêter la lecture" : "Écouter la réponse"} title={isSpeaking ? "Arrêter" : "Écouter la réponse"}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
               </button>}
             </div>
