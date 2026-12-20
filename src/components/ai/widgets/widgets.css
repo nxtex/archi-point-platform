@@ -13,7 +13,7 @@
   --ax-radius: 18px;
   color: var(--ax-text);
 }
-.ax-root .ax-blocks { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.ax-root .ax-blocks { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; min-width: 0; }\n.ax-root .ax-blocks[data-layout="dashboard"] { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }\n.ax-root .ax-block { min-width: 0; }\n@media (min-width: 860px) {\n  .ax-root .ax-blocks[data-layout="dashboard"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }\n  .ax-root .ax-blocks[data-layout="dashboard"] > .ax-block[data-type="chart"],\n  .ax-root .ax-blocks[data-layout="dashboard"] > .ax-block[data-type="table"],\n  .ax-root .ax-blocks[data-layout="dashboard"] > .ax-block[data-type="map"],\n  .ax-root .ax-blocks[data-layout="dashboard"] > .ax-block[data-type="timeline"],\n  .ax-root .ax-blocks[data-layout="dashboard"] > .ax-block[data-type="form"],\n  .ax-root .ax-blocks[data-layout="dashboard"] > .ax-block[data-type="capabilities"] { grid-column: 1 / -1; }\n}\n@media (max-width: 520px) { .ax-root .ax-card { padding: 14px; border-radius: 15px; } .ax-root .ax-chart { height: 230px; } }
 .ax-block { animation: ax-in .42s cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes ax-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 

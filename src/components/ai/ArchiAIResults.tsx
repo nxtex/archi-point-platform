@@ -26,6 +26,8 @@ export default function ArchiAIResults({ text, onSubmit, onAsk, onNavigate, live
   const response = decoded.response;
   const handlers: WidgetHandlers = { onAsk, onNavigate, onSubmitForm: onSubmit };
   const reveal = live?.active ? Math.max(0.1, Math.min(1, live.progress)) : 1;
+  const visibleBlocks = response?.blocks.filter((block) => block.cue <= reveal) ?? [];
+  const adaptiveLayout = visibleBlocks.length >= 3 && visibleBlocks.some((block) => block.type === "kpi" || block.type === "chart") ? "dashboard" : "stack";
 
   return (
     <div className="archi-ai-results ax-root" data-live={live?.active ? "" : undefined}>
