@@ -31,19 +31,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem("archipoint-theme", next);
       setTheme(next);
     };
-    const root = document.documentElement as HTMLElement & { startViewTransition?: (callback: () => void) => { finished: Promise<void> } };
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (origin && root.startViewTransition && !reducedMotion) {
-      const rect = origin.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 1.15;
-      root.style.setProperty("--ap-theme-origin-x", `${x}px`);
-      root.style.setProperty("--ap-theme-origin-y", `${y}px`);
-      root.style.setProperty("--ap-theme-wipe-radius", `${radius}px`);
+    const root = document.documentElement as HTMLElement & { startViewTransition?: (callback: () => void) => { finished: Promise<void> } };
+    if (!origin || reducedMotion) {
+      apply();
+      return;
+    }
+    const rect = origin.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 1.2;
+    root.style.setProperty("--ap-theme-origin-x", `${x}px`);
+    root.style.setProperty("--ap-theme-origin-y", `${y}px`);
+    root.style.setProperty("--ap-theme-wipe-radius", `${radius}px`);
+    if (root.startViewTransition) {
       root.startViewTransition(apply);
     } else {
       apply();
+      root.dataset["themeWipe"] = "true";
+      window.setTimeout(() => { delete root.dataset["themeWipe"]; }, 620);
     }
   }, [theme]);
 
