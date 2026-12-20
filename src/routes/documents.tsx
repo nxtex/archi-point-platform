@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Cloud, Download, ExternalLink, FileArchive, FilePlus2, FolderOpen, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Cloud, Download, ExternalLink, FileArchive, FilePlus2, FolderOpen, Pencil, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -7,6 +7,7 @@ import { EmptyState, KpiCard, PageHeader, Panel, TableSkeleton } from "@/compone
 import { ChangeTimeline } from "@/components/kit/history";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -45,13 +46,9 @@ export const Route = createFileRoute("/documents")({
   component: DocumentsPage,
 });
 
-const CATEGORIES: DocumentEntry["category"][] = [
-  "Contrat",
-  "Justificatif",
-  "Plan",
-  "Rapport",
-  "Administratif",
-];
+const CATEGORIES = ["Contrat", "Justificatif", "Plan", "Rapport", "Administratif", "Factures", "Autres"] as const;
+type DocumentPreferences = { visibleCategories: string[]; visibleProjectIds: string[] };
+type DriveClassification = { category: string; projectId: string };
 
 function humanSize(bytes: number) {
   if (bytes < 1024) return `${bytes} o`;
@@ -94,6 +91,37 @@ function DocumentsPage() {
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
   const [driveError, setDriveError] = useState("");
+  const preferenceKey = "archipoint:documents:preferences:" + (user?.uid ?? "anonymous");
+  const classificationKey = "archipoint:documents:drive-classification:" + (user?.uid ?? "anonymous");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [projectFilter, setProjectFilter] = useState("all");
+  const [employeeFilter, setEmployeeFilter] = useState("all");
+  const [preferences, setPreferences] = useState<DocumentPreferences>(() => {
+    try {
+      const raw = typeof window !== "undefined" ? window.localStorage.getItem("archipoint:documents:preferences:" + (user?.uid ?? "anonymous")) : null;
+      const saved = raw ? JSON.parse(raw) as Partial<DocumentPreferences> : {};
+      return { visibleCategories: Array.isArray(saved.visibleCategories) ? saved.visibleCategories : [...CATEGORIES], visibleProjectIds: Array.isArray(saved.visibleProjectIds) ? saved.visibleProjectIds : [] };
+    } catch { return { visibleCategories: [...CATEGORIES], visibleProjectIds: [] }; }
+  });
+  const [driveClassifications, setDriveClassifications] = useState<Record<string, DriveClassification>>(() => {
+    try {
+      const raw = typeof window !== "undefined" ? window.localStorage.getItem("archipoint:documents:drive-classification:" + (user?.uid ?? "anonymous")) : null;
+      return raw ? JSON.parse(raw) as Record<string, DriveClassification> : {};
+    } catch { return {}; }
+  });
+  useEffect(() => { window.localStorage.setItem(preferenceKey, JSON.stringify(preferences)); }, [preferenceKey, preferences]);
+  useEffect(() => {
+    try { const raw = window.localStorage.getItem(classificationKey); setDriveClassifications(raw ? JSON.parse(raw) as Record<string, DriveClassification> : {}); }
+    catch { setDriveClassifications({}); }
+  }, [classificationKey]);
+  function updateDriveClassification(fileId: string, patch: Partial<DriveClassification>) {
+    setDriveClassifications((current) => {
+      const next = { ...current, [fileId]: { category: current[fileId]?.category ?? "Autres", projectId: current[fileId]?.projectId ?? "", ...patch } };
+      window.localStorage.setItem(classificationKey, JSON.stringify(next));
+      return next;
+    });
+  }
+
 
   useEffect(() => {
     const unsubscribe = subscribeToPersonalDriveAccount((account) => {
@@ -171,9 +199,13 @@ function DocumentsPage() {
   const rows = useMemo(
     () =>
       (documents ?? [])
+        .filter((d) => preferences.visibleCategories.includes(d.category))
         .filter((d) => category === "all" || d.category === category)
+        .filter((d) => projectFilter === "all" || d.linkedTo === "Projet · " + (projects ?? []).find((p) => p.id === projectFilter)?.name)
+        .filter((d) => employeeFilter === "all" || d.linkedTo === "Employé · " + (employees ?? []).find((e) => e.id === employeeFilter)?.firstName + " " + (employees ?? []).find((e) => e.id === employeeFilter)?.lastName)
+        .filter((d) => !preferences.visibleProjectIds.length || !d.linkedTo.startsWith("Projet · ") || preferences.visibleProjectIds.some((id) => d.linkedTo === "Projet · " + (projects ?? []).find((p) => p.id === id)?.name))
         .filter((d) => matches(query, d.name, d.category, d.linkedTo, d.addedBy)),
-    [documents, category, query],
+    [documents, category, query, preferences, projectFilter, employeeFilter, projects, employees],
   );
 
   function startFrom(file: File) {
@@ -222,13 +254,10 @@ function DocumentsPage() {
         eyebrow="Gestion documentaire"
         title="Documents"
         description="Centralisez contrats, justificatifs d'absence, plans et rapports, rattachés à un collaborateur ou à un projet."
-        actions={
-          can("write") ? (
-            <Button onClick={() => inputRef.current?.click()}>
-              <FilePlus2 className="size-4" /> Ajouter un document
-            </Button>
-          ) : null
-        }
+        actions={<div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setSettingsOpen((value) => !value)}><Settings2 className="size-4" /> Paramètres des documents</Button>
+          {can("write") && <Button onClick={() => inputRef.current?.click()}><FilePlus2 className="size-4" /> Ajouter un document</Button>}
+        </div>}
       />
 
       <input
@@ -241,6 +270,18 @@ function DocumentsPage() {
           e.target.value = "";
         }}
       />
+
+      {settingsOpen && <Panel title="Paramètres des documents" description="Configuration personnelle enregistrée pour votre compte uniquement.">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="space-y-3"><h3 className="text-sm font-semibold">Catégories visibles</h3>
+            <div className="grid gap-3 sm:grid-cols-2">{CATEGORIES.map((item) => <label key={item} className="flex items-center gap-2 text-sm"><Checkbox checked={preferences.visibleCategories.includes(item)} onCheckedChange={(checked) => setPreferences((current) => ({ ...current, visibleCategories: checked === true ? [...current.visibleCategories, item] : current.visibleCategories.filter((value) => value !== item) }))} />{item}</label>)}</div>
+          </section>
+          <section className="space-y-3"><h3 className="text-sm font-semibold">Projets visibles</h3>
+            <div className="max-h-56 space-y-3 overflow-y-auto">{(projects ?? []).map((project) => { const selected = !preferences.visibleProjectIds.length || preferences.visibleProjectIds.includes(project.id); return <label key={project.id} className="flex items-center gap-2 text-sm"><Checkbox checked={selected} onCheckedChange={(checked) => setPreferences((current) => { const all = (projects ?? []).map((item) => item.id); const selectedIds = current.visibleProjectIds.length ? current.visibleProjectIds : all; const next = checked === true ? [...new Set([...selectedIds, project.id])] : selectedIds.filter((id) => id !== project.id); return { ...current, visibleProjectIds: next.length === all.length ? [] : next }; })} />{project.name}</label>; })}</div>
+            <p className="text-xs text-muted-foreground">Tous les projets sont visibles par défaut.</p>
+          </section>
+        </div>
+      </Panel>}
 
       <Panel
         title="Google Drive personnel"
@@ -264,13 +305,13 @@ function DocumentsPage() {
           {driveFiles.length > 0 ? (
             <div className="divide-y divide-border rounded-lg border border-border">
               {driveFiles.map((file) => (
-                <div key={file.id} className="flex min-w-0 items-center gap-3 px-3 py-3">
+                <div key={file.id} className="flex min-w-0 flex-wrap items-center gap-3 px-3 py-3">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface"><FileArchive className="size-4 text-primary" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{file.name}</span>
                     <span className="block text-xs text-muted-foreground">{file.size ? humanSize(Number(file.size)) : file.mimeType} {file.modifiedTime ? `· Modifié le ${new Date(file.modifiedTime).toLocaleDateString("fr-FR")}` : ""}</span>
                   </span>
-                  {file.webViewLink && <Button type="button" variant="ghost" size="icon" aria-label={`Ouvrir ${file.name} dans Google Drive`} onClick={() => window.open(file.webViewLink, "_blank", "noopener,noreferrer")}><ExternalLink className="size-4" /></Button>}
+                  <div className="flex flex-wrap items-center gap-2"><Select value={driveClassifications[file.id]?.category ?? "Autres"} onValueChange={(value) => updateDriveClassification(file.id, { category: value })}><SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent>{CATEGORIES.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select><Select value={driveClassifications[file.id]?.projectId || "none"} onValueChange={(value) => updateDriveClassification(file.id, { projectId: value === "none" ? "" : value })}><SelectTrigger className="h-8 w-44"><SelectValue placeholder="Aucun projet" /></SelectTrigger><SelectContent><SelectItem value="none">Aucun projet</SelectItem>{(projects ?? []).map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}</SelectContent></Select>{file.webViewLink && <Button type="button" variant="ghost" size="icon" aria-label={"Ouvrir " + file.name + " dans Google Drive"} onClick={() => window.open(file.webViewLink, "_blank", "noopener,noreferrer")}><ExternalLink className="size-4" /></Button>}</div>
                 </div>
               ))}
             </div>
@@ -309,13 +350,11 @@ function DocumentsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Toutes catégories</SelectItem>
-                {CATEGORIES.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
+                {CATEGORIES.filter((c) => preferences.visibleCategories.includes(c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Select value={projectFilter} onValueChange={setProjectFilter}><SelectTrigger className="h-9 w-44"><SelectValue placeholder="Tous les projets" /></SelectTrigger><SelectContent><SelectItem value="all">Tous les projets</SelectItem>{(projects ?? []).filter((p) => !preferences.visibleProjectIds.length || preferences.visibleProjectIds.includes(p.id)).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>
+            <Select value={employeeFilter} onValueChange={setEmployeeFilter}><SelectTrigger className="h-9 w-44"><SelectValue placeholder="Tous les collaborateurs" /></SelectTrigger><SelectContent><SelectItem value="all">Tous les collaborateurs</SelectItem>{(employees ?? []).map((e) => <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName}</SelectItem>)}</SelectContent></Select>
           </div>
         }
       >
