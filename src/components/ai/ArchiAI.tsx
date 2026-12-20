@@ -281,8 +281,8 @@ const ORB_KEYS = ["k", "alpha", "spin", "sweep", "pop", "vortex", "gain", "floor
 
 type OrbForm = "particles" | "planetary" | "spatial";
 type OrbPalette = "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white" | "earth";
-interface OrbSettings { form: OrbForm; palette: OrbPalette; ring: boolean }
-let ACTIVE_ORB_SETTINGS: OrbSettings = { form: "planetary", palette: "earth", ring: false };
+interface OrbSettings { form: OrbForm; palette: OrbPalette }
+let ACTIVE_ORB_SETTINGS: OrbSettings = { form: "planetary", palette: "earth" };
 const ORB_PALETTES: Record<OrbPalette, { a: [number,number,number]; b: [number,number,number]; d: [number,number,number] }> = {
   "archi-red": { a: [.88,.2,.2], b: [1,.45,.36], d: [.45,.06,.08] },
   nebula: { a: [.55,.2,.95], b: [.95,.5,1], d: [.18,.04,.35] },
@@ -427,7 +427,7 @@ function createOrb(canvas: HTMLCanvasElement, getSpeed: () => number, isReduced:
  gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);
  const ur=uniforms["res"],um=uniforms["m"];if(ur)gl.uniform2f(ur,size,size);if(um)gl.uniform2f(um,mx,my);
  const successPulse=visualState==="success"&&!reduced?Math.max(0,1-(now-successAt)/600):0;const breathe=reduced?0:visual.a*Math.sin(simTime*6.28318/Math.max(.1,visual.c));
- u1("T",simTime*visual.sp);u1("I",Math.min(1.6,Math.max(.05,visual.i+successPulse*.35)));u1("W",Math.min(1,Math.max(0,visual.w+successPulse*.3)));u1("G",visual.g);u1("S",Math.max(.72,Math.min(1.35,P.pop*(1+breathe+successPulse*.1))));u1("P",Math.max(0,Math.min(1,visual.p/70)));u1("sh",P.vortex*.12);u1("wv",successPulse>0?successPulse:Math.max(0,Math.min(.95,P.sweep)));u1("rg",visual.r>0?visual.r:(P.prog===1?2:P.prog===2?1:0));u1("pg",Math.max(0,Math.min(1,P.prog)));u1("dk",1);u3("A",pal.a);u3("B",pal.b);u3("D",pal.d);u3("F",form);u1("O",cfg.ring?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
+ u1("T",simTime*visual.sp);u1("I",Math.min(1.6,Math.max(.05,visual.i+successPulse*.35)));u1("W",Math.min(1,Math.max(0,visual.w+successPulse*.3)));u1("G",visual.g);u1("S",Math.max(.72,Math.min(1.35,P.pop*(1+breathe+successPulse*.1))));u1("P",Math.max(0,Math.min(1,visual.p/70)));u1("sh",P.vortex*.12);u1("wv",successPulse>0?successPulse:Math.max(0,Math.min(.95,P.sweep)));u1("rg",visual.r>0?visual.r:(P.prog===1?2:P.prog===2?1:0));u1("pg",Math.max(0,Math.min(1,P.prog)));u1("dk",1);u3("A",pal.a);u3("B",pal.b);u3("D",pal.d);u3("F",form);u1("O",0);gl.drawArrays(gl.TRIANGLES,0,3);
  if(P.alpha>.002)raf=requestAnimationFrame(frame);else gl.clear(gl.COLOR_BUFFER_BIT);};
  const ensure=()=>{if(raf||dead)return;last=performance.now();raf=requestAnimationFrame(frame);};
  const destroy=()=>{dispose();if(buffer)gl.deleteBuffer(buffer);gl.deleteProgram(program!);};
@@ -868,9 +868,8 @@ export default function ArchiAI(props: ArchiAIProps) {
   const orbSettings: OrbSettings = {
     form: useLegacyOrbDefaults ? "planetary" : appSettings.orbForm ?? "planetary",
     palette: useLegacyOrbDefaults ? "earth" : appSettings.orbPalette ?? "earth",
-    ring: appSettings.orbRing ?? false,
   };
-  useEffect(() => { ACTIVE_ORB_SETTINGS = orbSettings; }, [orbSettings.form, orbSettings.palette, orbSettings.ring]);
+  useEffect(() => { ACTIVE_ORB_SETTINGS = orbSettings; }, [orbSettings.form, orbSettings.palette]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const moverRef = useRef<HTMLDivElement>(null);

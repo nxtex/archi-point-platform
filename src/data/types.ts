@@ -196,7 +196,6 @@ export interface AppSettings {
   annualLeaveDays: number;
   orbForm?: "particles" | "planetary" | "spatial";
   orbPalette?: "archi-red" | "nebula" | "cosmic-blue" | "solar-gold" | "emerald" | "polar-white" | "earth";
-  orbRing?: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -214,7 +213,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   annualLeaveDays: 30,
   orbForm: "planetary",
   orbPalette: "earth",
-  orbRing: false,
 };
 
 export const LEAVE_TYPES = [

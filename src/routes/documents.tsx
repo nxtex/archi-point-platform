@@ -90,6 +90,7 @@ function DocumentsPage() {
   const [driveLinked, setDriveLinked] = useState(false);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
+  const [driveSettingsFile, setDriveSettingsFile] = useState<PersonalDriveFile | null>(null);
   const [driveError, setDriveError] = useState("");
   const preferenceKey = "archipoint:documents:preferences:" + (user?.uid ?? "anonymous");
   const classificationKey = "archipoint:documents:drive-classification:" + (user?.uid ?? "anonymous");
@@ -313,7 +314,7 @@ function DocumentsPage() {
                     <span className="block truncate text-sm font-medium">{file.name}</span>
                     <span className="block text-xs text-muted-foreground">{file.size ? humanSize(Number(file.size)) : file.mimeType} {file.modifiedTime ? `· Modifié le ${new Date(file.modifiedTime).toLocaleDateString("fr-FR")}` : ""}</span>
                   </span>
-                  <div className="flex flex-wrap items-center gap-2"><Select value={driveClassifications[file.id]?.category ?? "Autres"} onValueChange={(value) => updateDriveClassification(file.id, { category: value })}><SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent>{CATEGORIES.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select><Select value={driveClassifications[file.id]?.projectId || "none"} onValueChange={(value) => updateDriveClassification(file.id, { projectId: value === "none" ? "" : value })}><SelectTrigger className="h-8 w-44"><SelectValue placeholder="Aucun projet" /></SelectTrigger><SelectContent><SelectItem value="none">Aucun projet</SelectItem>{(projects ?? []).map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}</SelectContent></Select>{file.webViewLink && <Button type="button" variant="ghost" size="icon" aria-label={"Ouvrir " + file.name + " dans Google Drive"} onClick={() => window.open(file.webViewLink, "_blank", "noopener,noreferrer")}><ExternalLink className="size-4" /></Button>}</div>
+                  <div className="flex shrink-0 items-center gap-1"><Button type="button" variant="ghost" size="icon" aria-label={"Classer " + file.name} title="Paramètres du document" onClick={() => setDriveSettingsFile(file)}><Settings2 className="size-4" /></Button>{file.webViewLink && <Button type="button" variant="ghost" size="icon" aria-label={"Ouvrir " + file.name + " dans Google Drive"} onClick={() => window.open(file.webViewLink, "_blank", "noopener,noreferrer")}><ExternalLink className="size-4" /></Button>}</div>
                 </div>
               ))}
             </div>
@@ -323,6 +324,32 @@ function DocumentsPage() {
           <p className="text-xs leading-5 text-muted-foreground">Cette vue affiche les fichiers de votre Drive personnel. Les classements ArchiPoint restent personnels et ne déplacent pas les fichiers originaux.</p>
         </div>
       </Panel>
+
+      <Dialog open={!!driveSettingsFile} onOpenChange={(next) => { if (!next) setDriveSettingsFile(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Classer le document</DialogTitle>
+            <DialogDescription>{driveSettingsFile?.name ?? "Document Google Drive"}</DialogDescription>
+          </DialogHeader>
+          {driveSettingsFile && <div className="grid gap-4">
+            <div className="space-y-2">
+              <Label>Catégorie</Label>
+              <Select value={driveClassifications[driveSettingsFile.id]?.category ?? "Autres"} onValueChange={(value) => updateDriveClassification(driveSettingsFile.id, { category: value })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{CATEGORIES.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Projet associé</Label>
+              <Select value={driveClassifications[driveSettingsFile.id]?.projectId || "none"} onValueChange={(value) => updateDriveClassification(driveSettingsFile.id, { projectId: value === "none" ? "" : value })}>
+                <SelectTrigger><SelectValue placeholder="Aucun projet" /></SelectTrigger>
+                <SelectContent><SelectItem value="none">Aucun projet</SelectItem>{(projects ?? []).map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>}
+          <DialogFooter><Button type="button" onClick={() => setDriveSettingsFile(null)}>Terminé</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard label="Documents" value={rows.length} icon={FolderOpen} accent loading={!documents} />
