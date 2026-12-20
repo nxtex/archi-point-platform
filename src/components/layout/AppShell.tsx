@@ -374,7 +374,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <BrainCircuit className="size-4" />
                 <span className="text-xs font-medium">Orb</span>
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={toggle} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"} title={theme === "dark" ? "Passer en mode clair" : "Passer en mode sombre"} className="h-9 gap-2 rounded-full border-border/80 bg-card/70 px-3 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5">
+              <Button type="button" variant="outline" size="sm" onClick={(event) => toggle(event.currentTarget)} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"} title={theme === "dark" ? "Passer en mode clair" : "Passer en mode sombre"} className="h-9 gap-2 rounded-full border-border/80 bg-card/70 px-3 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5">
                 {theme === "dark" ? <Sun className="size-4 text-amber-500" /> : <Moon className="size-4 text-indigo-500" />}
                 <span className="hidden text-xs font-medium sm:inline">{theme === "dark" ? "Clair" : "Sombre"}</span>
               </Button>

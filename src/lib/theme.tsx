@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 type Theme = "light" | "dark";
 
-const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({
+const ThemeContext = createContext<{ theme: Theme; toggle: (origin?: HTMLElement) => void }>({
   theme: "light",
   toggle: () => {},
 });
@@ -22,7 +22,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     themeColor?.setAttribute("content", theme === "dark" ? "#111318" : "#F3F4F6");
   }, [theme]);
 
-  const toggle = useCallback(() => {
+  const toggle = useCallback((origin?: HTMLElement) => {
     const next = theme === "dark" ? "light" : "dark";
     const apply = () => {
       document.documentElement.classList.toggle("dark", next === "dark");
@@ -32,8 +32,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setTheme(next);
     };
     const root = document.documentElement as HTMLElement & { startViewTransition?: (callback: () => void) => { finished: Promise<void> } };
-    if (root.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) root.startViewTransition(apply);
-    else apply();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (origin && root.startViewTransition && !reducedMotion) {
+      const rect = origin.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 1.15;
+      root.style.setProperty("--ap-theme-origin-x", `${x}px`);
+      root.style.setProperty("--ap-theme-origin-y", `${y}px`);
+      root.style.setProperty("--ap-theme-wipe-radius", `${radius}px`);
+      root.startViewTransition(apply);
+    } else {
+      apply();
+    }
   }, [theme]);
 
   return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>;
