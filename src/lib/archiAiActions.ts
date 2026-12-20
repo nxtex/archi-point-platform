@@ -7,6 +7,7 @@ import { canAccess, type ModuleKey } from "@/lib/access";
 import { encodePayload } from "@/lib/archi/contract";
 import { composeOpenResponse } from "@/lib/archi/open";
 import { answerFromData } from "@/lib/archi/resolvers";
+import { createArchiWidgetDemo, isArchiWidgetDemoCode } from "@/lib/archi/widgetDemo";
 import type { EngineContext } from "@/lib/archi/snapshot";
 
 type EntityKind = "site" | "project" | "task" | "event";
@@ -83,6 +84,7 @@ function engineContext(role: string): EngineContext {
 }
 
 export async function prepareArchiAI(prompt: string): Promise<{ text: string; plan: Plan | null }> {
+  if (isArchiWidgetDemoCode(prompt)) return { text: createArchiWidgetDemo(), plan: null };
   const session = readSession();
   if (!session?.organizationId) throw new Error("Aucune session ArchiPoint active.");
   const snapshot = await readSnapshot();

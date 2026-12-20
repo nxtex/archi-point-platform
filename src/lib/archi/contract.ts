@@ -195,7 +195,7 @@ export const responseSchema = z.object({
   spoken: z.string().max(700),
   /** Synthèse affichée (Markdown léger). */
   summary: z.string(),
-  blocks: z.array(blockSchema).max(8),
+  blocks: z.array(blockSchema).max(12),
   actions: z.array(actionSchema).max(6).default([]),
   /** true si toutes les données affichées proviennent d'un calcul sur les données ArchiPoint. */
   grounded: z.boolean(),

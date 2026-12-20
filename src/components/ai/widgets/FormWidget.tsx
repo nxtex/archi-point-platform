@@ -17,6 +17,7 @@ export function FormWidget({ block, handlers }: { block: FormBlock; handlers: Wi
       return value === "" || value === null || value === undefined || value === false || (Array.isArray(value) && value.length === 0);
     });
     if (missing.length) { setStatus("Merci de compléter : " + missing.map((field) => field.label).join(", ")); return; }
+    if (block.source === "static") { setStatus("Test réussi : les champs fonctionnent. Aucune donnée n’a été envoyée."); return; }
     setStatus("Transmission à Archi…");
     handlers.onSubmitForm?.("FORMULAIRE ARCHI IA — " + (block.title ?? "Demande") + "\nValeurs renseignées : " + JSON.stringify(values) +
       "\nConsigne : poursuis le workflow, conserve les valeurs et prépare la prochaine étape ou l'action si toutes les informations sont disponibles.");
@@ -52,7 +53,7 @@ export function FormWidget({ block, handlers }: { block: FormBlock; handlers: Wi
       {block.preview && (
         <div className="ax-form-preview"><small>{block.preview.label ?? "APERÇU"}</small><strong>{text(values[block.preview.title ?? ""]) || "Informations à compléter"}</strong><p>{(block.preview.meta ?? []).map((key) => text(values[key])).filter(Boolean).join(" · ")}</p></div>
       )}
-      <button type="button" className="ax-primary" onClick={submit} disabled={!handlers.onSubmitForm}>{block.submitLabel ?? "Préparer la demande"}</button>
+      <button type="button" className="ax-primary" onClick={submit} disabled={!handlers.onSubmitForm}>{block.source === "static" ? "Tester le formulaire" : block.submitLabel ?? "Préparer la demande"}</button>
       {block.note && <small className="ax-note">{block.note}</small>}
       {status && <p className="ax-status" role="status">{status}</p>}
     </WidgetFrame>
