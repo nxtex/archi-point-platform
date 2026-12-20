@@ -47,15 +47,34 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (root.startViewTransition) {
       root.startViewTransition(apply);
     } else {
-      // Keep the previous theme as a temporary full-screen cover, then
-      // retract it toward the toggle to reveal the newly applied theme.
-      root.style.setProperty("--ap-theme-wipe-cover", theme === "dark" ? "#111318" : "#F3F4F6");
-      root.dataset["themeWipe"] = "true";
+      // Safari/WebViews fallback: animate a real overlay element instead of
+      // relying on CSS pseudo-element clip-path keyframes.
+      const cover = document.createElement("div");
+      const oldColor = theme === "dark" ? "#111318" : "#F3F4F6";
+      const diameter = Math.ceil(radius * 2);
+      Object.assign(cover.style, {
+        position: "fixed",
+        left: `${x - radius}px`,
+        top: `${y - radius}px`,
+        width: `${diameter}px`,
+        height: `${diameter}px`,
+        borderRadius: "50%",
+        background: oldColor,
+        zIndex: "2147483000",
+        pointerEvents: "none",
+        transform: "scale(1)",
+        transformOrigin: "50% 50%",
+        willChange: "transform",
+      });
+      document.body.appendChild(cover);
       apply();
-      window.setTimeout(() => {
-        delete root.dataset["themeWipe"];
-        root.style.removeProperty("--ap-theme-wipe-cover");
-      }, 700);
+      const animation = cover.animate(
+        [{ transform: "scale(1)" }, { transform: "scale(0)" }],
+        { duration: 620, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
+      );
+      animation.onfinish = () => cover.remove();
+      animation.oncancel = () => cover.remove();
+      window.setTimeout(() => cover.remove(), 900);
     }
   }, [theme]);
 
