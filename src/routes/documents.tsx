@@ -26,7 +26,7 @@ import { useAuth } from "@/lib/auth";
 import { fileContentType, getDocumentUrl, validateDocument } from "@/lib/firebase-storage";
 import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { completePersonalDriveRedirect, connectPersonalDrive, listPersonalDriveFiles, type PersonalDriveFile } from "@/lib/google-drive";
+import { completePersonalDriveRedirect, connectPersonalDrive, listPersonalDriveFiles, subscribeToPersonalDriveAccount, type PersonalDriveFile } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/documents")({
   head: () => ({
@@ -90,11 +90,16 @@ function DocumentsPage() {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [driveFiles, setDriveFiles] = useState<PersonalDriveFile[]>([]);
   const [driveEmail, setDriveEmail] = useState("");
+  const [driveLinked, setDriveLinked] = useState(false);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState(false);
   const [driveError, setDriveError] = useState("");
 
   useEffect(() => {
+    const unsubscribe = subscribeToPersonalDriveAccount((account) => {
+      setDriveLinked(!!account);
+      setDriveEmail(account?.email ?? "");
+    });
     let active = true;
     void completePersonalDriveRedirect()
       .then(async (connection) => {
@@ -116,7 +121,7 @@ function DocumentsPage() {
       .finally(() => {
         if (active) setDriveBusy(false);
       });
-    return () => { active = false; };
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   async function loadPersonalDrive() {
@@ -127,6 +132,7 @@ function DocumentsPage() {
       const files = await listPersonalDriveFiles(connection.accessToken);
       setDriveToken(connection.accessToken);
       setDriveEmail(connection.email);
+      setDriveLinked(true);
       setDriveFiles(files);
       toast.success("Google Drive synchronisé", { description: `${files.length} fichiers chargés.` });
     } catch (error) {
@@ -244,12 +250,12 @@ function DocumentsPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium">{driveEmail || "Aucun compte Drive chargé"}</p>
-              <p className="text-xs text-muted-foreground">Accès en lecture seule · Les fichiers restent dans votre Google Drive.</p>
+              <p className="text-sm font-medium">{driveLinked ? (driveEmail || "Compte Google associé") : "Aucun compte Google Drive associé"}</p>
+              <p className="text-xs text-muted-foreground">{driveLinked ? "Compte associé à ArchiPoint · Autorisation Drive à renouveler pour charger les fichiers." : "Accès en lecture seule · Les fichiers restent dans votre Google Drive."}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={loadPersonalDrive} disabled={driveBusy}>
-                <Cloud className="size-4" /> {driveBusy ? "Connexion…" : driveToken ? "Changer de compte" : "Connecter Google Drive"}
+                <Cloud className="size-4" /> {driveBusy ? "Connexion…" : driveLinked ? "Autoriser et charger Drive" : "Connecter Google Drive"}
               </Button>
               {driveToken && <Button type="button" variant="outline" onClick={refreshPersonalDrive} disabled={driveBusy}><RefreshCw className="size-4" /> Actualiser</Button>}
             </div>
@@ -269,7 +275,7 @@ function DocumentsPage() {
               ))}
             </div>
           ) : (
-            <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">Connectez votre compte pour afficher vos 50 fichiers Drive les plus récents.</p>
+            <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{driveLinked ? "Votre compte Google est associé. Autorisez l’accès à Drive pour charger vos fichiers." : "Connectez votre compte pour afficher vos 50 fichiers Drive les plus récents."}</p>
           )}
           <p className="text-xs leading-5 text-muted-foreground">Cette vue affiche les fichiers Drive et les ouvre dans Google Drive. Elle ne copie, ne déplace et ne partage aucun document avec l’organisation.</p>
         </div>

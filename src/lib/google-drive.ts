@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, getRedirectResult, linkWithPopup, linkWithRedirect, reauthenticateWithPopup, reauthenticateWithRedirect, unlink } from "firebase/auth";
+import { GoogleAuthProvider, getRedirectResult, linkWithPopup, linkWithRedirect, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithRedirect, unlink } from "firebase/auth";
 import { requireFirebase } from "@/lib/firebase";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
@@ -12,8 +12,12 @@ export interface PersonalDriveFile {
   webViewLink?: string;
 }
 
-export function hasPersonalDriveConnection(): boolean {
-  return !!requireFirebase().auth.currentUser?.providerData.some((provider) => provider.providerId === "google.com");
+export function subscribeToPersonalDriveAccount(callback: (account: { email: string } | null) => void): () => void {
+  const { auth } = requireFirebase();
+  return onAuthStateChanged(auth, (user) => {
+    const google = user?.providerData.find((provider) => provider.providerId === "google.com");
+    callback(google ? { email: google.email ?? "" } : null);
+  });
 }
 
 /** Obtains a short-lived access token for the signed-in user's own Drive. */
@@ -76,10 +80,20 @@ export async function listPersonalDriveFiles(accessToken: string): Promise<Perso
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("L'accès Google Drive a expiré ou a été refusé. Reconnectez votre Drive.");
+    let detail = "";
+    try {
+      const body = await response.json() as { error?: { message?: string; errors?: Array<{ reason?: string }> } };
+      detail = body.error?.message ?? body.error?.errors?.[0]?.reason ?? "";
+    } catch { /* réponse Google non JSON */ }
+    if (response.status === 401) {
+      throw new Error("Le jeton Google Drive a expiré. Cliquez sur « Autoriser et charger Drive » pour renouveler l'accès.");
     }
-    throw new Error("Impossible de charger les fichiers Google Drive.");
+    if (response.status === 403) {
+      throw new Error(detail
+        ? "Google refuse l'accès à Drive : " + detail + ". Vérifiez que l'API Google Drive est activée et que l'autorisation drive.readonly est accordée."
+        : "Google refuse l'accès à Drive (403). Vérifiez l'activation de l'API Google Drive et l'autorisation de lecture.");
+    }
+    throw new Error(detail ? "Google Drive (" + response.status + ") : " + detail : "Impossible de charger Google Drive (HTTP " + response.status + ").");
   }
   const payload = (await response.json()) as { files?: PersonalDriveFile[] };
   return payload.files ?? [];
