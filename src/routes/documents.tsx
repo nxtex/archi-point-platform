@@ -292,7 +292,7 @@ function DocumentsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">{driveLinked ? (driveEmail || "Compte Google associé") : "Aucun compte Google Drive associé"}</p>
-              <p className="text-xs text-muted-foreground">{driveLinked ? "Compte associé à ArchiPoint · Autorisation Drive à renouveler pour charger les fichiers." : "Accès en lecture seule · Les fichiers restent dans votre Google Drive."}</p>
+              <p className="text-xs text-muted-foreground">{driveLinked ? "Compte Google associé · autorisation Drive complète à renouveler pour charger et gérer les fichiers." : "Accès complet à votre Drive personnel · les fichiers restent dans votre Google Drive."}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={loadPersonalDrive} disabled={driveBusy}>
@@ -318,7 +318,7 @@ function DocumentsPage() {
           ) : (
             <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{driveLinked ? "Votre compte Google est associé. Autorisez l’accès à Drive pour charger vos fichiers." : "Connectez votre compte pour afficher vos 50 fichiers Drive les plus récents."}</p>
           )}
-          <p className="text-xs leading-5 text-muted-foreground">Cette vue affiche les fichiers Drive et les ouvre dans Google Drive. Elle ne copie, ne déplace et ne partage aucun document avec l’organisation.</p>
+          <p className="text-xs leading-5 text-muted-foreground">Cette vue affiche les fichiers de votre Drive personnel. Les classements ArchiPoint restent personnels et ne déplacent pas les fichiers originaux.</p>
         </div>
       </Panel>
 

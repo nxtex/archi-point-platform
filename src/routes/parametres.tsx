@@ -125,7 +125,7 @@ function Page() {
                 finally { setDriveBusy(false); }
               }}><HardDrive className="size-4" /> {driveBusy ? "Connexion en cours…" : "Connecter mon Google Drive"}</Button>
             )}
-            <p className="text-xs leading-5 text-muted-foreground">ArchiPoint demande un accès en lecture seule à Google Drive. Votre compte Google reste personnel et n'est pas partagé avec l'organisation. L'activation du fournisseur Google dans Firebase Authentication est nécessaire.</p>
+            <p className="text-xs leading-5 text-muted-foreground">ArchiPoint demande un accès complet à votre Google Drive pour consulter et gérer vos fichiers. Votre compte Google reste personnel et n'est pas partagé avec l'organisation. L'activation du fournisseur Google dans Firebase Authentication est nécessaire.</p>
           </div>
         </Panel>
         <Panel title="API & IA — Google Gemini" description="Connecte Archi IA à ton compte Google AI Studio via la nouvelle Interactions API. Modèle gratuit par défaut : Gemini 3.5 Flash-Lite." actions={<KeyRound className="size-4 text-muted-foreground" />}>

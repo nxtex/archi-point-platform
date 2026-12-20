@@ -1,7 +1,7 @@
 import { GoogleAuthProvider, getRedirectResult, linkWithPopup, linkWithRedirect, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithRedirect, unlink } from "firebase/auth";
 import { requireFirebase } from "@/lib/firebase";
 
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
 
 export interface PersonalDriveFile {
   id: string;
@@ -88,8 +88,8 @@ export async function listPersonalDriveFiles(accessToken: string): Promise<Perso
   const params = new URLSearchParams({
     q: "trashed = false",
     orderBy: "modifiedTime desc",
-    pageSize: "50",
-    fields: "files(id,name,mimeType,size,modifiedTime,webViewLink)",
+    pageSize: "100",
+    fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)",
   });
   const response = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -105,8 +105,8 @@ export async function listPersonalDriveFiles(accessToken: string): Promise<Perso
     }
     if (response.status === 403) {
       throw new Error(detail
-        ? "Google refuse l'accès à Drive : " + detail + ". Vérifiez que l'API Google Drive est activée et que l'autorisation drive.readonly est accordée."
-        : "Google refuse l'accès à Drive (403). Vérifiez l'activation de l'API Google Drive et l'autorisation de lecture.");
+        ? "Google refuse l'accès à Drive : " + detail + ". Vérifiez que l'API Google Drive est activée et que l'autorisation complète Google Drive est accordée."
+        : "Google refuse l'accès à Drive (403). Vérifiez l'activation de Google Drive API et le consentement à l'accès complet.");
     }
     throw new Error(detail ? "Google Drive (" + response.status + ") : " + detail : "Impossible de charger Google Drive (HTTP " + response.status + ").");
   }
