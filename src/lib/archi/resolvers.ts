@@ -13,11 +13,12 @@ import {
 } from "./snapshot.ts";
 
 export type IntentId =
-  | "capabilities" | "proactive" | "tasks" | "sites" | "map" | "budget" | "team" | "presence" | "delays" | "timeline" | "projects";
+  | "capabilities" | "proactive" | "briefing" | "tasks" | "sites" | "map" | "budget" | "team" | "presence" | "delays" | "timeline" | "projects";
 
 const INTENT_MODULE: Record<IntentId, string[]> = {
   capabilities: [],
   proactive: [],
+  briefing: [],
   tasks: ["taches"],
   sites: ["chantiers"],
   map: ["chantiers"],
@@ -48,6 +49,7 @@ export function detectIntent(prompt: string): IntentId | null {
   if (has(/\b(que|quoi)\b.*\b(peux|sais|sait|fais|pouvez)\b.*\b(faire|aider)\b/) || has(/\bqu est ce que tu (peux|sais)\b/) ||
     has(/\b(capacites?|fonctionnalites?)\b/) || has(/\ba quoi tu sers\b/) || has(/\bcomment (peux|puis) tu m aider\b/)) return "capabilities";
   if (has(ACTION_VERBS)) return null;
+  if (has(/\b(briefing|point de situation du jour|resume du jour|synthese du jour|quoi de prevu aujourd hui|quoi m attend aujourd hui)\b/)) return "briefing";
   if (has(/\b(analyse|diagnostic|bilan|audit)\b.*\b(proactif|globale?|general|ensemble|donnees|activite|organisation|portefeuille)?\b/) ||
     has(/\b(points? de vigilance|signaux faibles|risques? transverses?|ce qui ne va pas|quoi surveiller)\b/)) return "proactive";
   if (has(/\b(budgets?|depenses?|solde|couts?|consomme|financier|financiere)\b/)) return "budget";
@@ -80,6 +82,7 @@ export function resolveIntent(intent: IntentId, snapshot: Snapshot, ctx: EngineC
   switch (intent) {
     case "capabilities": return capabilities(ctx);
     case "proactive": return proactiveResponse(snapshot, ctx);
+    case "briefing": return briefingResponse(snapshot, ctx);
     case "tasks": return tasksResponse(snapshot, ctx, question);
     case "sites": return sitesResponse(snapshot, ctx);
     case "map": return mapResponse(snapshot, ctx, question);
@@ -255,6 +258,67 @@ function proactiveResponse(snapshot: Snapshot, ctx: EngineContext): ArchiRespons
   if (kpis.length) blocks.push({ id: "proactive-kpis", type: "kpi", source: "computed", title: "Vue d'ensemble", items: kpis.slice(0, 8) });
   blocks.push({ id: "proactive-insights", type: "insights", source: "computed", title: "Signaux détectés", items: visible });
   return finalize({ version: 1, intent: "proactive", spoken, summary, blocks, actions: actions.slice(0, 5), grounded: true });
+}
+
+/* ───────────────────────────── briefing quotidien ───────────────────────────── */
+
+function briefingResponse(snapshot: Snapshot, ctx: EngineContext): ArchiResponse {
+  const base = proactiveResponse(snapshot, ctx);
+  const today = toIsoDay(ctx.today);
+  const nextWeek = new Date(ctx.today);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  const end = toIsoDay(nextWeek);
+  const items: Array<{ id: string; title: string; date?: string; detail?: string; status: "done" | "active" | "upcoming" | "late" | "unknown" }> = [];
+
+  if (ctx.canSee("taches")) {
+    for (const task of snapshot.tasks) {
+      const due = parseDate(task.dueAt);
+      if (!due || task.column === "done") continue;
+      const day = toIsoDay(due);
+      if (day < today || day > end) continue;
+      items.push({
+        id: "brief-task-" + task.id, title: task.title, date: formatDate(due),
+        detail: (task.project ? task.project + " · " : "") + (hasOwner(task) ? task.assignee : "Sans responsable") + " · Priorité " + (PRIORITY_LABEL[task.priority] ?? task.priority),
+        status: day === today ? "active" : "upcoming",
+      });
+    }
+  }
+  if (ctx.canSee("calendrier")) {
+    for (const event of snapshot.events) {
+      const rawDate = String(event["date"] ?? "");
+      const day = rawDate.slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > end) continue;
+      const parsedDate = parseDate(day);
+      items.push({
+        id: "brief-event-" + String(event["id"] ?? items.length),
+        title: String(event["title"] ?? "Événement"),
+        ...(parsedDate ? { date: formatDate(parsedDate) } : {}),
+        detail: String(event["detail"] ?? event["kind"] ?? "Événement planifié"),
+        status: day === today ? "active" : "upcoming",
+      });
+    }
+  }
+  items.sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? "")));
+  const blocks: BlockInput[] = [...base.blocks];
+  if (items.length) blocks.push({
+    id: "briefing-agenda", type: "timeline", source: "recorded",
+    title: "Aujourd'hui et les 7 prochains jours",
+    description: "Échéances et événements enregistrés dans ArchiPoint.",
+    orientation: "vertical", items: items.slice(0, 20),
+  });
+  const insightBlock = base.blocks.find((block) => block.type === "insights");
+  const critical = insightBlock?.type === "insights" ? insightBlock.items.filter((item) => item.severity === "critical").length : 0;
+  const summary = "**Briefing du jour — " + formatDate(ctx.today) + "**\n\n" +
+    base.summary.replace(/^\*\*Analyse proactive terminée\*\* sur /, "Portefeuille analysé sur ") +
+    (items.length ? "\n\n**Agenda :** " + items.length + " échéance(s) ou événement(s) dans les 7 prochains jours." : "\n\nAucune échéance ou événement à venir n'est renseigné sur les 7 prochains jours.");
+  const spoken = "Voici ton briefing du jour. " +
+    (critical ? critical + (critical > 1 ? " alertes critiques à traiter. " : " alerte critique à traiter. ") : "Aucune alerte critique détectée. ") +
+    (items.length ? items.length + " échéances ou événements sont prévus dans les sept prochains jours." : "Aucun événement ni échéance à venir n'est enregistré.");
+  return finalize({
+    version: 1, intent: "briefing", spoken, summary, blocks,
+    actions: [...base.actions, ...nav(ctx, "/calendrier", "Ouvrir le calendrier")].slice(0, 6),
+    grounded: true,
+  });
 }
 
 /* ───────────────────────────── tâches ───────────────────────────── */
