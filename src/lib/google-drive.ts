@@ -12,6 +12,11 @@ export interface PersonalDriveFile {
   webViewLink?: string;
 }
 
+/** Compatibilité avec les écrans de paramètres existants. */
+export function hasPersonalDriveConnection(): boolean {
+  return !!requireFirebase().auth.currentUser?.providerData.some((provider) => provider.providerId === "google.com");
+}
+
 export function subscribeToPersonalDriveAccount(callback: (account: { email: string } | null) => void): () => void {
   const { auth } = requireFirebase();
   return onAuthStateChanged(auth, (user) => {
