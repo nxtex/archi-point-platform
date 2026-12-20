@@ -71,8 +71,11 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
     // Ne pas basculer vers signInWithRedirect : les navigateurs qui partitionnent le stockage
     // peuvent perdre l'état Firebase et renvoyer auth/missing-initial-state.
     const code = error instanceof Error && "code" in error ? String((error as { code?: string }).code) : "";
-    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-      throw new Error("La fenêtre Google a été bloquée. Autorisez les popups pour ArchiPoint, puis relancez la connexion. Le flux utilise une fenêtre popup pour éviter la perte de session OAuth.");
+    if (code === "auth/popup-blocked") {
+      throw new Error("Firebase n'a pas réussi à ouvrir la fenêtre Google (auth/popup-blocked). Vérifiez les autorisations de fenêtres surgissantes pour ce site et réessayez.");
+    }
+    if (code === "auth/operation-not-supported-in-this-environment") {
+      throw new Error("Firebase indique que l'authentification popup n'est pas prise en charge dans cet environnement (auth/operation-not-supported-in-this-environment). Ce n'est pas un réglage de popup Chrome : il faut vérifier le domaine Firebase Auth et le contexte d'ouverture.");
     }
     const messages: Record<string, string> = {
       "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la fin de l'autorisation. Recommencez et validez les autorisations.",
