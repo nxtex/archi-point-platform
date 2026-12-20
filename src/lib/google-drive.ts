@@ -3,6 +3,25 @@ import { requireFirebase } from "@/lib/firebase";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE_SESSION_KEY = "archipoint:google-drive:pending-connection";
+const REDIRECT_FLAG_KEY = "archipoint:google-drive:redirect-started";
+const REDIRECT_MAX_AGE = 15 * 60 * 1000;
+
+/** Note qu'on part vers Google, pour pouvoir signaler un retour perdu au lieu de rester silencieux. */
+function markRedirectStarted(): void {
+  if (typeof window === "undefined") return;
+  try { window.sessionStorage.setItem(REDIRECT_FLAG_KEY, String(Date.now())); } catch { /* stockage indisponible */ }
+}
+
+/** Lit puis efface la marque de redirection ; renvoie vrai si elle est récente. */
+function takeRedirectFlag(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.sessionStorage.getItem(REDIRECT_FLAG_KEY);
+    window.sessionStorage.removeItem(REDIRECT_FLAG_KEY);
+    const startedAt = Number(raw);
+    return !!raw && Number.isFinite(startedAt) && Date.now() - startedAt < REDIRECT_MAX_AGE;
+  } catch { return false; }
+}
 
 /** Transmet le jeton OAuth entre Paramètres et Documents dans l'onglet courant uniquement. */
 export function savePersonalDriveConnection(connection: { email: string; accessToken: string }): void {
@@ -56,6 +75,7 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
   provider.setCustomParameters({ prompt: "consent", access_type: "offline" });
   const linked = currentUser.providerData.some((item) => item.providerId === "google.com");
   try {
+    // La fenêtre popup est toujours essayée en premier : elle ne dépend pas du stockage inter-domaines.
     const result = linked
       ? await reauthenticateWithPopup(currentUser, provider)
       : await linkWithPopup(currentUser, provider);
@@ -72,6 +92,7 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
     // La redirection utilise le même consentement Google et reprend au retour sur /documents.
     const code = error instanceof Error && "code" in error ? String((error as { code?: string }).code) : "";
     if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+      markRedirectStarted();
       if (linked) await reauthenticateWithRedirect(currentUser, provider);
       else await linkWithRedirect(currentUser, provider);
       throw new Error("Redirection vers Google en cours. Vous reviendrez automatiquement dans ArchiPoint.");
@@ -82,7 +103,8 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
       "auth/unauthorized-domain": "Ce domaine n'est pas autorisé dans Firebase Authentication. Ajoutez le domaine actuel dans Authorized domains.",
       "auth/operation-not-allowed": "Le fournisseur Google n'est pas activé dans Firebase Authentication.",
       "auth/credential-already-in-use": "Ce compte Google est déjà associé à un autre compte Firebase.",
-      "auth/account-exists-with-different-credential": "Cette adresse Google correspond déjà à un autre compte ArchiPoint."
+      "auth/account-exists-with-different-credential": "Cette adresse Google correspond déjà à un autre compte ArchiPoint.",
+      "auth/web-storage-unsupported": "Votre navigateur bloque le stockage nécessaire à la connexion Google. Autorisez les cookies et données de site pour ArchiPoint ou essayez avec Chrome.",
     };
     if (messages[code]) throw new Error(messages[code]);
     throw error;
@@ -92,8 +114,16 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
 /** Récupère le résultat OAuth après le retour de Google sur l'application. */
 export async function completePersonalDriveRedirect(): Promise<{ email: string; accessToken: string } | null> {
   const { auth } = requireFirebase();
+  const expectedReturn = takeRedirectFlag();
   const result = await getRedirectResult(auth);
-  if (!result) return null;
+  if (!result) {
+    // Retour attendu mais aucun résultat : on le dit au lieu de rester silencieux.
+    if (!expectedReturn) return null;
+    const alreadyLinked = auth.currentUser?.providerData.some((item) => item.providerId === "google.com");
+    throw new Error(alreadyLinked
+      ? "Votre compte Google est associé, mais l'autorisation Drive n'a pas été reçue. Cliquez sur « Autoriser et charger Drive » pour la renouveler."
+      : "Le retour de Google n'a pas pu être finalisé : votre navigateur bloque probablement le stockage entre domaines. Autorisez les fenêtres popup pour ArchiPoint puis réessayez, ou utilisez Chrome sur ordinateur.");
+  }
   const credential = GoogleAuthProvider.credentialFromResult(result);
   if (!credential?.accessToken) {
     throw new Error("Google n'a pas fourni de jeton Drive. Vérifiez le consentement au partage de fichiers.");
