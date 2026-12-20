@@ -390,12 +390,11 @@ html[data-theme-wipe="true"]::after {
   inset:0;
   z-index:2147483000;
   pointer-events:none;
-  background:#F3F4F6;
-  clip-path:circle(0 at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%));
-  animation:ap-theme-fallback-wipe 580ms cubic-bezier(.2,.8,.2,1) forwards;
+  background:var(--ap-theme-wipe-cover,#F3F4F6);
+  clip-path:circle(var(--ap-theme-wipe-radius,150vmax) at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%));
+  animation:ap-theme-fallback-wipe 620ms cubic-bezier(.2,.8,.2,1) forwards;
 }
-html.dark[data-theme-wipe="true"]::after { background:#111318; }
 @keyframes ap-theme-fallback-wipe {
-  to { clip-path:circle(var(--ap-theme-wipe-radius,150vmax) at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%)); }
+  to { clip-path:circle(0 at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%)); }
 }
 @media(prefers-reduced-motion:reduce) { html[data-theme-wipe="true"]::after { animation:none!important; clip-path:none; } }

@@ -47,9 +47,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (root.startViewTransition) {
       root.startViewTransition(apply);
     } else {
-      apply();
+      // Keep the previous theme as a temporary full-screen cover, then
+      // retract it toward the toggle to reveal the newly applied theme.
+      root.style.setProperty("--ap-theme-wipe-cover", theme === "dark" ? "#111318" : "#F3F4F6");
       root.dataset["themeWipe"] = "true";
-      window.setTimeout(() => { delete root.dataset["themeWipe"]; }, 620);
+      apply();
+      window.setTimeout(() => {
+        delete root.dataset["themeWipe"];
+        root.style.removeProperty("--ap-theme-wipe-cover");
+      }, 700);
     }
   }, [theme]);
 
