@@ -19,7 +19,7 @@ import { useTheme } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
 import { readGeminiConfig, saveGeminiConfig } from "@/lib/gemini";
 import { KeyRound, LockKeyhole, UserRound, HardDrive, Link2Off } from "lucide-react";
-import { completePersonalDriveRedirect, connectPersonalDrive, disconnectPersonalDrive, hasPersonalDriveConnection, subscribeToPersonalDriveAccount } from "@/lib/google-drive";
+import { completePersonalDriveRedirect, connectPersonalDrive, disconnectPersonalDrive, hasPersonalDriveConnection, savePersonalDriveConnection, subscribeToPersonalDriveAccount } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/parametres")({
   head: () => ({ meta: [
@@ -61,9 +61,10 @@ function Page() {
     let active = true;
     void completePersonalDriveRedirect().then((connection) => {
       if (!connection || !active) return;
+      savePersonalDriveConnection(connection);
       setDriveConnected(true);
       setDriveEmail(connection.email);
-      toast.success("Compte Google associé à ArchiPoint.");
+      toast.success("Compte Google associé. Ouvrez Documents pour charger vos fichiers Drive.");
     }).catch((error) => {
       if (active) toast.error("Connexion Google impossible", { description: error instanceof Error ? error.message : "Erreur OAuth Google." });
     });
@@ -120,7 +121,7 @@ function Page() {
             ) : (
               <Button type="button" disabled={driveBusy} onClick={async () => {
                 setDriveBusy(true);
-                try { const connection = await connectPersonalDrive(); setDriveConnected(true); setDriveEmail(connection.email); toast.success("Compte Google associé à ArchiPoint."); }
+                try { const connection = await connectPersonalDrive(); savePersonalDriveConnection(connection); setDriveConnected(true); setDriveEmail(connection.email); toast.success("Compte Google associé. Ouvrez Documents pour charger vos fichiers Drive."); }
                 catch (error) { toast.error("Connexion Google impossible", { description: error instanceof Error ? error.message : "Vérifiez que Google est activé dans Firebase Authentication." }); }
                 finally { setDriveBusy(false); }
               }}><HardDrive className="size-4" /> {driveBusy ? "Connexion en cours…" : "Connecter mon Google Drive"}</Button>

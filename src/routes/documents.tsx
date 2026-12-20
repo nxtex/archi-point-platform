@@ -27,7 +27,7 @@ import { useAuth } from "@/lib/auth";
 import { fileContentType, getDocumentUrl, validateDocument } from "@/lib/firebase-storage";
 import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { completePersonalDriveRedirect, connectPersonalDrive, listPersonalDriveFiles, subscribeToPersonalDriveAccount, type PersonalDriveFile } from "@/lib/google-drive";
+import { completePersonalDriveRedirect, connectPersonalDrive, listPersonalDriveFiles, savePersonalDriveConnection, takePersonalDriveConnection, subscribeToPersonalDriveAccount, type PersonalDriveFile } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/documents")({
   head: () => ({
@@ -129,11 +129,12 @@ function DocumentsPage() {
       setDriveEmail(account?.email ?? "");
     });
     let active = true;
-    void completePersonalDriveRedirect()
+    void (async () => takePersonalDriveConnection() ?? await completePersonalDriveRedirect())()
       .then(async (connection) => {
         if (!connection || !active) return;
         setDriveBusy(true);
         setDriveEmail(connection.email);
+        setDriveLinked(true);
         setDriveToken(connection.accessToken);
         const files = await listPersonalDriveFiles(connection.accessToken);
         if (!active) return;
@@ -157,6 +158,7 @@ function DocumentsPage() {
     setDriveError("");
     try {
       const connection = await connectPersonalDrive();
+      savePersonalDriveConnection(connection);
       const files = await listPersonalDriveFiles(connection.accessToken);
       setDriveToken(connection.accessToken);
       setDriveEmail(connection.email);

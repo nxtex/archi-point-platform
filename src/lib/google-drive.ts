@@ -2,6 +2,26 @@ import { GoogleAuthProvider, getRedirectResult, linkWithPopup, linkWithRedirect,
 import { requireFirebase } from "@/lib/firebase";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+const DRIVE_SESSION_KEY = "archipoint:google-drive:pending-connection";
+
+/** Transmet le jeton OAuth entre Paramètres et Documents dans l'onglet courant uniquement. */
+export function savePersonalDriveConnection(connection: { email: string; accessToken: string }): void {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(DRIVE_SESSION_KEY, JSON.stringify({ ...connection, savedAt: Date.now() }));
+}
+
+/** Récupère puis efface immédiatement le jeton temporaire partagé entre les pages. */
+export function takePersonalDriveConnection(): { email: string; accessToken: string } | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.sessionStorage.getItem(DRIVE_SESSION_KEY);
+  window.sessionStorage.removeItem(DRIVE_SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as { email?: string; accessToken?: string; savedAt?: number };
+    if (!value.accessToken || !value.savedAt || Date.now() - value.savedAt > 55 * 60 * 1000) return null;
+    return { email: value.email ?? "", accessToken: value.accessToken };
+  } catch { return null; }
+}
 
 export interface PersonalDriveFile {
   id: string;
@@ -123,5 +143,6 @@ export async function disconnectPersonalDrive(): Promise<void> {
   if (currentUser.providerData.length <= 1) {
     throw new Error("Ajoutez d'abord une autre méthode de connexion à ArchiPoint avant de retirer Google.");
   }
+  if (typeof window !== "undefined") window.sessionStorage.removeItem(DRIVE_SESSION_KEY);
   await unlink(currentUser, "google.com");
 }
