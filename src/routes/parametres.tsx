@@ -19,7 +19,7 @@ import { useTheme } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
 import { readGeminiConfig, saveGeminiConfig } from "@/lib/gemini";
 import { KeyRound, LockKeyhole, UserRound, HardDrive, Link2Off } from "lucide-react";
-import { connectPersonalDrive, disconnectPersonalDrive, hasPersonalDriveConnection } from "@/lib/google-drive";
+import { completePersonalDriveRedirect, connectPersonalDrive, disconnectPersonalDrive, hasPersonalDriveConnection, subscribeToPersonalDriveAccount } from "@/lib/google-drive";
 
 export const Route = createFileRoute("/parametres")({
   head: () => ({ meta: [
@@ -51,6 +51,24 @@ function Page() {
   const [testingGemini, setTestingGemini] = useState(false);
   const [driveConnected, setDriveConnected] = useState(() => { try { return hasPersonalDriveConnection(); } catch { return false; } });
   const [driveBusy, setDriveBusy] = useState(false);
+  const [driveEmail, setDriveEmail] = useState("");
+
+  useEffect(() => {
+    const unsubscribe = subscribeToPersonalDriveAccount((account) => {
+      setDriveConnected(!!account);
+      setDriveEmail(account?.email ?? "");
+    });
+    let active = true;
+    void completePersonalDriveRedirect().then((connection) => {
+      if (!connection || !active) return;
+      setDriveConnected(true);
+      setDriveEmail(connection.email);
+      toast.success("Compte Google associé à ArchiPoint.");
+    }).catch((error) => {
+      if (active) toast.error("Connexion Google impossible", { description: error instanceof Error ? error.message : "Erreur OAuth Google." });
+    });
+    return () => { active = false; unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     setStartAt(settings.startAt); setEndAt(settings.endAt); setTolerance(String(settings.toleranceMinutes));
@@ -87,7 +105,7 @@ function Page() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{driveConnected ? "Compte Google associé" : "Aucun compte Google associé"}</p>
+                <p className="text-sm font-medium">{driveConnected ? (driveEmail || "Compte Google associé") : "Aucun compte Google associé"}</p>
                 <p className="text-xs text-muted-foreground">{driveConnected ? "La connexion Google est liée à votre compte ArchiPoint." : "Chaque utilisateur connecte son propre Google Drive."}</p>
               </div>
               <Badge variant={driveConnected ? "secondary" : "outline"}>{driveConnected ? "Associé" : "Déconnecté"}</Badge>
@@ -102,7 +120,7 @@ function Page() {
             ) : (
               <Button type="button" disabled={driveBusy} onClick={async () => {
                 setDriveBusy(true);
-                try { await connectPersonalDrive(); setDriveConnected(true); toast.success("Compte Google associé à ArchiPoint."); }
+                try { const connection = await connectPersonalDrive(); setDriveConnected(true); setDriveEmail(connection.email); toast.success("Compte Google associé à ArchiPoint."); }
                 catch (error) { toast.error("Connexion Google impossible", { description: error instanceof Error ? error.message : "Vérifiez que Google est activé dans Firebase Authentication." }); }
                 finally { setDriveBusy(false); }
               }}><HardDrive className="size-4" /> {driveBusy ? "Connexion en cours…" : "Connecter mon Google Drive"}</Button>

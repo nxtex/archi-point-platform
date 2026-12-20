@@ -50,11 +50,21 @@ export async function connectPersonalDrive(): Promise<{ email: string; accessTok
   } catch (error) {
     // Certains navigateurs bloquent les popups même lorsque l'action vient d'un clic.
     // La redirection utilise le même consentement Google et reprend au retour sur /documents.
-    if (error instanceof Error && "code" in error && (error as { code?: string }).code === "auth/popup-blocked") {
+    const code = error instanceof Error && "code" in error ? String((error as { code?: string }).code) : "";
+    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
       if (linked) await reauthenticateWithRedirect(currentUser, provider);
       else await linkWithRedirect(currentUser, provider);
-      throw new Error("Redirection vers Google en cours…");
+      throw new Error("Redirection vers Google en cours. Vous reviendrez automatiquement dans ArchiPoint.");
     }
+    const messages: Record<string, string> = {
+      "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la fin de l'autorisation. Recommencez et validez les autorisations.",
+      "auth/cancelled-popup-request": "Une autre fenêtre Google est déjà ouverte. Fermez-la puis réessayez.",
+      "auth/unauthorized-domain": "Ce domaine n'est pas autorisé dans Firebase Authentication. Ajoutez le domaine actuel dans Authorized domains.",
+      "auth/operation-not-allowed": "Le fournisseur Google n'est pas activé dans Firebase Authentication.",
+      "auth/credential-already-in-use": "Ce compte Google est déjà associé à un autre compte Firebase.",
+      "auth/account-exists-with-different-credential": "Cette adresse Google correspond déjà à un autre compte ArchiPoint."
+    };
+    if (messages[code]) throw new Error(messages[code]);
     throw error;
   }
 }
