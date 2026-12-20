@@ -13,7 +13,7 @@ import {
 } from "./snapshot.ts";
 
 export type IntentId =
-  | "capabilities" | "tasks" | "sites" | "map" | "budget" | "team" | "presence" | "delays" | "timeline" | "projects";
+  | "capabilities" | "proactive" | "tasks" | "sites" | "map" | "budget" | "team" | "presence" | "delays" | "timeline" | "projects";
 
 const INTENT_MODULE: Record<IntentId, string[]> = {
   capabilities: [],
@@ -47,6 +47,8 @@ export function detectIntent(prompt: string): IntentId | null {
   if (has(/\b(que|quoi)\b.*\b(peux|sais|sait|fais|pouvez)\b.*\b(faire|aider)\b/) || has(/\bqu est ce que tu (peux|sais)\b/) ||
     has(/\b(capacites?|fonctionnalites?)\b/) || has(/\ba quoi tu sers\b/) || has(/\bcomment (peux|puis) tu m aider\b/)) return "capabilities";
   if (has(ACTION_VERBS)) return null;
+  if (has(/\b(analyse|diagnostic|bilan|audit)\b.*\b(proactif|globale?|general|ensemble|donnees|activite|organisation|portefeuille)?\b/) ||
+    has(/\b(points? de vigilance|signaux faibles|risques? transverses?|ce qui ne va pas|quoi surveiller)\b/)) return "proactive";
   if (has(/\b(budgets?|depenses?|solde|couts?|consomme|financier|financiere)\b/)) return "budget";
   if (has(/\b(retards?|en retard|depasses?|depassees?|depassement)\b/)) return "delays";
   if (has(/\b(presents?|presences?|pointages?|pointe|absents?|absences?)\b/)) return "presence";
@@ -75,7 +77,7 @@ export function resolveIntent(intent: IntentId, snapshot: Snapshot, ctx: EngineC
   const modules = INTENT_MODULE[intent];
   if (modules.length && !modules.some((module) => ctx.canSee(module))) return denied(intent);
   switch (intent) {
-    case "capabilities": return capabilities(ctx);
+    case "capabilities": return capabilities(ctx);\n    case "proactive": return proactiveResponse(snapshot, ctx);
     case "tasks": return tasksResponse(snapshot, ctx, question);
     case "sites": return sitesResponse(snapshot, ctx);
     case "map": return mapResponse(snapshot, ctx, question);
@@ -157,6 +159,100 @@ function capabilities(ctx: EngineContext): ArchiResponse {
     blocks: [{ id: "capabilities", type: "capabilities", source: "static", categories }],
     actions: [], grounded: true,
   });
+}
+
+/* ───────────────────────── analyse proactive ───────────────────────── */
+
+function proactiveResponse(snapshot: Snapshot, ctx: EngineContext): ArchiResponse {
+  const canSites = ctx.canSee("chantiers");
+  const canProjects = ctx.canSee("projets");
+  const canTasks = ctx.canSee("taches");
+  const canEmployees = ctx.canSee("employes");
+  const canPresence = ctx.canSee("presences");
+  const insights: Array<{ id: string; kind: "fact" | "risk" | "anomaly" | "vigilance" | "recommendation"; title: string; detail: string; severity: "info" | "warn" | "critical"; origin: "recorded" | "computed" }> = [];
+  const kpis: Array<{ label: string; value: string | number; detail?: string; tone?: "neutral" | "red" | "blue" | "green" | "amber"; progress?: number }> = [];
+  const actions: ActionInput[] = [];
+  let analyzed = 0;
+
+  if (canSites) {
+    analyzed += snapshot.sites.length;
+    const late = snapshot.sites.filter((site) => siteOverdueDays(site, ctx.today) > 0);
+    const withoutTeam = snapshot.sites.filter((site) => site.status !== "delivered" && !(site.team?.length));
+    const critical = snapshot.sites.filter((site) => site.status !== "delivered" && site.priority === "critique");
+    kpis.push({ label: "Chantiers", value: snapshot.sites.length, tone: "blue" });
+    kpis.push({ label: "Livraisons dépassées", value: late.length, tone: late.length ? "red" : "green" });
+    for (const site of late.slice(0, 4)) insights.push({ id: "site-late-" + site.id, kind: "risk", title: "Livraison dépassée : " + site.name, detail: "La date de livraison enregistrée est dépassée de " + plural(siteOverdueDays(site, ctx.today), "jour", "jours") + ". Avancement déclaré : " + formatPercent(site.progress) + ".", severity: "critical", origin: "computed" });
+    for (const site of withoutTeam.slice(0, 3)) insights.push({ id: "site-team-" + site.id, kind: "anomaly", title: "Équipe non affectée : " + site.name, detail: "Le chantier n'est pas livré et aucune équipe n'est renseignée.", severity: "warn", origin: "recorded" });
+    for (const site of critical.slice(0, 2)) insights.push({ id: "site-critical-" + site.id, kind: "vigilance", title: "Priorité critique : " + site.name, detail: "Le chantier est toujours actif et sa priorité est critique.", severity: "warn", origin: "recorded" });
+    if (snapshot.sites.length) actions.push(...nav(ctx, "/chantiers", "Examiner les chantiers"));
+  }
+
+  if (canProjects) {
+    analyzed += snapshot.projects.length;
+    const overBudget = snapshot.projects.filter((project) => Number.isFinite(project.budget) && project.budget > 0 && Number.isFinite(project.spent) && project.spent > project.budget);
+    const noManager = snapshot.projects.filter((project) => project.status !== "livré" && !project.manager?.trim());
+    kpis.push({ label: "Projets", value: snapshot.projects.length, tone: "blue" });
+    kpis.push({ label: "Budgets dépassés", value: overBudget.length, tone: overBudget.length ? "red" : "green" });
+    for (const project of overBudget.slice(0, 4)) {
+      const excess = project.spent - project.budget;
+      insights.push({ id: "project-budget-" + project.id, kind: "risk", title: "Budget dépassé : " + project.name, detail: "Dépenses enregistrées supérieures de " + formatNumber(excess) + " au budget (" + formatPercent(project.spent / project.budget * 100) + " consommés).", severity: "critical", origin: "computed" });
+    }
+    for (const project of noManager.slice(0, 3)) insights.push({ id: "project-manager-" + project.id, kind: "anomaly", title: "Responsable manquant : " + project.name, detail: "Aucun responsable n'est renseigné pour ce projet non livré.", severity: "warn", origin: "recorded" });
+    if (snapshot.projects.length) actions.push(...nav(ctx, "/projets", "Examiner les projets"));
+  }
+
+  if (canTasks) {
+    analyzed += snapshot.tasks.length;
+    const remaining = snapshot.tasks.filter((task) => task.column !== "done");
+    const overdue = remaining.filter((task) => taskOverdueDays(task, ctx.today) > 0);
+    const urgentUnassigned = remaining.filter((task) => (task.priority === "haute" || task.priority === "critique") && !hasOwner(task));
+    const withoutDue = remaining.filter((task) => !parseDate(task.dueAt));
+    kpis.push({ label: "Tâches en cours ou à faire", value: remaining.length, tone: "blue" });
+    kpis.push({ label: "Tâches en retard", value: overdue.length, tone: overdue.length ? "red" : "green" });
+    for (const task of overdue.slice(0, 4)) insights.push({ id: "task-late-" + task.id, kind: "risk", title: "Tâche en retard : " + task.title, detail: "Échéance dépassée de " + plural(taskOverdueDays(task, ctx.today), "jour", "jours") + (task.project ? " · Projet : " + task.project : "") + ".", severity: task.priority === "critique" ? "critical" : "warn", origin: "computed" });
+    for (const task of urgentUnassigned.slice(0, 3)) insights.push({ id: "task-owner-" + task.id, kind: "anomaly", title: "Tâche prioritaire sans responsable : " + task.title, detail: "Priorité " + (task.priority === "critique" ? "critique" : "haute") + " et aucun responsable affecté.", severity: "warn", origin: "recorded" });
+    if (withoutDue.length) insights.push({ id: "tasks-no-due", kind: "vigilance", title: plural(withoutDue.length, "tâche sans échéance", "tâches sans échéance"), detail: "Les tâches non terminées sans date ne peuvent pas être suivies par rapport à un délai.", severity: "info", origin: "recorded" });
+    if (snapshot.tasks.length) actions.push(...nav(ctx, "/taches", "Examiner les tâches"));
+  }
+
+  if (canEmployees) {
+    analyzed += snapshot.employees.length;
+    const inactive = snapshot.employees.filter((employee) => employee.status === "inactive");
+    kpis.push({ label: "Collaborateurs actifs", value: snapshot.employees.filter((employee) => employee.status === "active").length, tone: "blue" });
+    if (inactive.length) insights.push({ id: "employees-inactive", kind: "fact", title: plural(inactive.length, "collaborateur inactif", "collaborateurs inactifs"), detail: "Statut inactif dans les fiches collaborateurs. À vérifier si ces personnes apparaissent encore dans les affectations.", severity: "info", origin: "recorded" });
+    if (snapshot.employees.length) actions.push(...nav(ctx, "/employes", "Examiner l'équipe"));
+  }
+
+  if (canPresence) {
+    const today = toIsoDay(ctx.today);
+    const rows = snapshot.attendances.filter((row) => String(row["date"] ?? "") === today);
+    analyzed += rows.length;
+    const late = rows.filter((row) => row["status"] === "late" || row["state"] === "late");
+    const absent = rows.filter((row) => row["status"] === "absent" || row["state"] === "absent");
+    kpis.push({ label: "Pointages aujourd'hui", value: rows.length, tone: "blue" });
+    if (late.length) insights.push({ id: "attendance-late", kind: "vigilance", title: plural(late.length, "retard enregistré aujourd'hui", "retards enregistrés aujourd'hui"), detail: "Retards constatés dans les pointages du " + formatDate(dayStart(ctx.today)) + ".", severity: "warn", origin: "recorded" });
+    if (absent.length) insights.push({ id: "attendance-absent", kind: "fact", title: plural(absent.length, "absence enregistrée aujourd'hui", "absences enregistrées aujourd'hui"), detail: "Absences présentes dans les pointages du jour. Leur justification n'est pas déduite ici.", severity: "info", origin: "recorded" });
+    if (rows.length) actions.push(...nav(ctx, "/presences", "Examiner les présences"));
+  }
+
+  if (!analyzed) return emptyResponse("proactive", "Aucune donnée n'est accessible pour réaliser une analyse proactive avec les permissions actuelles.");
+  if (!insights.length) insights.push({ id: "portfolio-clear", kind: "fact", title: "Aucun signal prioritaire détecté", detail: "Les données accessibles ne révèlent pas d'anomalie parmi les contrôles effectués. Cela ne remplace pas une vérification métier complète.", severity: "info", origin: "computed" });
+
+  const severityRank = { critical: 0, warn: 1, info: 2 };
+  insights.sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
+  const visible = insights.slice(0, 12);
+  const critical = insights.filter((item) => item.severity === "critical").length;
+  const warning = insights.filter((item) => item.severity === "warn").length;
+  const summary = "**Analyse proactive terminée** sur " + plural(analyzed, "élément", "éléments") + " accessibles. " +
+    (critical ? "**" + plural(critical, "alerte critique", "alertes critiques") + "**" : "Aucune alerte critique") + " et " +
+    (warning ? plural(warning, "point de vigilance", "points de vigilance") : "aucun autre point de vigilance") + " détectés. Les constats sont calculés à partir des données enregistrées.";
+  const spoken = "Analyse terminée sur " + analyzed + " éléments accessibles. " +
+    (critical ? critical + (critical > 1 ? " alertes critiques." : " alerte critique.") : "Aucune alerte critique.") +
+    (warning ? " " + warning + (warning > 1 ? " points de vigilance." : " point de vigilance.") : "");
+  const blocks: BlockInput[] = [];
+  if (kpis.length) blocks.push({ id: "proactive-kpis", type: "kpi", source: "computed", title: "Vue d'ensemble", items: kpis.slice(0, 8) });
+  blocks.push({ id: "proactive-insights", type: "insights", source: "computed", title: "Signaux détectés", items: visible });
+  return finalize({ version: 1, intent: "proactive", spoken, summary, blocks, actions: actions.slice(0, 5), grounded: true });
 }
 
 /* ───────────────────────────── tâches ───────────────────────────── */

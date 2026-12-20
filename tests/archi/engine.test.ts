@@ -55,6 +55,8 @@ test("détection d'intention : scénarios du cahier des charges", () => {
   assert.equal(detectIntent("Où sont mes chantiers ?"), "map");
   assert.equal(detectIntent("Qui est présent aujourd'hui ?"), "presence");
   assert.equal(detectIntent("Quelles sont les prochaines échéances ?"), "timeline");
+  assert.equal(detectIntent("Fais une analyse proactive de mes données."), "proactive");
+  assert.equal(detectIntent("Donne-moi un diagnostic global de l’activité."), "proactive");
 });
 
 test("détection d'intention : actions, formulaires et questions ouvertes restent au modèle", () => {
@@ -67,6 +69,29 @@ test("la dernière demande est extraite d'un prompt enrichi par l'historique", (
   const prompt = "CONTEXTE DE CONVERSATION — ...\n\nÉchange 1\nUtilisateur : budget ?\n\nNouvelle demande : Quelles sont les tâches restantes ?";
   assert.equal(extractQuestion(prompt), "Quelles sont les tâches restantes ?");
   assert.equal(detectIntent(prompt), "tasks");
+});
+
+test("analyse proactive : croise les signaux réels des projets, chantiers et tâches", () => {
+  const response = reply("Fais une analyse proactive de mes données.");
+  assert.equal(response.intent, "proactive");
+  assert.match(response.summary, /Analyse proactive terminée/);
+  const insights = response.blocks.find((block) => block.type === "insights");
+  assert.ok(insights && insights.type === "insights");
+  assert.ok(insights.items.some((item) => item.title.includes("Tour Horizon") && /Budget dépassé/.test(item.title)));
+  assert.ok(insights.items.some((item) => item.title.includes("Résidence Les Pins") && /Livraison dépassée/.test(item.title)));
+  assert.ok(insights.items.some((item) => item.title.includes("Commander le béton") && /sans responsable/.test(item.title)));
+  assert.ok(insights.items.every((item) => item.origin !== "ai"), "les constats sont calculés depuis les données enregistrées");
+  assert.ok(response.actions.some((action) => action.kind === "navigate" && action.to === "/projets"));
+});
+
+test("analyse proactive : respecte les permissions de chaque module", () => {
+  const restricted = { ...ctx, canSee: (module: string) => module === "taches" };
+  const response = reply("Fais une analyse proactive de mes données.", snapshot, restricted);
+  const insights = response.blocks.find((block) => block.type === "insights");
+  assert.ok(insights && insights.type === "insights");
+  assert.ok(insights.items.some((item) => item.title.includes("Commander le béton")));
+  assert.ok(!insights.items.some((item) => item.title.includes("Tour Horizon") && /Budget dépassé/.test(item.title)));
+  assert.ok(response.actions.every((action) => action.kind !== "navigate" || action.to === "/taches"));
 });
 
 test("scénario 1 : tâches restantes (comptes réels, tableau, voix courte)", () => {
