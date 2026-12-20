@@ -51,8 +51,8 @@ function SortableModule({
         transition,
       }}
       className={cn(
-        "relative",
-        isDragging && "z-50 opacity-80",
+        "ap-drag-card relative",
+        isDragging && "ap-drag-lift ap-drag-lift-lg",
         editing && "rounded-xl ring-1 ring-dashed ring-primary/40",
       )}
     >

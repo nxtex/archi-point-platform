@@ -1,7 +1,7 @@
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarClock, GripVertical, KanbanSquare, Pencil, Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
 import { TaskDialog } from "@/components/forms/TaskDialog";
@@ -41,12 +41,20 @@ const COLUMNS: Array<{ key: Task["column"]; label: string }> = [
 function TaskCard({ task, onEdit }: { task: Task; onEdit: (task: Task) => void }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id });
   return (
+    <div className="ap-drag-slot" data-dragging={isDragging}>
     <article
       ref={setNodeRef}
-      style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
+      style={
+        transform
+          ? ({
+              transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
+              "--ap-tilt": `${Math.max(-1, Math.min(1, transform.x / 160)) * 2.4}deg`,
+            } as CSSProperties)
+          : undefined
+      }
       className={cn(
-        "surface-panel group space-y-3 p-4 transition-shadow hover:shadow-[var(--shadow-soft)]",
-        isDragging && "z-50 shadow-[var(--shadow-lift)]",
+        "ap-drag-card surface-panel group space-y-3 p-4 hover:shadow-[var(--shadow-soft)]",
+        isDragging && "ap-drag-lift",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -94,6 +102,7 @@ function TaskCard({ task, onEdit }: { task: Task; onEdit: (task: Task) => void }
         </span>
       </div>
     </article>
+    </div>
   );
 }
 

@@ -377,7 +377,17 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
 @keyframes ap-check-draw{to{stroke-dashoffset:0}}
 .ap-delete-collapse{overflow:hidden;transform-origin:top;animation:ap-collapse 240ms ease-in forwards;pointer-events:none}
 @keyframes ap-collapse{to{opacity:0;transform:scaleY(.72);max-height:0;margin-block:0;padding-block:0}}
-.ap-drag-lift{z-index:20;box-shadow:var(--shadow-lift);transform:scale(1.015)}
+/* Drag lift : la carte saisie se soulève (échelle + légère inclinaison dans le sens du geste + ombre profonde + liseré),
+   un emplacement pointillé garde sa place. scale/rotate sont des propriétés indépendantes de `transform`,
+   que dnd-kit pilote pour la translation : aucune interférence. */
+.ap-drag-slot{position:relative;border-radius:var(--ap-radius-md)}
+.ap-drag-slot::before{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px dashed color-mix(in oklab,var(--primary) 38%,transparent);background:color-mix(in oklab,var(--primary) 6%,transparent);opacity:0;transform:scale(.97);transition:opacity 180ms ease,transform 220ms cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.ap-drag-slot[data-dragging="true"]::before{opacity:1;transform:scale(1)}
+.ap-drag-card{scale:1;rotate:0deg;transition:scale 320ms cubic-bezier(.34,1.56,.64,1),rotate 320ms cubic-bezier(.34,1.56,.64,1),box-shadow 240ms ease}
+.ap-drag-lift{--ap-lift-shadow:0 22px 40px -12px rgba(17,19,24,.38),0 8px 16px -6px rgba(17,19,24,.16),0 0 0 1px color-mix(in oklab,var(--primary) 50%,transparent);position:relative;z-index:50;cursor:grabbing;scale:1.045;rotate:var(--ap-tilt,0deg);box-shadow:var(--ap-lift-shadow);transition:scale 220ms cubic-bezier(.34,1.56,.64,1),rotate 140ms ease-out,box-shadow 220ms ease;will-change:transform}
+.dark .ap-drag-lift{--ap-lift-shadow:0 26px 46px -12px rgba(0,0,0,.75),0 8px 18px -6px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.16)}
+.ap-drag-lift-lg{scale:1.012;rotate:0deg;--ap-lift-shadow:0 30px 60px -20px rgba(17,19,24,.35),0 0 0 1px color-mix(in oklab,var(--primary) 45%,transparent);border-radius:var(--ap-radius-md,12px)}
+.dark .ap-drag-lift-lg{--ap-lift-shadow:0 34px 64px -20px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.14)}
 .ap-carousel-depth [aria-roledescription="slide"]{transform:translateZ(-8px) scale(.96);transition:transform 280ms ease}
 .ap-carousel-depth [aria-roledescription="slide"]:focus-within{transform:translateZ(18px) scale(1)}
-@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none!important}.ap-odometer,.ap-decode-text,.ap-delete-collapse,[data-sonner-toaster] [data-sonner-toast]{animation:none!important}[data-slot="card"],.surface-panel{transition:none!important}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none!important}.ap-drag-card,.ap-drag-lift,.ap-drag-slot::before{transition:none!important}.ap-drag-lift{rotate:0deg!important;scale:1.015}.ap-odometer,.ap-decode-text,.ap-delete-collapse,[data-sonner-toaster] [data-sonner-toast]{animation:none!important}[data-slot="card"],.surface-panel{transition:none!important}}
