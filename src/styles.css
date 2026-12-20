@@ -359,3 +359,26 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
 .ap-site-metrics { grid-template-columns:1fr 1fr; }
 .ap-site-metrics div:last-child { grid-column:1 / -1; }
 .ap-site-metrics div:last-child strong { line-height:1.45; }
+
+/* ArchiPoint micro-interactions: subtle, consistent and motion-accessible. */
+::view-transition-old(root),::view-transition-new(root){animation-duration:520ms}
+::view-transition-old(root){animation-name:ap-theme-out}
+::view-transition-new(root){animation-name:ap-theme-in}
+@keyframes ap-theme-out{to{opacity:.82;filter:brightness(.82)}}
+@keyframes ap-theme-in{from{clip-path:circle(0 at calc(100% - 3rem) 3rem)}to{clip-path:circle(150vmax at calc(100% - 3rem) 3rem)}}
+.ap-odometer{display:inline-block;font-variant-numeric:tabular-nums;animation:ap-odometer-in 520ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes ap-odometer-in{from{opacity:.55;transform:translateY(.22em);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+.ap-decode-text{animation:ap-decode-in 420ms steps(8,end) both}
+@keyframes ap-decode-in{from{opacity:.35;letter-spacing:.12em;filter:blur(2px)}to{opacity:1;letter-spacing:normal;filter:none}}
+[data-slot="card"],.surface-panel{transition:transform 220ms cubic-bezier(.2,.8,.2,1),box-shadow 220ms ease,border-color 220ms ease}
+[data-slot="card"]:active,.surface-panel:active{transform:translateY(-1px)}
+[data-sonner-toaster] [data-sonner-toast]{animation:ap-toast-enter 260ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes ap-toast-enter{from{opacity:0;transform:translate3d(0,10px,0) scale(.98)}to{opacity:1;transform:none}}
+[data-slot="checkbox"][data-state="checked"] svg{stroke-dasharray:24;stroke-dashoffset:24;animation:ap-check-draw 260ms ease-out forwards}
+@keyframes ap-check-draw{to{stroke-dashoffset:0}}
+.ap-delete-collapse{overflow:hidden;transform-origin:top;animation:ap-collapse 240ms ease-in forwards;pointer-events:none}
+@keyframes ap-collapse{to{opacity:0;transform:scaleY(.72);max-height:0;margin-block:0;padding-block:0}}
+.ap-drag-lift{z-index:20;box-shadow:var(--shadow-lift);transform:scale(1.015)}
+.ap-carousel-depth [aria-roledescription="slide"]{transform:translateZ(-8px) scale(.96);transition:transform 280ms ease}
+.ap-carousel-depth [aria-roledescription="slide"]:focus-within{transform:translateZ(18px) scale(1)}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none!important}.ap-odometer,.ap-decode-text,.ap-delete-collapse,[data-sonner-toaster] [data-sonner-toast]{animation:none!important}[data-slot="card"],.surface-panel{transition:none!important}}

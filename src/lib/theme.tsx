@@ -23,12 +23,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const toggle = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
+    const next = theme === "dark" ? "light" : "dark";
+    const apply = () => {
+      document.documentElement.classList.toggle("dark", next === "dark");
+      document.documentElement.dataset["theme"] = next;
+      document.querySelector<HTMLMetaElement>("meta[name=theme-color]")?.setAttribute("content", next === "dark" ? "#111318" : "#F3F4F6");
       window.localStorage.setItem("archipoint-theme", next);
-      return next;
-    });
-  }, []);
+      setTheme(next);
+    };
+    const root = document.documentElement as HTMLElement & { startViewTransition?: (callback: () => void) => { finished: Promise<void> } };
+    if (root.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) root.startViewTransition(apply);
+    else apply();
+  }, [theme]);
 
   return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>;
 }
