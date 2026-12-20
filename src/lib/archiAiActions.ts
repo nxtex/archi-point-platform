@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, writeBatch } from "firebase/firestore";
 import { requireFirebase, firebaseConfigured } from "@/lib/firebase";
 import { readSession } from "@/lib/auth";
 import { askGemini } from "@/lib/gemini";
@@ -121,64 +121,62 @@ export async function executeArchiAI(plan: Plan): Promise<string> {
   const session = readSession();
   if (!session?.organizationId || !session.uid) throw new Error("Session expirée. Reconnecte-toi.");
   if (!WRITERS.includes(session.role)) throw new Error("Ton rôle ne permet pas ces opérations.");
+  if (!plan.operations.length || plan.operations.length > 20) throw new Error("Le plan doit contenir entre 1 et 20 opérations.");
   const { db } = requireFirebase();
-  const results: string[] = [];
-  const createdRefs = new Map<string, string>();
+  const collections = { site: "sites", project: "projects", task: "tasks", event: "events" } as const;
+  const refs = new Map<string, string>();
+  const targets = new Set<string>();
+  const prepared: Array<{ operation: Operation; collectionName: string; id: string; data: Record<string, unknown> }> = [];
+
+  // Préalloue les identifiants pour résoudre les dépendances entre étapes, quel que soit leur ordre.
   for (const operation of plan.operations) {
-    const collectionName = ({ site: "sites", project: "projects", task: "tasks", event: "events" } as const)[operation.entity];
-    if (operation.ref && createdRefs.has(operation.ref)) throw new Error("Alias de création dupliqué : " + operation.ref);
-    const id = operation.id ?? doc(collection(db, collectionName)).id;
-    if (operation.action === "update") {
-      if (!operation.id) throw new Error("Identifiant manquant pour la modification.");
-      const existing = await getDoc(doc(db, collectionName, operation.id));
-      if (!existing.exists() || existing.data()["organizationId"] !== session.organizationId) {
-        throw new Error("Modification refusée : l'élément n'existe pas dans ton organisation.");
-      }
+    const collectionName = collections[operation.entity];
+    if (operation.action === "update" && (!operation.id || operation.ref)) throw new Error("Une modification doit cibler un identifiant existant et ne peut pas déclarer d'alias.");
+    if (operation.action === "create" && operation.id) throw new Error("Les identifiants de création sont générés par Firestore.");
+    if (operation.ref) {
+      if (operation.action !== "create" || refs.has(operation.ref) || !operation.ref.trim()) throw new Error("Alias de création invalide ou dupliqué : " + operation.ref);
+      refs.set(operation.ref, doc(collection(db, collectionName)).id);
     }
+    const id = operation.id ?? (operation.ref ? refs.get(operation.ref)! : doc(collection(db, collectionName)).id);
+    const target = collectionName + "/" + id;
+    if (targets.has(target)) throw new Error("Le plan cible plusieurs fois le même élément : " + target);
+    targets.add(target);
+    if ((operation.entity === "site" || operation.entity === "project") && !MANAGERS.includes(session.role)) throw new Error("Seuls les responsables peuvent gérer les chantiers et projets.");
     const data: Record<string, unknown> = { ...operation.data, organizationId: session.organizationId };
     if (typeof data["projectRef"] === "string") {
-      const linkedProjectId = createdRefs.get(data["projectRef"]);
+      const linkedProjectId = refs.get(data["projectRef"]);
       if (!linkedProjectId) throw new Error("Projet lié introuvable dans le plan : " + data["projectRef"]);
       data["projectId"] = linkedProjectId;
       delete data["projectRef"];
     }
-    if ((operation.entity === "site" || operation.entity === "project") && !MANAGERS.includes(session.role)) {
-      throw new Error("Seuls les responsables peuvent gérer les chantiers et projets.");
-    }
     if (operation.entity === "site") {
-      if (typeof data["lat"] !== "number" || typeof data["lng"] !== "number" ||
-        data["lat"] < -90 || data["lat"] > 90 || data["lng"] < -180 || data["lng"] > 180) {
-        throw new Error("Coordonnées GPS manquantes ou invalides : chantier non enregistré.");
-      }
+      if (typeof data["lat"] !== "number" || typeof data["lng"] !== "number" || data["lat"] < -90 || data["lat"] > 90 || data["lng"] < -180 || data["lng"] > 180) throw new Error("Coordonnées GPS manquantes ou invalides : chantier non enregistré.");
       data["radius"] = 20;
       data["teamEmployeeIds"] = Array.isArray(data["team"]) ? data["team"] : [];
       delete data["team"];
     }
     if (operation.entity === "task") {
-      if (typeof data["title"] !== "string" || !data["title"].trim() ||
-        !["todo", "doing", "review", "done"].includes(String(data["column"])) ||
-        !["basse", "normale", "haute", "critique"].includes(String(data["priority"])) ||
-        !Array.isArray(data["tags"])) throw new Error("Tâche incomplète : titre, statut, priorité et tags sont requis.");
+      if (typeof data["title"] !== "string" || !data["title"].trim() || !["todo", "doing", "review", "done"].includes(String(data["column"])) || !["basse", "normale", "haute", "critique"].includes(String(data["priority"])) || !Array.isArray(data["tags"])) throw new Error("Tâche incomplète : titre, statut, priorité et tags sont requis.");
       data["createdByUid"] = operation.action === "create" ? session.uid : data["createdByUid"] ?? session.uid;
       data["updatedBy"] = session.uid;
       data["assigneeId"] = data["assigneeId"] ?? null;
       data["projectId"] = data["projectId"] ?? null;
     }
-    if (operation.entity === "event") {
-      Object.assign(data, {
-        eventId: id, createdByUid: operation.action === "create" ? session.uid : data["createdByUid"] ?? session.uid,
-        visibility: data["visibility"] ?? "public", participantIds: data["participantIds"] ?? []
-      });
-    }
-    await setDoc(doc(db, collectionName, id), data, { merge: operation.action === "update" });
-    const saved = await getDoc(doc(db, collectionName, id));
-    if (!saved.exists() || saved.data()["organizationId"] !== session.organizationId) {
-      throw new Error("La vérification de l'enregistrement a échoué pour " + id + ".");
-    }
-    if (operation.action === "create" && operation.ref) createdRefs.set(operation.ref, id);
-    results.push((operation.action === "create" ? "Créé" : "Modifié") + " : " +
-      String(data["name"] ?? data["title"] ?? id) + " (ID " + id + ")");
+    if (operation.entity === "event") Object.assign(data, { eventId: id, createdByUid: operation.action === "create" ? session.uid : data["createdByUid"] ?? session.uid, visibility: data["visibility"] ?? "public", participantIds: data["participantIds"] ?? [] });
+    prepared.push({ operation, collectionName, id, data });
   }
-  return "**Écritures confirmées par Firestore :**\n" + results.map((item) => "• " + item).join("\n") +
-    "\n\nLes règles Firestore ont été appliquées. Consulte le module concerné pour retrouver les éléments.";
+
+  // Contrôle toutes les cibles avant la première écriture.
+  await Promise.all(prepared.filter(({ operation }) => operation.action === "update").map(async ({ collectionName, id }) => {
+    const existing = await getDoc(doc(db, collectionName, id));
+    if (!existing.exists() || existing.data()["organizationId"] !== session.organizationId) throw new Error("Modification refusée : un élément ciblé n'existe pas dans ton organisation. Aucune modification n'a été effectuée.");
+  }));
+
+  // Un seul batch Firestore : toutes les étapes sont enregistrées ensemble ou aucune ne l'est.
+  const batch = writeBatch(db);
+  for (const { operation, collectionName, id, data } of prepared) batch.set(doc(db, collectionName, id), data, { merge: operation.action === "update" });
+  await batch.commit();
+
+  const results = prepared.map(({ operation, id, data }) => (operation.action === "create" ? "Créé" : "Modifié") + " : " + String(data["name"] ?? data["title"] ?? id) + " (ID " + id + ")");
+  return "**Plan exécuté en une seule opération atomique :**\\n" + results.map((item) => "• " + item).join("\\n") + "\\n\\nLes " + results.length + " étape(s) ont été enregistrées ensemble. Consulte les modules concernés pour retrouver les éléments.";
 }
