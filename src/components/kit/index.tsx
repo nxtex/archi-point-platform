@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { NumberOdometer } from "@/components/ui/micro-interactions";
 
 export function PageHeader({
   eyebrow,
@@ -132,7 +133,7 @@ export function KpiCard({
         )}
       </div>
       <p className="mt-3 flex items-baseline gap-1.5 sm:mt-4">
-        <span className="font-mono text-[1.8rem] font-semibold leading-none tabular-nums sm:text-[2.5rem]">{value}</span>
+        <span className="font-mono text-[1.8rem] font-semibold leading-none tabular-nums sm:text-[2.5rem]">{typeof value === "number" ? <NumberOdometer value={value} /> : value}</span>
         {unit && (
           <span className={cn("text-xs", "text-muted-foreground")}>
             {unit}

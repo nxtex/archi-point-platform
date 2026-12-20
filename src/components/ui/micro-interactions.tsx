@@ -1,20 +1,37 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function NumberOdometer({ value }: { value: string | number }) {
-  const [shown, setShown] = useState(value);
+  const numeric = typeof value === "number" && Number.isFinite(value);
+  const [shown, setShown] = useState(numeric ? 0 : value);
+  const current = useRef(typeof shown === "number" ? shown : 0);
   useEffect(() => {
-    if (typeof value !== "number" || !Number.isFinite(value) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
+    if (!numeric) { setShown(value); return; }
+    const target = value as number;
+    const from = current.current;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      current.current = target;
+      setShown(target);
+      return;
+    }
     const start = performance.now();
+    const duration = 720;
     let frame = 0;
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / 520);
-      setShown(Math.round(value * (1 - Math.pow(1 - progress, 3))));
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 4);
+      const next = from + (target - from) * eased;
+      current.current = next;
+      setShown(next);
       if (progress < 1) frame = requestAnimationFrame(tick);
+      else { current.current = target; setShown(target); }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [value]);
-  return <span className="ap-odometer" aria-label={String(value)}>{shown}</span>;
+  }, [numeric, value]);
+  const formatted = typeof shown === "number"
+    ? new Intl.NumberFormat("fr-FR", { maximumFractionDigits: Number.isInteger(value) ? 0 : 1 }).format(shown)
+    : shown;
+  return <span className="ap-odometer" aria-label={String(value)}>{formatted}</span>;
 }
 export function DecodeText({ children }: { children: string }) { return <span className="ap-decode-text">{children}</span>; }
 export function DeleteCollapse({ children, deleting }: { children: ReactNode; deleting: boolean }) {
