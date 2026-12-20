@@ -17,6 +17,7 @@ export type IntentId =
 
 const INTENT_MODULE: Record<IntentId, string[]> = {
   capabilities: [],
+  proactive: [],
   tasks: ["taches"],
   sites: ["chantiers"],
   map: ["chantiers"],
@@ -77,7 +78,8 @@ export function resolveIntent(intent: IntentId, snapshot: Snapshot, ctx: EngineC
   const modules = INTENT_MODULE[intent];
   if (modules.length && !modules.some((module) => ctx.canSee(module))) return denied(intent);
   switch (intent) {
-    case "capabilities": return capabilities(ctx);\n    case "proactive": return proactiveResponse(snapshot, ctx);
+    case "capabilities": return capabilities(ctx);
+    case "proactive": return proactiveResponse(snapshot, ctx);
     case "tasks": return tasksResponse(snapshot, ctx, question);
     case "sites": return sitesResponse(snapshot, ctx);
     case "map": return mapResponse(snapshot, ctx, question);
