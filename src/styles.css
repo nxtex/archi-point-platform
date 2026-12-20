@@ -361,11 +361,10 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
 .ap-site-metrics div:last-child strong { line-height:1.45; }
 
 /* ArchiPoint micro-interactions: subtle, consistent and motion-accessible. */
-::view-transition-old(root),::view-transition-new(root){animation-duration:560ms;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-::view-transition-old(root){animation-name:ap-theme-out}
-::view-transition-new(root){animation-name:ap-theme-in}
-@keyframes ap-theme-out{to{opacity:.96}}
-@keyframes ap-theme-in{from{clip-path:circle(0 at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%))}to{clip-path:circle(var(--ap-theme-wipe-radius,150vmax) at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%))}}
+/* Dark mode wipe : seule l'animation pilotée par theme.tsx (clip-path sur le nouveau thème) doit jouer, sans fondu ni mélange additif par défaut. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
 .ap-odometer{display:inline-block;font-variant-numeric:tabular-nums;animation:ap-odometer-in 520ms cubic-bezier(.2,.8,.2,1) both}
 @keyframes ap-odometer-in{from{opacity:.55;transform:translateY(.22em);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 .ap-decode-text{animation:ap-decode-in 420ms steps(8,end) both}
@@ -382,19 +381,3 @@ td,th { padding-top: 9px; padding-bottom: 9px; }
 .ap-carousel-depth [aria-roledescription="slide"]{transform:translateZ(-8px) scale(.96);transition:transform 280ms ease}
 .ap-carousel-depth [aria-roledescription="slide"]:focus-within{transform:translateZ(18px) scale(1)}
 @media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none!important}.ap-odometer,.ap-decode-text,.ap-delete-collapse,[data-sonner-toaster] [data-sonner-toast]{animation:none!important}[data-slot="card"],.surface-panel{transition:none!important}}
-
-/* Cross-browser fallback for browsers without the View Transitions API (notably embedded mobile browsers). */
-html[data-theme-wipe="true"]::after {
-  content:"";
-  position:fixed;
-  inset:0;
-  z-index:2147483000;
-  pointer-events:none;
-  background:var(--ap-theme-wipe-cover,#F3F4F6);
-  clip-path:circle(var(--ap-theme-wipe-radius,150vmax) at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%));
-  animation:ap-theme-fallback-wipe 620ms cubic-bezier(.2,.8,.2,1) forwards;
-}
-@keyframes ap-theme-fallback-wipe {
-  to { clip-path:circle(0 at var(--ap-theme-origin-x,50%) var(--ap-theme-origin-y,50%)); }
-}
-@media(prefers-reduced-motion:reduce) { html[data-theme-wipe="true"]::after { animation:none!important; clip-path:none; } }
