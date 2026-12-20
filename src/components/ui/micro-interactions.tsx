@@ -29,7 +29,7 @@ export function NumberOdometer({ value }: { value: string | number }) {
     return () => cancelAnimationFrame(frame);
   }, [numeric, value]);
   const formatted = typeof shown === "number"
-    ? new Intl.NumberFormat("fr-FR", { maximumFractionDigits: Number.isInteger(value) ? 0 : 1 }).format(shown)
+    ? new Intl.NumberFormat("fr-FR", { maximumFractionDigits: Number.isInteger(value as number) ? 0 : 1 }).format(shown)
     : shown;
   return <span className="ap-odometer" aria-label={String(value)}>{formatted}</span>;
 }
