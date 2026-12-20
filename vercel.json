@@ -6,6 +6,10 @@
   "outputDirectory": ".output/public",
   "rewrites": [
     {
+      "source": "/__/auth/:path*",
+      "destination": "https://archipoint-by-archimed.firebaseapp.com/__/auth/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }
