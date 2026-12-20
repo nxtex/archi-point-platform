@@ -21,6 +21,12 @@ const sample: ArchiResponseInput = {
       { mois: "Mar", budget: 125, depense: 82, avancement: 48 }, { mois: "Avr", budget: 140, depense: 96, avancement: 63 },
       { mois: "Mai", budget: 155, depense: 112, avancement: 79 }
     ], unit: "k€" },
+    { id: "demo-pie", cue: 0.075, source: "static", type: "chart", title: "Graphique circulaire", description: "Test du camembert.", kind: "pie", xKey: "lot", series: [{ key: "part", label: "Répartition" }], data: [
+      { lot: "Gros œuvre", part: 42 }, { lot: "Second œuvre", part: 28 }, { lot: "Études", part: 18 }, { lot: "Finitions", part: 12 }
+    ] },
+    { id: "demo-donut", cue: 0.085, source: "static", type: "chart", title: "Graphique en anneau", description: "Test de l'anneau et du total central.", kind: "donut", xKey: "poste", series: [{ key: "montant", label: "Montant" }], data: [
+      { poste: "Travaux", montant: 64 }, { poste: "Matériaux", montant: 24 }, { poste: "Études", montant: 12 }
+    ] },
     { id: "demo-table", cue: 0.1, source: "static", type: "table", title: "Tableau interactif", description: "Teste recherche, filtres, tri et pagination.", columns: [
       { key: "name", label: "Projet", kind: "text" }, { key: "status", label: "Statut", kind: "status" },
       { key: "priority", label: "Priorité", kind: "priority" }, { key: "progress", label: "Avancement", kind: "progress" },
