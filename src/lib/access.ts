@@ -77,6 +77,7 @@ const ROUTE_MODULES: Array<[string, ModuleKey]> = [
   ["/chantiers", "chantiers"],
   ["/pointeuse", "pointeuse"],
   ["/projets", "projets"],
+  ["/gestion-projet", "projets"],
   ["/taches", "taches"],
   ["/documents", "documents"],
   ["/notifications", "notifications"],
